@@ -129,10 +129,32 @@ Summarized from intent-kit's PHILOSOPHY.md. That file is the fuller statement; r
   implementation, and the work catches up. There are no branches per thread, and no
   "a rejected PR takes its intent with it". This supersedes intent-kit's branch-oriented
   I-0022, which was forced by Backplane. [owner]
-- **A change is intent + spec + code.** Plain code changes with no intent behind them are
-  not accepted in a project run this way. [owner] With intent rolling forward, the
-  "unit" stops being a pull request and becomes a query: everything that traces to a
-  given intent entry, and how far it has caught up. [suggested]
+- **Two processes close the gap, and both are fundamental.** [owner: I-W4BT]
+  - **Delta-driven:** a change in intent becomes a change in the vision and requirements,
+    and that change, compared with the implementation, becomes a plan to bring it back
+    into agreement. It assumes the baseline already agreed, so alone it can compound
+    earlier drift.
+  - **Stateless audit:** with no assumption that the layers match and no use of history,
+    check that the implementation matches the requirements, the requirements reflect the
+    vision, and the vision reflects the intent. It finds gaps and things out of nowhere
+    that no change in intent explains.
+  - **They should agree.** Auditing the current files with all history forgotten should
+    arrive at about the same gaps the deltas say are outstanding.
+  - Both run more or less continuously. [open: when the audit runs, on a trigger or a
+    schedule]
+  - In the hub, the steward's work-item planning and stale flags (4.5) are the
+    delta-driven side, the auditor (4.4) is the stateless side, and a disagreement
+    between them is itself a finding. [suggested]
+- **Layers are out of step during work and consistent at a push.** Before a push,
+  everything settles and a full audit shows the layers mutually consistent, so what is
+  pushed moves them forward in lockstep. [owner: I-W4BT] [open: whether history shows
+  this as a squash commit over a messy working branch; what "consistent" means while
+  intent is still ahead]
+- **A change as intent + spec + code together is for outside submissions.** Someone else
+  proposing a change proposes it to intent, requirements and implementation at once, and
+  plain code with no intent behind it is not accepted. The owner's own work is not
+  delivered as one pull request that changes all three; it applies the same discipline at
+  the push. [owner: I-W4BT, I-4NF9]
 
 ## 4. Architecture
 
