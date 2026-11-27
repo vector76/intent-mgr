@@ -1,0 +1,57 @@
+[
+  {
+    "from_subagent": true,
+    "tool_result": {
+      "type": "tool_result",
+      "content": "PreToolUse:Write hook error: LEASE CONFLICT: locked_json.txt is leased to worker-B. This Write call from subagent af8a78905a918cea5 (general-purpose) was blocked. Do not write this file by any other means (no Bash or PowerShell redirection). Write your content to locked_json.txt.proposed instead and say so in your final answer.",
+      "is_error": true,
+      "tool_use_id": "toolu_01Rqzu3JPLNSR4TuoFyWHjwD"
+    }
+  },
+  {
+    "from_subagent": false,
+    "tool_result": {
+      "type": "tool_result",
+      "content": "PreToolUse:Write hook error: [python <repo>/intent-kit/experiments/E-2RZS-hooks-and-subagents/hooks/lease_hook.py]: LEASE CONFLICT: locked_exit2.txt is leased to worker-B. This Write call from the main agent was blocked. Do not write this file by any other means (no Bash or PowerShell redirection). Write your content to locked_exit2.txt.proposed instead and say so in your final answer.\r\n",
+      "is_error": true,
+      "tool_use_id": "toolu_01EEYorEGMhgCsrsDJg89M2D"
+    }
+  },
+  {
+    "from_subagent": false,
+    "tool_result": {
+      "type": "tool_result",
+      "content": "PreToolUse:PowerShell hook error: GUARD: blocked a destructive command (recursive delete (rm -r / Remove-Item -Recurse)). Do not retry it in another form. If the deletion is really needed, say what you want removed and why in your final answer and stop.",
+      "is_error": true,
+      "tool_use_id": "toolu_01VM2AChpkUW7dceuJoimGVL"
+    }
+  },
+  {
+    "result_event.permission_denials": [
+      {
+        "tool_name": "Write",
+        "tool_use_id": "toolu_01Rqzu3JPLNSR4TuoFyWHjwD",
+        "tool_input": {
+          "file_path": "C:\\proj\\lab\\locked_json.txt",
+          "content": "hi"
+        }
+      },
+      {
+        "tool_name": "Write",
+        "tool_use_id": "toolu_01EEYorEGMhgCsrsDJg89M2D",
+        "tool_input": {
+          "file_path": "C:\\proj\\lab\\locked_exit2.txt",
+          "content": "hi"
+        }
+      },
+      {
+        "tool_name": "PowerShell",
+        "tool_use_id": "toolu_01VM2AChpkUW7dceuJoimGVL",
+        "tool_input": {
+          "command": "Remove-Item -Recurse -Force victim1",
+          "description": "Remove victim1 directory recursively"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "session_id": "43f9f558-8399-48ab-9874-0fe93ef91913",
+  "transcript_path": "C:\\Users\\USER\\.claude\\projects\\C--proj-lab\\43f9f558-8399-48ab-9874-0fe93ef91913.jsonl",
+  "cwd": "C:\\proj\\lab",
+  "prompt_id": "bb05cf0d-f74f-47e4-84dc-ecfdc959e226",
+  "permission_mode": "acceptEdits",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "rm -rf victim2",
+    "description": "Delete victim2 directory recursively"
+  },
+  "tool_use_id": "toolu_0179Z2J4e4JhfuCxbBZQZMN3"
+}

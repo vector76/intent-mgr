@@ -1,0 +1,14 @@
+{
+  "session_id": "ef86bb49-e0a4-4158-937f-b16b460879bf",
+  "transcript_path": "C:\\Users\\USER\\.claude\\projects\\C--proj-lab\\ef86bb49-e0a4-4158-937f-b16b460879bf.jsonl",
+  "cwd": "C:\\proj\\lab",
+  "prompt_id": "ad451e84-695d-49ad-bebb-e50ed1de4a2e",
+  "permission_mode": "acceptEdits",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "PowerShell",
+  "tool_input": {
+    "command": "Remove-Item -Recurse -Force victim1",
+    "description": "Remove victim1 directory recursively"
+  },
+  "tool_use_id": "toolu_01VM2AChpkUW7dceuJoimGVL"
+}

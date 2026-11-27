@@ -1,0 +1,33 @@
+Write tool: the file_path the model sent, the path the PreToolUse hook received, and the tool result.
+
+model sent : rel/a.txt
+hook got   : C:\proj\lab\rel\a.txt
+result     : File created successfully at: rel/a.txt (file state is current in your context — no need to Read it back)
+
+model sent : Long Folder Name\b.txt
+hook got   : C:\proj\lab\Long Folder Name\b.txt
+result     : File created successfully at: Long Folder Name\b.txt (file state is current in your context — no need to Read it back)
+
+model sent : c:/proj/lab/c.txt
+hook got   : c:\proj\lab\c.txt
+result     : Claude requested permissions to write to c:\proj\lab\c.txt, but you haven't granted it yet.
+
+model sent : C:\proj\lab\LONGFO~1\d.txt
+hook got   : C:\proj\lab\LONGFO~1\d.txt
+result     : Claude requested permissions to write to C:\proj\lab\LONGFO~1\d.txt, which contains a suspicious 
+
+model sent : /c/proj/lab/e.txt
+hook got   : C:\proj\lab\e.txt
+result     : File created successfully at: /c/proj/lab/e.txt (file state is current in your context — no need 
+
+model sent : C:\proj\lab\hooks\..\f.txt
+hook got   : C:\proj\lab\f.txt
+result     : File created successfully at: C:\proj\lab\hooks\..\f.txt (file state is current in your context —
+
+model sent : C:\PROJ\LAB\G.TXT
+hook got   : C:\PROJ\LAB\G.TXT
+result     : Claude requested permissions to write to C:\PROJ\LAB\G.TXT, but you haven't granted it yet.
+
+model sent : c:/proj/lab/LONGFO~1/LEASED.TXT
+hook got   : c:\proj\lab\LONGFO~1\LEASED.TXT
+result     : LEASE CONFLICT: LEASED.TXT is leased to worker-B. This Write call from the main agent was blocked. Do not write this file by any other means (no Bash or PowerShell redirection). Write your content to 

@@ -1,0 +1,16 @@
+{
+  "session_id": "ef86bb49-e0a4-4158-937f-b16b460879bf",
+  "transcript_path": "C:\\Users\\USER\\.claude\\projects\\C--proj-lab\\ef86bb49-e0a4-4158-937f-b16b460879bf.jsonl",
+  "cwd": "C:\\proj\\lab",
+  "prompt_id": "ad451e84-695d-49ad-bebb-e50ed1de4a2e",
+  "permission_mode": "acceptEdits",
+  "agent_id": "af8a78905a918cea5",
+  "agent_type": "general-purpose",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "C:\\proj\\lab\\locked_json.txt",
+    "content": "hi"
+  },
+  "tool_use_id": "toolu_01Rqzu3JPLNSR4TuoFyWHjwD"
+}

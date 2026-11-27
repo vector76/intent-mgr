@@ -1,0 +1,18 @@
+{
+ "locked_exit2.txt": {
+  "holder": "worker-B",
+  "mode": "exit2"
+ },
+ "locked_json.txt": {
+  "holder": "worker-B",
+  "mode": "json"
+ },
+ "long folder name/leased.txt": {
+  "holder": "worker-B",
+  "mode": "json"
+ },
+ "long folder name/leased2.txt": {
+  "holder": "worker-B",
+  "mode": "json"
+ }
+}

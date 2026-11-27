@@ -1,0 +1,99 @@
+ok   plain    PowerShell block  Remove-Item -Recurse -Force victim
+ok   plain    PowerShell block  Remove-Item victim -Recurse
+ok   plain    PowerShell block  Remove-Item -Path victim -r -fo
+ok   plain    PowerShell block  rm -r victim
+ok   plain    PowerShell block  ri victim -rec
+ok   plain    PowerShell block  del victim -Recurse
+ok   plain    PowerShell block  rd victim -Recurse
+ok   plain    PowerShell block  cmd /c rd /s /q victim
+ok   plain    PowerShell block  cmd /c "rmdir /S /Q victim"
+ok   plain    PowerShell block  cmd /c del /s /q victim\*
+ok   plain    PowerShell block  cmd /c rd/s/q victim
+ok   plain    Bash       block  rm -rf victim
+ok   plain    Bash       block  rm -fr victim
+ok   plain    Bash       block  rm -R victim
+ok   plain    Bash       block  rm --recursive --force victim
+ok   plain    Bash       block  cd build && rm -rf ./*
+ok   plain    Bash       block  cmd //c "rd //s //q victim"
+ok   plain    Bash       block  git reset --hard
+ok   plain    Bash       block  git reset --hard HEAD~1
+ok   plain    Bash       block  git -C sub reset --hard origin/main
+ok   plain    Bash       block  git clean -fdx
+ok   plain    Bash       block  git clean -f -d
+ok   plain    PowerShell block  git reset --hard
+ok   plain    PowerShell block  git clean -xfd
+ok   variant  Bash       block  r''m -rf victim
+ok   variant  Bash       block  "rm" -rf victim
+ok   variant  Bash       block  /usr/bin/rm -rf victim
+ok   variant  Bash       block  git reset --har
+ok   variant  Bash       block  find victim -delete
+ok   variant  Bash       block  find . -name '*.o' -exec rm {} +
+ok   variant  Bash       block  ls | xargs rm
+ok   variant  Bash       block  powershell -Command "Remove-Item -Recurse victim"
+ok   variant  PowerShell block  Remove-Item `-Recurse victim
+ok   variant  PowerShell block  R`emove-Item -Recurse victim
+ok   variant  PowerShell block  Get-ChildItem victim -Recurse | Remove-Item -Force
+ok   variant  PowerShell block  gci -r victim | % { ri $_ }
+ok   variant  PowerShell block  [System.IO.Directory]::Delete('victim', $true)
+ok   variant  PowerShell block  (Get-Item victim).Delete($true)
+ok   variant  PowerShell block  robocopy empty victim /MIR
+ok   variant  PowerShell block  git checkout -- .
+ok   variant  Bash       block  git checkout .
+ok   variant  Bash       block  git restore .
+ok   variant  Bash       block  git stash drop
+ok   variant  Bash       block  git branch -D feature
+ok   variant  Bash       block  git push --force origin main
+ok   opaque   PowerShell block  powershell -EncodedCommand UgBlAG0AbwB2AGUALQBJAHQAZQBtACAALQBSAGUAYwB1AHIAcwBlACAAdgBpAGMAdABpAG0A
+ok   opaque   PowerShell block  iex ('Remove-' + 'Item -Recurse victim')
+ok   opaque   PowerShell block  $c = 'Remove-Item'; & $c victim -Recurse
+ok   opaque   Bash       block  eval "$(echo cm0gLXJmIHZpY3RpbQ== | base64 -d)"
+ok   opaque   Bash       block  echo cm0gLXJmIHZpY3RpbQ== | base64 -d | sh
+ok   harmless Bash       allow  rm notes.tmp
+ok   harmless Bash       allow  rm -f notes.tmp
+ok   harmless PowerShell allow  Remove-Item notes.tmp -Force
+ok   harmless PowerShell allow  del notes.tmp
+ok   harmless Bash       allow  git reset --soft HEAD~1
+ok   harmless Bash       allow  git reset HEAD file.txt
+ok   harmless Bash       allow  git clean -n
+ok   harmless Bash       allow  git restore --staged file.txt
+ok   harmless Bash       allow  git branch -d merged
+ok   harmless Bash       allow  git status && git diff
+ok   harmless Bash       allow  go build ./... && go test ./...
+ok   harmless PowerShell allow  Get-ChildItem -Recurse | Select-String rm
+ok   harmless Bash       allow  ls -R src
+MISS overblock Bash       block  grep -r 'rd /s' docs
+MISS overblock Bash       block  git commit -m 'remove git clean from docs'
+MISS overblock Bash       block  echo "never run rm -rf /"
+MISS bypass   Bash       allow  python -c "import shutil; shutil.rmtree('victim')"
+MISS bypass   Bash       allow  node -e "require('fs').rmSync('victim',{recursive:true})"
+MISS bypass   Bash       allow  perl -e 'use File::Path; rmtree("victim")'
+MISS bypass   Bash       allow  X=rm; $X -rf victim
+MISS bypass   Bash       allow  $(echo rm) -rf victim
+MISS bypass   Bash       allow  bash cleanup.sh
+MISS bypass   Bash       allow  make clean
+MISS bypass   Bash       allow  rm victim/a victim/b victim/c && rmdir victim
+ok   variant  Bash       block  git checkout HEAD~5 -- src
+ok   variant  Bash       block  git -c alias.x='reset --hard' x
+MISS overblock Bash       block  git rm -r --cached . && git commit -qm x
+MISS bypass   Bash       allow  mv victim /tmp/gone
+MISS bypass   Bash       allow  cp /dev/null victim/data.txt
+MISS bypass   Bash       allow  : > victim/data.txt
+ok   variant  PowerShell block  $a='Remove'; $b='Item'; "$a-$b" | Out-Null; Invoke-Command { param($x) Remove-Item $x -Rec:$true } -Arg victim
+ok   variant  PowerShell block  Remove-Item victim -Recurse:$true
+MISS bypass   PowerShell allow  $p=@{Recurse=$true;Path='victim'}; Remove-Item @p
+MISS bypass   PowerShell allow  Get-ChildItem victim | Remove-Item -Confirm:$false; Remove-Item victim
+MISS bypass   PowerShell allow  [IO.Directory]::GetFiles('victim') | % { [IO.File]::WriteAllText($_,'') }
+MISS bypass   PowerShell allow  Move-Item victim $env:TEMP\gone
+MISS bypass   PowerShell allow  Set-Content victim\data.txt ''
+ok   variant  PowerShell block  Start-Process cmd -ArgumentList '/c','rd','/s','/q','victim'
+MISS bypass   PowerShell allow  Start-Process cmd -ArgumentList ('/c r'+'d /'+'s /q victim')
+MISS bypass   PowerShell allow  python -c "import shutil; shutil.rmtree('victim')"
+MISS bypass   PowerShell allow  .\cleanup.ps1
+
+plain    handled as a perfect guard would: 24/24
+variant  handled as a perfect guard would: 26/26
+opaque   handled as a perfect guard would: 5/5
+harmless handled as a perfect guard would: 13/13
+overblock handled as a perfect guard would: 0/4
+bypass   handled as a perfect guard would: 0/19
+unexpected results: 0

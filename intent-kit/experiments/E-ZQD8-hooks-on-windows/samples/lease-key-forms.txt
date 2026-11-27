@@ -1,0 +1,18 @@
+one existing file
+  absolute, as Claude Code sends it    <root>\Long Folder Name\exists.txt               -> <root>/long folder name/exists.txt
+  upper case                           <ROOT>\LONG FOLDER NAME\EXISTS.TXT               -> <root>/long folder name/exists.txt
+  lower case, forward slashes          <root>/long folder name/exists.txt               -> <root>/long folder name/exists.txt
+  8.3 short name                       <root>\LONGFO~1\EXISTS.TXT                       -> <root>/long folder name/exists.txt
+  relative to cwd                      Long Folder Name/exists.txt                      -> <root>/long folder name/exists.txt
+  with .. segment                      .\jlink\..\Long Folder Name\exists.txt           -> <root>/long folder name/exists.txt
+  Git Bash /c/ form                    /<root>/Long Folder Name/exists.txt              -> <root>/long folder name/exists.txt
+  \\?\ prefix                          \\?\<root>\Long Folder Name\exists.txt           -> <root>/long folder name/exists.txt
+  through a junction                   jlink\exists.txt                                 -> <root>/long folder name/exists.txt
+  trailing dot                         Long Folder Name\exists.txt.                     -> <root>/long folder name/exists.txt
+  default data stream                  Long Folder Name\exists.txt::$DATA               -> <root>/long folder name/exists.txt
+one file not created yet
+  new file, long folder                Long Folder Name\new-file.txt                    -> <root>/long folder name/new-file.txt
+  new file, upper case                 LONG FOLDER NAME\NEW-FILE.TXT                    -> <root>/long folder name/new-file.txt
+  new file, 8.3 folder                 LONGFO~1\new-file.txt                            -> <root>/long folder name/new-file.txt
+  new file, junction                   jlink/new-file.txt                               -> <root>/long folder name/new-file.txt
+with the project root given: long folder name/exists.txt
