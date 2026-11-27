@@ -121,10 +121,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Where experiment findings go.** The owner placed the experiments outside the intent
   and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
   here, so the default is one experiment entry each, with a lesson where one is learned.
-- **Claude Code outside the tool.** The owner's reasoning points to external development
-  in Claude Code not being permitted, but asked how bad allowing it would be (I-4NF9).
-  Blocked outright, or allowed when gated, is not settled. Until the tool exists, this
-  project itself is built in plain Claude Code.
+- **Claude Code outside the tool.** A change spans intent, spec and code, which points to
+  code changes made directly in Claude Code not being accepted (I-4NF9). Stopping such
+  sessions can be advisory, not a hard block (I-DYV8). What the advice consists of is
+  open. Until the tool exists, this project itself is built in plain Claude Code.
 - **First milestone.** Deferred by the owner (I-PKWE).
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
@@ -133,16 +133,18 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
 - **File reservations: enforced or advisory.** The owner is leaning toward leaving them
   to agents' good behavior, as Agent Mail does, instead of enforcing them with hooks, but
-  hasn't settled it (I-MW5P). Experiment E-2RZS found hooks can only enforce them for
-  edit tools, not for shell commands. If they are advisory, whether a hook that fails
-  must block, and how carefully paths must be normalized, may not matter much; the owner
-  isn't sure of either (I-MW5P).
-- **Who holds work and reservations.** The owner may want an identity concept that holds
-  work items and file reservations and is not exactly a session, like a named agent
-  claiming a work item in beads_server, or a "thread" in other coding agents (I-MW5P).
-  What it is called and how it relates to sessions and subagents is open.
-- **The destructive-command guard.** The owner asked whether this means Jeffrey Emanuel's
-  DCG or something else (I-MW5P). Whether the tool has such a guard, and whose, is open.
+  said "might" and hasn't settled it (I-MW5P). Experiment E-2RZS found hooks can only
+  enforce them for edit tools, not for shell commands. If they are advisory, simple path
+  matching is enough (I-DYV8).
+- **Who holds work and reservations.** An identity that holds work items and file
+  reservations and is not exactly a session, like a named agent claiming a work item in
+  beads_server, or a "thread" in other coding agents (I-MW5P, I-DYV8). What it is called
+  and how it relates to sessions and subagents is open.
+- **The destructive-command guard.** The owner doesn't want a poor version of pattern
+  matching: a guard that implies safety that isn't there can make the whole system less
+  safe. Jeffrey Emanuel's DCG is the model to take heavily from (I-DYV8). N-0TBB
+  describes it. Open: whether to use DCG itself or build from its ideas, and its license,
+  which withholds all rights from Anthropic and its agents (N-0TBB).
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
