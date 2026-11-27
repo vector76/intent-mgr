@@ -149,6 +149,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   code as usable. The target implementation is probably Go and DCG is Rust, so it may be
   ideas only anyway (I-EFZ4). Open: how much of DCG's approach the guard takes on, and
   whether running DCG itself is an option.
+- **How agents reach the hub's tools.** The owner is generally not keen on MCP servers
+  compared with the other ways tools can be used, and asked what benefit one would give
+  here (I-9TVS). The founding design suggests MCP; a command-line tool is the alternative.
+  Not settled.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
