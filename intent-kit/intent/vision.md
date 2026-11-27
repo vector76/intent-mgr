@@ -214,7 +214,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **First milestone.** Deferred by the owner (I-PKWE).
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
-  dimension without a solution (I-Z63A).
+  dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
+  design 4.7). The owner has not yet chosen whether a choice others will build on stops
+  the worker or is decided provisionally and confirmed later.
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
 - **A guest session's identity.** How an outside Claude Code session gets a stable
