@@ -17,5 +17,54 @@
   "backplane": false,
   "record_commit_every": 10,
   "not_human_prefixes": [],
-  "sources": {}
+  "sources": {
+    "project": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "summary": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "visibility": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "layers": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "stances": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "landing": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "push_on_land": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:22:08.572Z"
+      }
+    ],
+    "main_branch": [
+      {
+        "session": "620bdc15-f829-4767-978e-3bf8e16f82e0",
+        "message": "2026-11-27T18:18:42.959Z"
+      }
+    ]
+  }
 }
