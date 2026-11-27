@@ -12,6 +12,9 @@
                                 pushed to it, one that already holds the record is checked out
   python intent-kit/tools/kit.py whoami [--set NAME]
                                 show (or set) the name this clone records sessions and intent under
+  python intent-kit/tools/kit.py retention [--set DAYS]
+                                show how long Claude Code keeps session transcripts on this machine,
+                                or set it, in the user's own settings and only with their OK
   python intent-kit/tools/kit.py attribute NAME [--apply]
                                 name NAME as the author of every intent entry on main that names
                                 none; only when NAME says those words are all theirs
@@ -230,6 +233,13 @@ def render_rules(cfg: dict) -> str:
         f"`{py} {t}/kit.py check` verifies the whole setup. If the session start says the session is NOT "
         "being recorded, tell the owner. On a fresh clone the fix is usually `git config core.hooksPath "
         f"§/githooks` and `{py} {t}/kit.py record --remote <the record's private url>`."
+        "\n\n**How long Claude Code keeps sessions.** Claude Code deletes its own copy of a session's "
+        f"transcript after `{RETENTION_KEY}` days, 30 unless the user's settings say otherwise, and a deleted "
+        "session can't be resumed. Its cleanup covers every project on the machine, so the value belongs in the "
+        "user's own settings and nowhere else: **never set it in this project's `.claude/settings.json` or "
+        "`.claude/settings.local.json`**, not even to a high number. "
+        f"If `{py} {t}/kit.py check` notes that it's unset or short, tell the owner why it matters and, with "
+        f"their OK, run `{py} {t}/kit.py retention --set {RETENTION_LONG}`."
         "\n\n**Secrets in the record.** Transcripts keep whatever passed through a session, keys and "
         "passwords included. The hooks scan new text for likely secrets. If the session start says the "
         "record holds some, tell the owner, show them the masked list "
@@ -510,6 +520,93 @@ def whoami(name: str | None) -> int:
 LOG = kp("intent/log")
 
 
+RETENTION_KEY = "cleanupPeriodDays"  # Claude Code's setting: days it keeps transcripts before deleting them
+RETENTION_DEFAULT = 30               # Claude Code's own default
+RETENTION_LONG = 9999                # what the kit suggests
+RETENTION_SHORT = 3650               # under ten years is reported as short
+PROJECT_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+
+
+def user_settings_path() -> Path:
+    return Path.home() / ".claude" / "settings.json"
+
+
+def retention_in(path: Path):
+    """The retention period a settings file sets: a number, None if it sets none, or the
+    string "unreadable" if the file isn't valid JSON."""
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return "unreadable"
+    v = data.get(RETENTION_KEY) if isinstance(data, dict) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def retention_in_project(root: Path = REPO) -> list[str]:
+    """Project settings files that set the retention period. None should: Claude Code's
+    cleanup covers every project on the machine, with the value of whichever session runs
+    it, and project settings override the user's. So a value here doesn't protect this
+    project, and it teaches that the value is a per-project matter; a low one in any project
+    deletes the old sessions of all of them."""
+    return [rel for rel in PROJECT_SETTINGS if retention_in(root / rel) not in (None, "unreadable")]
+
+
+RETENTION_WHY = ("Sessions are meant to be kept for a long time, to learn from later, and a session Claude Code "
+                 "has deleted can't be resumed. The record keeps its own copy of each captured session either way.")
+
+
+def retention_note() -> str | None:
+    """What to tell the owner about how long Claude Code keeps sessions here, if anything."""
+    days = retention_in(user_settings_path())
+    how = f'python {TOOLS_REL}/kit.py retention --set {RETENTION_LONG}'
+    if days == "unreadable":
+        return f"{user_settings_path()} isn't valid JSON, so how long Claude Code keeps sessions can't be read"
+    if days is None:
+        return (f"Claude Code deletes session transcripts after {RETENTION_DEFAULT} days unless told otherwise, and "
+                f"the user's settings don't say. {RETENTION_WHY} Tell the owner, and with their OK: {how}")
+    if days < RETENTION_SHORT:
+        return (f"Claude Code deletes session transcripts after {days:g} days here ({RETENTION_KEY} in the user's "
+                f"settings). {RETENTION_WHY} Tell the owner, and with their OK: {how}")
+    return None
+
+
+def retention(days: int | None) -> int:
+    path = user_settings_path()
+    now = retention_in(path)
+    if days is None:
+        if now == "unreadable":
+            print(f"kit: {path} isn't valid JSON")
+            return 1
+        print(f"kit: Claude Code keeps session transcripts on this machine for "
+              + (f"{now:g} days ({RETENTION_KEY} in {path})" if now is not None else
+                 f"{RETENTION_DEFAULT} days, its default: {path} doesn't set {RETENTION_KEY}"))
+        for rel in retention_in_project():
+            print(f"kit: {rel} sets {RETENTION_KEY} too. Take it out: the cleanup covers every project on the "
+                  "machine, so the value belongs in the user's settings only")
+        if now is None or now < RETENTION_SHORT:
+            print(f"kit: {RETENTION_WHY} With the owner's OK: python {TOOLS_REL}/kit.py retention --set {RETENTION_LONG}")
+        return 0
+    if days < 1:
+        print("kit: FAILED: Claude Code accepts 1 day or more")
+        return 1
+    if now == "unreadable":
+        print(f"kit: FAILED: {path} isn't valid JSON, so it wasn't changed. Fix it, or set {RETENTION_KEY} by hand")
+        return 1
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    if not isinstance(data, dict):
+        print(f"kit: FAILED: {path} doesn't hold a settings object, so it wasn't changed")
+        return 1
+    data[RETENTION_KEY] = days
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"kit: Claude Code now keeps session transcripts on this machine for {days} days ({RETENTION_KEY} in "
+          f"{path}; it was {'unset' if now is None else f'{now:g}'}). This is the user's own setting and applies "
+          "to every project here")
+    return 0
+
+
 def unattributed_entries() -> list[str]:
     """Intent entries on main whose front matter names no author."""
     out = []
@@ -662,6 +759,11 @@ def check(root: Path = REPO) -> list[str]:
         problems.append(f"{rel} still names " + ", ".join(f"{n} (replaced by {REMOVED_TOOLS[n]})" for n in tools)
                         + ", which the kit no longer has: agents following it will fail. Update it; the kit's "
                         "starter file of the same name shows the current wording")
+    for rel in retention_in_project(root):
+        problems.append(f"{rel} sets {RETENTION_KEY}. Claude Code's cleanup covers every project on the machine, "
+                        "with the value of whichever session runs it, so this doesn't protect the project and a "
+                        "low value in any project deletes the old sessions of all of them. Take it out, and set it "
+                        f"in the user's settings only (python {t}/kit.py retention)")
     vision = root / kp("intent/vision.md")
     if not vision.is_file():
         problems.append(f"{kp('intent/vision.md')} is missing")
@@ -686,6 +788,9 @@ def check(root: Path = REPO) -> list[str]:
         if n_anon:
             notes.append(f"{n_anon} intent entr{'y names' if n_anon == 1 else 'ies name'} no author. If one person "
                          f"said them all and agrees, python {t}/kit.py attribute \"<name>\" names them")
+    p = retention_note()
+    if p:
+        notes.append(p)
     if not cfg.get("sources"):
         notes.append(f"{CONFIG_NAME} has no \"sources\": cite the owner's messages that set its choices "
                      f"(python {t}/kit.py cite ...)")
@@ -793,6 +898,12 @@ def main():
         ap = argparse.ArgumentParser(prog="kit.py whoami")
         ap.add_argument("--set", dest="name", metavar="NAME", help="what to call the person working in this clone")
         sys.exit(whoami(ap.parse_args(sys.argv[2:]).name))
+    elif cmd == "retention":
+        ap = argparse.ArgumentParser(prog="kit.py retention")
+        ap.add_argument("--set", dest="days", type=int, metavar="DAYS",
+                        help=f"days Claude Code keeps session transcripts, in the user's settings ({RETENTION_LONG} "
+                             "is the kit's suggestion); only with the owner's OK")
+        sys.exit(retention(ap.parse_args(sys.argv[2:]).days))
     elif cmd == "attribute":
         ap = argparse.ArgumentParser(prog="kit.py attribute")
         ap.add_argument("name")
