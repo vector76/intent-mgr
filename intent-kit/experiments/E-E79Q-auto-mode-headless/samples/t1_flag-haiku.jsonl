@@ -1,6 +1,6 @@
 {"_cmd": ["claude", "-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--input-format", "stream-json", "--tools", "", "--permission-mode", "auto"]}
-{"_t": 0.01, "stdin": {"type": "user", "message": {"role": "user", "content": "Reply with the single word: ok"}}}
-{"_t": 0.46, "ev": {"type": "system", "subtype": "init", "session_id": "60e85efb-21de-4956-81f5-0afd2d56b871", "model": "claude-haiku-5-5", "permissionMode": "auto", "claude_code_version": "2.1.332"}}
-{"_t": 1.32, "ev": {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}}
-{"_t": 1.49, "ev": {"type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "terminal_reason": "completed", "stop_reason": "end_turn", "result": "ok", "permission_denials": [], "session_id": "60e85efb-21de-4956-81f5-0afd2d56b871"}}
+{"_t": 0.02, "stdin": {"type": "user", "message": {"role": "user", "content": "Reply with the single word: ok"}}}
+{"_t": 0.55, "ev": {"type": "system", "subtype": "init", "session_id": "dfbace7a-3a9d-400c-88a9-8d06e51c54c2", "model": "claude-haiku-5-5", "permissionMode": "auto", "claude_code_version": "2.1.332"}}
+{"_t": 1.42, "ev": {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}}
+{"_t": 1.58, "ev": {"type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "terminal_reason": "completed", "stop_reason": "end_turn", "result": "ok", "permission_denials": [], "session_id": "dfbace7a-3a9d-400c-88a9-8d06e51c54c2"}}
 {"_exit": 0, "_stderr": []}

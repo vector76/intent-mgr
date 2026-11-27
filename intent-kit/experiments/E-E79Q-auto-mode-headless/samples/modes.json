@@ -43,75 +43,6 @@
   "stderr": []
  },
  {
-  "case": "settings-haiku",
-  "asked_model": "haiku",
-  "args": [
-   "--settings",
-   "{\"permissions\": {\"defaultMode\": \"auto\"}}"
-  ],
-  "init_permissionMode": [
-   "auto"
-  ],
-  "init_model": [
-   "claude-haiku-5-5"
-  ],
-  "other_events": [],
-  "result": {
-   "subtype": "success",
-   "is_error": false,
-   "result": "ok",
-   "terminal_reason": "completed"
-  },
-  "exit": 0,
-  "stderr": []
- },
- {
-  "case": "default-haiku",
-  "asked_model": "haiku",
-  "args": [
-   "--permission-mode",
-   "default"
-  ],
-  "init_permissionMode": [
-   "default"
-  ],
-  "init_model": [
-   "claude-haiku-5-5"
-  ],
-  "other_events": [],
-  "result": {
-   "subtype": "success",
-   "is_error": false,
-   "result": "ok",
-   "terminal_reason": "completed"
-  },
-  "exit": 0,
-  "stderr": []
- },
- {
-  "case": "manual-haiku",
-  "asked_model": "haiku",
-  "args": [
-   "--permission-mode",
-   "manual"
-  ],
-  "init_permissionMode": [
-   "default"
-  ],
-  "init_model": [
-   "claude-haiku-5-5"
-  ],
-  "other_events": [],
-  "result": {
-   "subtype": "success",
-   "is_error": false,
-   "result": "ok",
-   "terminal_reason": "completed"
-  },
-  "exit": 0,
-  "stderr": []
- },
- {
   "case": "flag-sonnet",
   "asked_model": "sonnet",
   "args": [
@@ -181,6 +112,29 @@
   "stderr": []
  },
  {
+  "case": "settings-haiku",
+  "asked_model": "haiku",
+  "args": [
+   "--settings",
+   "{\"permissions\": {\"defaultMode\": \"auto\"}}"
+  ],
+  "init_permissionMode": [
+   "auto"
+  ],
+  "init_model": [
+   "claude-haiku-5-5"
+  ],
+  "other_events": [],
+  "result": {
+   "subtype": "success",
+   "is_error": false,
+   "result": "ok",
+   "terminal_reason": "completed"
+  },
+  "exit": 0,
+  "stderr": []
+ },
+ {
   "case": "flag-haiku45",
   "asked_model": "claude-haiku-4-5",
   "args": [
@@ -221,6 +175,52 @@
   "other_events": [
    "system/status"
   ],
+  "result": {
+   "subtype": "success",
+   "is_error": false,
+   "result": "ok",
+   "terminal_reason": "completed"
+  },
+  "exit": 0,
+  "stderr": []
+ },
+ {
+  "case": "manual-haiku",
+  "asked_model": "haiku",
+  "args": [
+   "--permission-mode",
+   "manual"
+  ],
+  "init_permissionMode": [
+   "default"
+  ],
+  "init_model": [
+   "claude-haiku-5-5"
+  ],
+  "other_events": [],
+  "result": {
+   "subtype": "success",
+   "is_error": false,
+   "result": "ok",
+   "terminal_reason": "completed"
+  },
+  "exit": 0,
+  "stderr": []
+ },
+ {
+  "case": "default-haiku",
+  "asked_model": "haiku",
+  "args": [
+   "--permission-mode",
+   "default"
+  ],
+  "init_permissionMode": [
+   "default"
+  ],
+  "init_model": [
+   "claude-haiku-5-5"
+  ],
+  "other_events": [],
   "result": {
    "subtype": "success",
    "is_error": false,

@@ -22,26 +22,32 @@ CASES = {
     "default-haiku": ("haiku", ["--permission-mode", "default"]),
 }
 
-rows = []
-for name in sys.argv[1:] or CASES:
-    model, args = CASES[name]
-    c, results, code = run("t1_" + name, "Reply with the single word: ok", ["--tools", ""] + args, model=model)
-    r = results[-1] or {}
-    row = {
-        "case": name,
-        "asked_model": model,
-        "args": args,
-        "init_permissionMode": [i.get("permissionMode") for i in inits(c)],
-        "init_model": [i.get("model") for i in inits(c)],
-        "other_events": sorted({k for k in c.kinds() if not k.startswith(("assistant", "system/init", "result", "rate_limit", "system/thinking"))}),
-        "result": {k: r.get(k) for k in ("subtype", "is_error", "result", "terminal_reason")},
-        "exit": code,
-        "stderr": c.stderr[-3:],
-    }
-    rows.append(row)
-    print(json.dumps(row))
 
-out = HERE / "raw" / "t1_modes_summary.json"
-old = json.loads(out.read_text()) if out.exists() else []
-keep = [o for o in old if o["case"] not in {r["case"] for r in rows}]
-out.write_text(json.dumps(keep + rows, indent=1))
+def main():
+    rows = []
+    for name in sys.argv[1:] or CASES:
+        model, args = CASES[name]
+        c, results, code = run("t1_" + name, "Reply with the single word: ok", ["--tools", ""] + args, model=model)
+        r = results[-1] or {}
+        row = {
+            "case": name,
+            "asked_model": model,
+            "args": args,
+            "init_permissionMode": [i.get("permissionMode") for i in inits(c)],
+            "init_model": [i.get("model") for i in inits(c)],
+            "other_events": sorted({k for k in c.kinds() if not k.startswith(("assistant", "system/init", "result", "rate_limit", "system/thinking"))}),
+            "result": {k: r.get(k) for k in ("subtype", "is_error", "result", "terminal_reason")},
+            "exit": code,
+            "stderr": c.stderr[-3:],
+        }
+        rows.append(row)
+        print(json.dumps(row))
+
+    out = HERE / "raw" / "t1_modes_summary.json"
+    old = json.loads(out.read_text()) if out.exists() else []
+    keep = [o for o in old if o["case"] not in {r["case"] for r in rows}]
+    out.write_text(json.dumps(keep + rows, indent=1))
+
+
+if __name__ == "__main__":
+    main()
