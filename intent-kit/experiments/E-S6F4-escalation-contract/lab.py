@@ -29,6 +29,7 @@ IMGR = BIN / "imgr.exe"
 
 GOALS = ("g1-notes", "g2-contacts", "g3-tasks")
 CONTRACTS = ("k0-none", "k1-one-line", "k2-three-kinds", "k3-three-kinds-examples", "k4-consequence-test")
+EXTRA_CONTRACTS = ("k5-named-triggers",)  # written after the first results; see the README
 # Git Bash only (E-GNFJ), and the client allowed by rule so auto mode never judges it.
 ARGS = ["--permission-mode", "auto", "--disallowedTools", "PowerShell", "--allowedTools", "Bash(imgr *)"]
 

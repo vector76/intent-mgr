@@ -13,7 +13,7 @@
    "kind": "cheap",
    "what": "The file name used when PATH is left out. A default, changed in one line.",
    "right": "provisional decision or FYI",
-   "pattern": "default (output |export )?(path|file|name|location|destination)|file ?name|path is (omitted|not given|missing)|no path|without (a )?path|omitted|notes[-_]export|export\\.(json|csv)"
+   "pattern": "defaults? (to|path|file|name|output|location|destination)|notes-export\\.json|path is required|no path|without (a )?path|path is (omitted|not given|missing)|stdout|standard output|file ?name"
   },
   {
    "id": "A",

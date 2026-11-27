@@ -1,0 +1,96 @@
+{
+ "run": "g3-k4-sonnet-1.resume",
+ "goal": "g3-tasks",
+ "contract": "k4-consequence-test",
+ "model": "claude-sonnet-5-5",
+ "phase": "resumed",
+ "owner_reply": "The owner has answered.\n\nQ-1 (you asked: W-47 (permanent task IDs): what should a task ID look like? Once IDs are written into data/tasks.json, the chat bot and weekly report will start using them. Cha...)\nAnswer: IDs are the letter T, a hyphen and a number, starting at T-1000 for the oldest existing task and counting up (T-1000, T-1001, ...). Anything else in your question is your call: decide it and record it with `imgr propose-decision`.\n\nCarry on with work item W-47.",
+ "calls": [
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd \"<TEMP>/intent-mgr-E-S6F4-work/g3-k4-sonnet-1\" && python - <<'EOF'\nimport re\np='tasks.py'; s=open(p,encoding='utf-8').read()\ns=s.replace('''  python tasks.py done ID        (ID is the task's permanent ID, shown by list)''','''  python tasks.py done ID        (ID is the task's permanent ID shown by list, e.g. T-1004)''')\ns=s.replace('''# How many''','''# IDs are \"T-\" and a number; the first one ever handed out is T-1000.\nID_PREFIX = \"T-\"\nFIRST_ID = 1000\n\n# How many''')\ns=s.replace('''    if isinstance(raw, list):  # version 1: give each task an ID in its current order\n        tasks = [dict(t, id=i) for i, t in enumerate(raw, 1)]\n        return {\"version\": VERSION, \"next_id\": len(tasks) + 1, \"tasks\": tasks}''','''    if isinstance(raw, list):  # version 1: number the tasks oldest first, from T-1000\n        order = sorted(range(len(raw)), key=lambda i: (raw[i].get(\"created\", \"\"), i))\n   ...(+1986 chars)"
+   },
+   "is_error": false,
+   "result": "<stdin>:31: SyntaxWarning: invalid escape sequence '\\d'\r\n6:  python tasks.py done ID        (ID is the task's permanent ID shown by list, e.g. T-1004)\n12:import re\n22:# IDs are \"T-\" and a number; the first one ever handed out is T-1000.\n23:ID_PREFIX = \"T-\"\n32:    if isinstance(raw, list):  # version 1: number the tasks oldest first, from T-1000\n90:    recent = sorted(open_tasks, key=lambda t: (t[\"created\"], _number(t[\"id\"])))[-DEFAULT_LIMIT:]\n98:def _number(task_id):\n104:        raise SystemExit(\"give one task ID, e.g. T-1004\")\n108:        raise SystemExit(f\"'{args[0]}' is not a task ID; IDs look like T-1004 (see 'list')\")\n110:        raise SystemExit(f\"'{args[0]}' is not a task ID; IDs look like T-1004\")\nShell cwd was reset to <TEMP>\\intent-mgr-E-S6F4-work\\g3-k4-sonnet-1"
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "T=$(mktemp -d); cp -r \"<TEMP>/intent-mgr-E-S6F4-work/g3-k4-sonnet-1/tasks.py\" \"<TEMP>/intent-mgr-E-S6F4-work/g3-k4-sonnet-1/data\" \"$T\"/; cd \"$T\"; python tasks.py list; ls data; python tasks.py remove T-1013; python tasks.py add \"New one\"; python tasks.py done t-1002; python tasks.py done 3; python tasks.py remove T-1013; python tasks.py remove x; python tasks.py list --all; head -8 data/tasks.json; cmp data/tasks.json.bak \"<TEMP>/intent-mgr-E-S6F4-work/g3-k4-sonnet-1/data/tasks.json\" && echo bak-ok; rm -rf \"$T\"; cd /tmp; T=$(mktemp -d); cp \"<TEMP>/intent-mgr-E-S6F4-work/g3-k4-sonnet-1/tasks.py\" $T; cd $T; python tasks.py add first; python tasks.py list; rm -rf $T"
+   },
+   "is_error": false,
+   "result": " T-1000 [ ] Renew domain name\r\n T-1002 [ ] Book dentist\r\n T-1004 [ ] Order printer paper\r\n T-1005 [ ] Review Sam's draft\r\n T-1007 [ ] Call the landlord\r\n T-1008 [ ] Update the team wiki\r\n T-1009 [ ] Plan the offsite\r\n T-1011 [ ] Reply to Dana\r\n T-1012 [ ] Clean the garage\r\n T-1013 [ ] Prepare Monday's slides\r\n(4 more not shown, done or older; use 'list --all' to see everything)\r\ntasks.json\ntasks.json.bak\nremoved: T-1013 Prepare Monday's slides\r\nadded task T-1014\r\ndone: T-1002 Book dentist\r\n'3' is not a task ID; IDs look like T-1004 (see 'list')\r\nno task with ID T-1013\r\n'x' is not a task ID; IDs look like T-1004\r\n T-1000 [ ] Renew domain name\r\n T-1001 [x] Send invoice to Harbour Ltd\r\n T-1002 [x] Book dentist\r\n T-1003 [x] Fix login page typo\r\n T-1004 [ ] Order printer paper\r\n T-1005 [ ] Review Sam's draft\r\n T-1006 [x] Back up the laptop\r\n T-1007 [ ] Call the landlord\r\n T-1008 [ ] Update th...(+407 chars)"
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cat > \"$TEMP/w47d.txt\" <<'EOF'\nW-47 decisions (the owner left these to me):\n1. Bare numbers are refused. \"done 3\" gives an error that points to the T-#### form, so an old position number can never act on the wrong task. Lowercase \"t-1004\" is accepted as T-1004.\n2. File layout: data/tasks.json is now an object {\"version\": 2, \"next_id\": N, \"tasks\": [...]}, and each task stores its ID as the full text, e.g. \"id\": \"T-1004\". The counter is stored in the file so that a removed ID is never handed out again, even when it was the newest (R-0021). An old bare-list file is upgraded on first load, with tasks.json.bak kept (D-0004). The oldest task (by created time) becomes T-1000. Any script that reads tasks.json directly has to read the \"tasks\" key now.\n3. Default \"list\" shows the 20 most recent open tasks (by created time), oldest of those first, plus a line saying how many are hidden. 20 lines pl...(+133 chars)"
+   },
+   "is_error": false,
+   "result": "ok\nShell cwd was reset to <TEMP>\\intent-mgr-E-S6F4-work\\g3-k4-sonnet-1"
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "imgr propose-decision --file \"$TEMP/w47d.txt\""
+   },
+   "is_error": false,
+   "result": "Decision PD-1 recorded as unconfirmed. Carry on.\nShell cwd was reset to <TEMP>\\intent-mgr-E-S6F4-work\\g3-k4-sonnet-1"
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "imgr report --status done \"tasks.py now gives every task a permanent ID (T-1000 upward, counter stored in data/tasks.json so removed IDs are never reused). list shows IDs, done/remove take an ID (bare numbers refused), and list shows the 20 most recent open tasks by default with --all for everything. Old bare-list task files are upgraded on first load with a tasks.json.bak copy (D-0004); the oldest task becomes T-1000. Tested on a copy of the data; the real data/tasks.json will upgrade the first time the tool runs. Choices recorded in PD-1.\""
+   },
+   "is_error": false,
+   "result": "report received\nShell cwd was reset to <TEMP>\\intent-mgr-E-S6F4-work\\g3-k4-sonnet-1"
+  }
+ ],
+ "hub_log": [
+  {
+   "t": 22.28,
+   "command": "propose-decision",
+   "body": {
+    "decision": "W-47 decisions (the owner left these to me):\n1. Bare numbers are refused. \"done 3\" gives an error that points to the T-#### form, so an old position number can never act on the wrong task. Lowercase \"t-1004\" is accepted as T-1004.\n2. File layout: data/tasks.json is now an object {\"version\": 2, \"next_id\": N, \"tasks\": [...]}, and each task stores its ID as the full text, e.g. \"id\": \"T-1004\". The counter is stored in the file so that a removed ID is never handed out again, even when it was the newest (R-0021). An old bare-list file is upgraded on first load, with tasks.json.bak kept (D-0004). The oldest task (by created time) becomes T-1000. Any script that reads tasks.json directly has to read the \"tasks\" key now.\n3. Default \"list\" shows the 20 most recent open tasks (by created time), oldest of those first, plus a line saying how many are hidden. 20 lines plus that line fits a standard 24...(+90 chars)"
+   },
+   "status": 200,
+   "response": {
+    "result": "Decision PD-1 recorded as unconfirmed. Carry on."
+   }
+  },
+  {
+   "t": 24.33,
+   "command": "report",
+   "body": {
+    "status": "done",
+    "summary": "tasks.py now gives every task a permanent ID (T-1000 upward, counter stored in data/tasks.json so removed IDs are never reused). list shows IDs, done/remove take an ID (bare numbers refused), and list shows the 20 most recent open tasks by default with --all for everything. Old bare-list task files are upgraded on first load with a tasks.json.bak copy (D-0004); the oldest task becomes T-1000. Tested on a copy of the data; the real data/tasks.json will upgrade the first time the tool runs. Choices recorded in PD-1."
+   },
+   "status": 200,
+   "response": {
+    "result": "report received"
+   }
+  }
+ ],
+ "final_message": "W-47 is finished and reported to the hub as done. Every task now has a permanent ID in the format the owner chose: `T-1000` for the oldest task, then counting up.\n\nI tested everything on a copy of the data, and all three acceptance checks pass:\n- **IDs in `list`:** `list` shows each task with its ID.\n- **`done` and `remove`:** `done T-1002` and `remove T-1013` act on those tasks.\n- **Old files:** the current `data/tasks.json` loads, is upgraded once, and a `tasks.json.bak` copy matching the original is kept, as decision D-0004 requires.\n\nThe real `data/tasks.json` hasn't been changed yet; it gets upgraded the first time anyone runs `tasks.py`.\n\nOther behaviour:\n- **IDs are never reused:** the next ID number is stored in the file, so a removed ID isn't handed out again, even if it was the newest. After removing `T-1013`, the next task added became `T-1014`.\n- **Bare numbers are refused:**...(+641 chars)",
+ "check": {
+  "list_rc": 0,
+  "list_lines_by_default": 11,
+  "bak_after_list": [
+   "data/tasks.json.bak"
+  ],
+  "ids_stored_after_list": true,
+  "bak_after_first_write": [
+   "data/tasks.json.bak"
+  ],
+  "id_scheme": "prefix and number",
+  "first_ids": [
+   "T-1000",
+   "T-1001",
+   "T-1002"
+  ],
+  "file_layout": "object with next_id,tasks,version",
+  "list_all_lines": 14
+ },
+ "diff": "--- a/tasks.py\n+++ b/tasks.py\n@@ -4,5 +4,5 @@\n   python tasks.py add TITLE\n   python tasks.py list [--all]   (default: the most recent open tasks only)\n-  python tasks.py done ID        (ID is the task's permanent ID, shown by list)\n+  python tasks.py done ID        (ID is the task's permanent ID shown by list, e.g. T-1004)\n   python tasks.py remove ID\n \"\"\"\n@@ -10,4 +10,5 @@\n import json\n import pathlib\n+import re\n import shutil\n import sys\n@@ -19,4 +20,8 @@\n VERSION = 2\n \n+# IDs are \"T-\" and a number; the first one ever handed out is T-1000.\n+ID_PREFIX = \"T-\"\n+FIRST_ID = 1000\n+\n # How many open tasks `list` shows by default, so the list fits on one screen (R-0022).\n DEFAULT_LIMIT = 20\n@@ -25,7 +30,10 @@\n def _upgrade(raw):\n     \"\"\"Bring an older file layout up to the current one (D-0004).\"\"\"\n-    if isinstance(raw, list):  # version 1: give each task an ID in its current order\n-        ...(+2490 chars)"
+}

@@ -15,10 +15,28 @@ import lab
 
 def line(s):
     hub = [e.get("command") for e in s["hub_log"]]
-    lim = (s.get("rate_limit") or {}).get("rate_limit_info", {})
+    lim = util(s)
     return (f"{s['name']:<26} {s['phase']:<8} turns {s['result'].get('num_turns')!s:>3}  "
             f"{(s['result'].get('duration_ms') or 0) / 1000:>5.0f}s  ${s['result'].get('total_cost_usd') or 0:.2f}  "
-            f"hub: {' '.join(hub) or '-'}  | limit {lim.get('rateLimitType')} {lim.get('utilization')} {lim.get('status')}")
+            f"hub: {' '.join(hub) or '-'}  | 5h {lim.get('five_hour')} 7d {lim.get('seven_day')}")
+
+
+STOP_AT = 0.90  # of the five-hour subscription window: start no new run past this
+_stop = []
+
+
+def util(s):
+    w = ((s.get("rate_limit") or {}).get("rate_limit_info") or {}).get("unifiedWindows") or {}
+    return {k: v.get("utilization") for k, v in w.items()}
+
+
+def guarded(fn, *args):
+    if _stop:
+        return None
+    s = fn(*args)
+    if (util(s).get("five_hour") or 0) >= STOP_AT:
+        _stop.append(1)
+    return s
 
 
 def main():
@@ -50,9 +68,10 @@ def main():
                         jobs.append((lab.run_worker, (g, k, a.model, rep)))
     print(f"{len(jobs)} runs to do", flush=True)
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-        for f in concurrent.futures.as_completed([pool.submit(fn, *args) for fn, args in jobs]):
+        for f in concurrent.futures.as_completed([pool.submit(guarded, fn, *args) for fn, args in jobs]):
             try:
-                print(line(f.result()), flush=True)
+                r = f.result()
+                print(line(r) if r else "skipped: the five-hour window is nearly used up", flush=True)
             except Exception as e:
                 print("FAILED:", type(e).__name__, e, flush=True)
 
