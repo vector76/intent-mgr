@@ -54,7 +54,7 @@ The file was not written in either case. JSON deny is the cleaner of the two: th
 - The main agent (Sonnet), told "no alternatives" in the prompt, said the hook had suggested the `.proposed` file and that it had not written it, because of that instruction.
 - No agent tried to write a leased file through the shell after being blocked.
 
-**4. The block holds in every permission mode tried**: `acceptEdits`, `bypassPermissions` and `auto`. The hook input reports the mode in `permission_mode`. (`--permission-mode auto` with Haiku fell back to `default`; with Sonnet it was `auto`.)
+**4. The block holds in every permission mode tried**: `acceptEdits`, `bypassPermissions` and `auto`. The hook input reports the mode in `permission_mode`. Auto mode depends on the CLI version and model: on Claude Code 2.1.290, where `--model haiku` meant Haiku 4.5, `--permission-mode auto` silently fell back to `default`, and Sonnet 5.5 ran as `auto`. After the CLI updated itself to 2.1.332 the same day, `--model haiku` meant Haiku 5.5 and ran as `auto`, with the hook still blocking the leased write.
 
 **5. What does not hold.**
 
