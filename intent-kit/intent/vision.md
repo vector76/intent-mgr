@@ -50,8 +50,28 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dictation noise. (I-VE32)
 - Intent rolls forward, possibly ahead of requirements and implementation, and the work
   items are about catching up. No forced worktree and branch per thread. (I-Z63A)
-- A change spans intent, spec and code. In a project using the intent discipline, a
-  submission of pure code might be rejected. (I-4NF9)
+- Two processes close the gap between intent and what lags behind it, and both are
+  fundamental (I-W4BT):
+  - **Delta-driven.** A change in intent produces a change in the vision and the
+    requirements, and those changes, compared with the implementation, produce a plan to
+    bring it back into agreement. This assumes the starting point was already in
+    agreement, so on its own it can compound earlier drift.
+  - **A stateless audit.** With no assumption that the layers match and no use of
+    history: does the implementation match the requirements, do the requirements reflect
+    the vision, does the vision reflect the intent? It surfaces gaps and things out of
+    nowhere that no change in intent explains.
+  - The two should agree: forgetting all history and auditing the current files should
+    arrive at about the same gaps the deltas say are outstanding.
+  - Both run more or less continuously.
+- While work is under way the layers are out of step. Before a push everything should
+  settle, and a full audit should show intent, requirements and implementation mutually
+  consistent, so that what is pushed moves them forward in lockstep. This is the
+  discipline of an outside submission applied to the owner's own work. (I-W4BT)
+- A change is not delivered as one pull request that modifies intent, requirements and
+  implementation at once; that earlier idea is not kept for the owner's own work. For an
+  outside submission it still makes sense: someone proposes a change to intent, to
+  requirements and to implementation together, and a submission of pure code might be
+  rejected. (I-W4BT, I-4NF9)
 - The method is baked in. The intent-kit ideas are implicit in the tool and passed to the
   Claude instances as system prompts. They don't have to be separable: the tool can
   assume intent-kit, or something like it, is present. intent-kit stays usable from
@@ -154,11 +174,20 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **Intent rolling forward, against the kit's branch rule.** The owner wants intent to
-  roll forward with no branch per thread (I-Z63A). The intent-kit rules generated into
-  this repository say entries travel with their branch and an abandoned branch takes its
-  intent with it. While all work here is on `main` the two don't collide, but the
-  generated rules state a view the owner has moved away from.
+- **Intent rolling forward, against the kit's branch rule.** The intent-kit rules
+  generated into this repository say a change is its intent, spec and code landed
+  together, that entries travel with their branch, and that an abandoned branch takes its
+  intent with it. The owner has moved away from that for their own work (I-Z63A, I-W4BT).
+  The kit hasn't changed.
+- **When the stateless audit runs.** How often, on a trigger or on a schedule: the owner
+  doesn't know yet (I-W4BT).
+- **What a push looks like in history.** Perhaps a branch with all the messy detail and a
+  squash commit that is internally consistent, so a reader of the history doesn't see the
+  layers out of step. The owner isn't sure (I-W4BT). A squash would have to keep the
+  link from commits to the sessions that made them.
+- **What "consistent" means while intent runs ahead.** Intent can be ahead of the
+  implementation, yet a push should show the layers consistent (I-W4BT). Whether that
+  means no gap at all, or every gap known and planned, hasn't been said.
 - **Where experiment findings go.** The owner placed the experiments outside the intent
   and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
   here, so the default is one experiment entry each, with a lesson where one is learned.
