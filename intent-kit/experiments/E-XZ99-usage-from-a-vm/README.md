@@ -15,6 +15,8 @@ Experiment 8 of the founding design ([docs/founding-design.md](../../../docs/fou
 
 **Design that rests on it:** founding design 4.9 (usage pacing).
 
+**Deferred by the owner (I-GH7J):** until the system is up and working locally.
+
 **Method:** not run yet. Run it in its own Claude Code session; keep any code and data in this folder.
 
 **Result:** none yet.

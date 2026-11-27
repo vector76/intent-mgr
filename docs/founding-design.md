@@ -305,14 +305,11 @@ or plan, and the agent should then continue. [owner]
 - **One shared checkout per project per runner.** Trunk-based work with small commits and
   frequent rebases. No worktrees or branches per thread. [owner: dislikes forced
   worktrees; shared-checkout coordination kept]
-- **File reservations are advisory**, left to agents' good behavior, as Agent Mail's are.
-  [owner: leaning this way, not settled; I-MW5P] An agent reserves the files it means to
-  change through the hub and checks the hub's reservations before editing someone else's.
-  Enforcement by hooks could only ever be partial: a hook can block the edit tools,
-  including a subagent's edits, but not a file written by a shell command (E-2RZS).
-- **A hook may still inform.** At the moment of an edit, a PreToolUse hook can tell the
-  agent that someone else holds the file, and who. It doesn't block, and if it fails the
-  edit goes through. [suggested]
+- **File reservations are advisory.** They work through the cooperation of the agents,
+  not through a mechanical mechanism such as a hook. [owner: I-MW5P, I-GH7J] An agent
+  reserves the files it means to change through the hub and checks the hub's
+  reservations before editing someone else's. (Hooks could only have enforced this for
+  the edit tools anyway, not for files written by shell commands: E-2RZS.)
 - **Reservations and work items are held by an identity that is not exactly a session.**
   [owner: I-MW5P, I-DYV8] It is like the named agent that claims a bead in beads_server,
   or a "thread" in other coding agents. One piece of work can span several sessions (a
@@ -379,10 +376,11 @@ or plan, and the agent should then continue. [owner]
   - **No poor version of pattern matching.** A guard that implies safety that isn't there
     can make the whole system less safe. [owner: I-DYV8] The simple pattern hook tried in
     E-ZQD8 was walked around by a one-line Python script.
-  - **Take heavily from DCG** (research note N-0TBB). Its license is treated as MIT, so
-    its code is usable, but the hub is probably Go and DCG is Rust, so it may be ideas
-    only. [owner: I-EFZ4]
-  - Ideas to take [suggested]:
+  - **Re-implement as much of DCG as possible, inside the hub.** Not a hybrid: no
+    separate Rust program and no outside dependency. [owner: I-GH7J] DCG's license is
+    treated as MIT, so its code and rules can be used as the source. [owner: I-EFZ4]
+    Research note N-0TBB describes it.
+  - What that includes [suggested, from N-0TBB]:
     - parse scripts embedded in a command, don't only match text
     - block or ask when a command can't be analyzed; a timeout never allows
     - tell the agent which rule fired and a safer alternative
@@ -390,7 +388,6 @@ or plan, and the agent should then continue. [owner]
     - a project can't allowlist itself
     - a single-use code that releases one exact blocked command
     - a check that the hook is still installed
-  - [open: how much of DCG's approach to take on, and whether to run DCG itself]
 - **Credentials** [owner: "makes sense"]:
   - Workers commit but never push, and runners hold no push credentials.
   - Only the hub pushes, after the owner approves.
@@ -549,21 +546,22 @@ session]
    the event stream; whether blocks can be detected reliably and reported. *Done: E-E79Q.*
 3. **Hooks and subagents.** Whether PreToolUse fires for edits made by subagents; whether
    a hook can block an edit and return a useful message. *Done: E-2RZS.*
-4. **Resuming parked sessions.** Park a session at a question, resume it with an answer
+4. **Resuming parked sessions.** *Dropped by the owner (I-GH7J): assumed to work as long
+   as sessions are kept.* Park a session at a question, resume it with an answer
    and updated context after minutes, hours and days. Check context quality and
    compaction effects.
-5. **Capture from headless transcripts.** Run intent-kit's extractor on headless and
+5. **Capture from headless transcripts.** *Underway: E-QF07.* Run intent-kit's extractor on headless and
    resumed transcripts; look for new record types (compare intent-kit lesson L-0002 on
    compaction summaries).
 6. **Hooks on Windows.** Which shell hooks run under; command patterns for a
    destructive-command guard (`Remove-Item -Recurse`, `rd /s`, and others); path
    normalization for leases. *Done: E-ZQD8.*
-7. **The hub's command-line client.** Give a headless worker `ask`, `reserve` and
+7. **The hub's command-line client.** *Done: E-GNFJ.* Give a headless worker `ask`, `reserve` and
    similar commands that call the hub's REST API; confirm the agent uses them as
    instructed under a goal packet, in Git Bash and in PowerShell.
-8. **Usage from a VM.** A worker in a Hyper-V VM reports usage to trayapp on the host;
+8. **Usage from a VM.** *Deferred by the owner until the system works locally (I-GH7J).* A worker in a Hyper-V VM reports usage to trayapp on the host;
    pacing reflects it.
-9. **Terminal escape hatch.** xterm.js over a websocket to ConPTY on Windows, attached to
+9. **Terminal escape hatch.** *Deferred by the owner for quite some time (I-GH7J).* xterm.js over a websocket to ConPTY on Windows, attached to
    a running `claude` session, without breaking the headless driver.
 10. **Escalation contract.** Give a worker a deliberately underspecified goal; measure
     whether it asks, decides provisionally, or decides silently, and how well the

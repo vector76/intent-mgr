@@ -1,7 +1,7 @@
 ---
 id: E-1H5F
 date_started: 2026-11-27
-status: planned
+status: abandoned
 kind: test
 question_from: [I-Z63A, I-PKWE]
 ---
@@ -15,7 +15,11 @@ Experiment 4 of the founding design ([docs/founding-design.md](../../../docs/fou
 
 **Design that rests on it:** founding design 4.7 (blocking escalation).
 
-**Method:** not run yet. Run it in its own Claude Code session; keep any code and data in this folder.
+**Dropped by the owner (I-GH7J):** no experiment is needed. A session is assumed to resume
+as well after days as it does at once, provided it is kept around long enough; keeping
+sessions is handled by the retention setting (N-XJE7). E-BRWF showed resuming works.
+
+**Method:** not run. Run it in its own Claude Code session; keep any code and data in this folder.
 
 **Result:** none yet.
 
