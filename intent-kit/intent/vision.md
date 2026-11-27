@@ -76,6 +76,13 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **A browser UI, with the hub as its back end.** Go is fine. Between server-rendered
   HTML and a single-page app there's no strong opinion, except to keep it simple.
   (I-2X5C, I-NY4J)
+- **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
+  the API so it can't get out of step with it. The hub is already a web server and the UI
+  calls it anyway, and it works across a VM boundary. (I-43D4, I-F74Q)
+- **Agents reach the hub through a thin command-line client**, which translates between
+  the agent and the REST API. Agents don't call the REST API directly, and the hub's
+  tools are not an MCP server: the owner is not keen on MCP compared with the other ways
+  tools can be used. (I-9TVS, I-F74Q)
 - **Runs on Windows without a VM**, with one or more VM components as the work needs: the
   UI can stay on the host while a worker runs in a Hyper-V Windows VM. (I-V885, I-2X5C,
   I-2CS7)
@@ -149,13 +156,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   code as usable. The target implementation is probably Go and DCG is Rust, so it may be
   ideas only anyway (I-EFZ4). Open: how much of DCG's approach the guard takes on, and
   whether running DCG itself is an option.
-- **How agents reach the hub's tools.** The owner is generally not keen on MCP servers
-  compared with the other ways tools can be used, and asked what benefit one would give
-  here (I-9TVS). The owner raised a REST API with an OpenAPI description as another
-  option: the hub is already a web server, the UI will call it anyway, the description
-  can't drift from the API the way a separate document can, and it reaches across a VM
-  boundary. That depends on agents being able to call a REST API easily enough (I-43D4).
-  The founding design suggests MCP; a command-line tool is a third option. Not settled.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
