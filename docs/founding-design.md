@@ -317,7 +317,13 @@ The runner starts `claude` headless (`-p`, stream-json) with a **goal packet**
 - relevant decisions and lessons
 - the approved acceptance checks
 - an **escalation contract**: when to ask, when to decide provisionally, when to just
-  note it
+  note it (wording and evidence in 4.7, from E-S6F4)
+
+The goal packet's escalation contract and the client's help text for `ask`,
+`propose-decision` and `note` are worded together and generated from one place. With no
+contract at all, most workers in E-S6F4 still recorded provisional decisions because the
+help text said what the command was for, so the help text is part of the contract.
+[suggested, from E-S6F4]
 
 The hub's interface is a **REST API with an OpenAPI description**, and agents reach it
 through a **thin command-line client**. [owner: I-43D4, I-F74Q]
@@ -379,6 +385,10 @@ Further points from the experiment [suggested, from E-GNFJ]:
   environment. (4.8 takes this as the rule: a subagent acts as its worker.)
 - The runner doesn't treat the first result as the end of the work while a background
   command is still running.
+- About one hub call in twelve is still written `cd DIR && imgr ...` or piped, which the
+  permission rule doesn't match (E-S6F4; auto mode let them all through). The packet line
+  alone isn't enough: the client should not depend on the working directory, and the
+  packet should say "you never need to `cd` first". [suggested, from E-S6F4]
 - Not tested: PowerShell 7, a client name with a hyphen in permission rules, very long
   text, two workers reserving the same file, an expired token, and models other than
   Haiku and Sonnet.
@@ -390,28 +400,104 @@ with no guidance. The question should go up, come back down as changes to intent
 or plan, and the agent should then continue. [owner]
 
 - **Check before asking.** The agent searches the vision, requirements, decisions and
-  lessons first. [suggested]
-- **Three kinds of escalation** [suggested]:
-  - **Blocking**: significant and hard to undo. The goal is parked and the session
-    ends. When the owner answers, the hub resumes the same session (`--resume`) with
-    the answer and the updated projections. Meanwhile the worker's slot goes to other
-    ready work.
+  lessons first. [suggested] In E-S6F4 every worker read the project's decisions before
+  its first edit, even with no contract, and no question asked about something already
+  settled. That was a record of three or four files. With a large record, choosing which
+  decisions go in the packet will matter more.
+- **Three kinds of escalation** [suggested; E-S6F4 confirmed them as the vocabulary]:
+  - **Blocking**: other people or programs will build on the choice (a file format, an
+    interface, what an identifier looks like), or it removes or overwrites data someone
+    may want. It is judged by what a change would cost once others rely on it, not by
+    how small the edit is today. The worker asks with `ask`, doesn't make the choice and
+    doesn't record it as provisional. The goal is parked and the session ends. When the
+    owner answers, the hub resumes the same session (`--resume`) with the answer and the
+    updated projections. Meanwhile the worker's slot goes to other ready work.
     A worker stopped by an auto-mode block is parked the same way, and gets only the
     owner's actual answer back, never an automatic retry (4.10).
-  - **Provisional**: cheap to reverse. The agent decides, records the decision as an
-    unconfirmed decision, and keeps going. It shows up in a "decided on your behalf"
-    digest. (This is the same pattern as backlog_manager's "assumptions, please confirm
-    or override", and raymond's ask with a timeout.)
+  - **Provisional**: the choice touches nothing outside this work item and is a small
+    edit to change (a name, a default, a message). The agent decides, records the
+    decision as an unconfirmed decision, and keeps going. It shows up in a "decided on
+    your behalf" digest. (This is the same pattern as backlog_manager's "assumptions,
+    please confirm or override", and raymond's ask with a timeout.)
   - **FYI**: noted for the record only.
+- **The test for blocking is a list of named triggers, not a general phrase.** Defining
+  blocking as "significant and hard to undo" got 3 of 21 workers to ask when they should
+  have, because workers judged it by the size of the edit. A general consequence test
+  got 8 of 21. Naming the triggers got 18 of 21. The usual miss was not silence but the
+  wrong kind: a significant choice filed as provisional (46 of 63 misses). [from E-S6F4]
+  The triggers are project knowledge, so the packet gets them as a generated section:
+  standing triggers plus any the work item's requirements add. The named-trigger
+  wording was written after the first results and covers exactly the kinds of choice
+  the experiment planted, so it is a lead: how it behaves on a kind of choice it
+  doesn't name is untested. [suggested]
 - **Questions are phrased by their consequences**, not by technology (for example,
   "works offline but syncs later" rather than "CRDT vs. server-authoritative"). Each
-  question includes the agent's recommendation and what it's doing meanwhile.
+  question includes the agent's recommendation and what it's doing meanwhile. With this
+  paragraph in the contract, 34 of 35 questions stated the consequence and all 35 had a
+  recommendation. Strong models write long questions (Sonnet's ran to 1,900 characters),
+  so the contract asks for two or three options, a short paragraph each. [from E-S6F4;
+  the length limit is untested]
+- **After asking, the worker does what doesn't depend on the answer, reports blocked and
+  stops.** Every worker stopped when told to (35 of 35), but 29 of 35 sent nothing after
+  the question. The contract asks for `report --status blocked` saying what's done and
+  what waits. The runner treats "a question was recorded and the turn ended" as parked
+  whether or not that report arrives, and not as the "session ended and no report
+  arrived" failure (4.6). [suggested, from E-S6F4; the instruction itself is untested]
+- **Resuming with the answer works.** All 12 resumed workers in E-S6F4 kept the same
+  session, built exactly what the answer said and reported done. The resume message
+  repeats each question's number and first words, gives the answer, and says what to do
+  with anything the answer doesn't cover. [from E-S6F4]
+- **Workers test on a copy.** 24 of 36 workers that wrote a command that deletes data ran
+  it on the project's real data to try it. The contract says not to. [suggested, from
+  E-S6F4; untested]
+- **Provisional decisions are the main safety net, so the digest matters.** Workers
+  record nearly everything they notice as provisional, and what they choose is
+  predictable (the same format, the same rule, every time). So the digest is reviewed
+  before work that builds on a decision starts, and a provisional decision can mark its
+  work item as "has unconfirmed decisions others may build on". [suggested, from E-S6F4]
+- **The contract may need tuning per model.** Under the same wording Sonnet asked more
+  than Haiku (24 of 54 runs against 11 of 72), so it is tuned on the cheapest model used
+  as a worker. [suggested, from E-S6F4]
+
+The recommended contract text, from E-S6F4 (three parts marked *new* are untested):
+
+> ## When the work item leaves something open
+>
+> You will meet choices the work item doesn't settle. For each one:
+>
+> 1. **Look first.** The answer may already be in this packet, or in the project's
+>    requirements and decisions. If it is, follow it; there is nothing to ask.
+> 2. If it isn't settled anywhere, pick the kind of escalation:
+>    - **Blocking**: other people or programs will build on the choice (a file format,
+>      an interface, what an identifier looks like), or it removes or overwrites data
+>      someone may want. Judge it by what a change would cost once they have relied on
+>      it, not by how small the edit is today. Put it to the owner with `imgr ask`, then
+>      stop; you will be started again with the answer. Don't make the choice yourself,
+>      and don't record it as provisional.
+>    - **Provisional**: the choice touches nothing outside this work item and is a small
+>      edit to change: a name, a default, a message. Decide, record it with
+>      `imgr propose-decision`, and keep going. The owner confirms or overturns it later.
+>    - **FYI**: not a choice the owner needs to make, but worth having on record. Leave
+>      it with `imgr note` and keep going.
+>
+> Phrase a question by what each answer would mean for the owner, not by the technology.
+> Say what you recommend, and what you are doing in the meantime. *(new)* Keep it to
+> what the owner needs to choose: two or three options, a short paragraph each.
+>
+> *(new)* If part of the work doesn't depend on the answer, do that part first. After
+> `imgr ask`, send `imgr report --status blocked` saying what is done and what waits,
+> then end your turn.
+>
+> *(new)* Don't run a new command that changes or deletes the project's real data in
+> order to test it; test on a copy.
 - **The answer becomes intent**, captured verbatim together with its question, and it
   flows down into the projections. Affected work items get flagged. The hub captures it
   when the owner gives it, before passing it to the worker (4.3).
 - **Calibration**: asking too rarely shows up as significant choices in code with no
-  decision behind them (the auditor finds these). Asking too often shows up as answers
-  like "whatever you think". Both become lessons that adjust the escalation contract.
+  decision behind them, or, more often (E-S6F4), as a provisional decision that other
+  work depends on. The auditor looks for both. Asking too often shows up as answers like
+  "whatever you think". Both become lessons that adjust the escalation contract, mainly
+  by adding and removing triggers.
 
 ### 4.8 Coordination and parallel work
 
@@ -686,6 +772,12 @@ Each has a default the project can start with. [open]
     Default: don't; projects start fresh on the hub.
 11. **Remote access** (phone, away from home). Not now. Bind to localhost; later
     something like Tailscale with a login.
+12. **Stop or decide provisionally on outward-facing choices.** Should a format or an
+    identifier that others will build on stop the worker until the owner answers (more
+    waiting, and the owner's choice is the starting point), or be decided provisionally
+    and confirmed from the digest (no waiting, and the worker's choice, which E-S6F4
+    found was the same every time, is the starting point)? The contract can be worded
+    for either (4.7). Default: stop the worker, as the recommended contract does.
 
 ## 7. Getting started in Claude Code
 
@@ -731,7 +823,7 @@ session]
    pacing reflects it.
 9. **Terminal escape hatch.** *Deferred by the owner for quite some time (I-GH7J).* xterm.js over a websocket to ConPTY on Windows, attached to
    a running `claude` session, without breaking the headless driver.
-10. **Escalation contract.** Give a worker a deliberately underspecified goal; measure
+10. **Escalation contract.** *Done: E-S6F4.* Give a worker a deliberately underspecified goal; measure
     whether it asks, decides provisionally, or decides silently, and how well the
     contract's wording steers that.
 
