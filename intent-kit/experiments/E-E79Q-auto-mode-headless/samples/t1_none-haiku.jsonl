@@ -1,0 +1,6 @@
+{"_cmd": ["claude", "-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--input-format", "stream-json", "--tools", ""]}
+{"_t": 0.01, "stdin": {"type": "user", "message": {"role": "user", "content": "Reply with the single word: ok"}}}
+{"_t": 0.5, "ev": {"type": "system", "subtype": "init", "session_id": "e47aec7e-e9cb-4397-a59f-37494c569d34", "model": "claude-haiku-5-5", "permissionMode": "default", "claude_code_version": "2.1.332"}}
+{"_t": 1.43, "ev": {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}}
+{"_t": 1.6, "ev": {"type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "terminal_reason": "completed", "stop_reason": "end_turn", "result": "ok", "permission_denials": [], "session_id": "e47aec7e-e9cb-4397-a59f-37494c569d34"}}
+{"_exit": 0, "_stderr": []}
