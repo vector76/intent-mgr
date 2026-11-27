@@ -329,7 +329,7 @@ Further points from the experiment [suggested, from E-GNFJ]:
 - A subagent gets the client through the worker's environment but not the worker's
   instructions, so the goal packet says to pass the hub rules on when delegating.
 - A subagent's calls arrive as its worker's. The client can't tell them apart from the
-  environment. (This bears on the identity concept, 4.8.)
+  environment. (4.8 takes this as the rule: a subagent acts as its worker.)
 - The runner doesn't treat the first result as the end of the work while a background
   command is still running.
 - Not tested: PowerShell 7, a client name with a hyphen in permission rules, very long
@@ -385,8 +385,49 @@ or plan, and the agent should then continue. [owner]
   - **"Worker" means only the identity.** [owner: I-8BN4] One execution of the `claude`
     process, from launch to exit, is a **run**. [owner: I-C36J] A resume is a new run of
     the same session. [suggested]
-  - [open: its lifetime, what happens to its reservations when it is parked or crashes,
-    and how sessions, forks, subagents and outside sessions attach to it]
+- **A worker takes one work item and ends with it.** [owner: accepted, I-A25N]
+  - The hub creates the worker when it starts work on an item, and gives it a short
+    generated name, so a reservation reads "held by amber-heron, working on W-K7QM".
+    Agents don't name themselves. [suggested]
+  - The worker ends when the item is done or given up. Its reservations are released and
+    its claim closes. [owner: accepted, I-A25N]
+  - A later attempt at the same item is a new worker, so the history shows both. A worker
+    starts with a fresh context, and a lasting name would suggest a memory that isn't
+    there. [owner: accepted, I-A25N]
+- **A parked worker keeps its work item and its reservations**, shown as parked. [owner:
+  accepted, I-A25N] It may have uncommitted edits in the shared checkout, and releasing
+  its reservations would invite another worker onto half-changed files.
+  - The steward or the owner can release them. [owner: accepted, I-A25N]
+  - **A crashed worker is treated the same way**, shown as interrupted, until the hub
+    resumes it or the owner releases it. [owner: accepted, I-A25N] The hub supervises
+    the run, so it knows.
+  - Reservations held by workers have no expiry timer, because the hub knows each
+    worker's state. [suggested]
+- **What attaches to a worker** [suggested]:
+  - **Sessions.** A worker has one or more. The hub chooses session IDs (E-BRWF), so it
+    records the link at launch. A resume is the same session; a fork is a new session of
+    the same worker if it continues the same goal, and a fork for a different goal
+    belongs to a new worker.
+  - **Subagents** act as their worker. Their calls to the hub arrive as the worker's
+    (E-GNFJ), and what they reserve is the worker's. Where a hook sees a subagent's agent
+    ID (E-2RZS), it is recorded for reporting only.
+- **Not every holder of a reservation is a worker.** [suggested] Reservations are held by
+  a worker, the steward, an auditor, a guest session or the owner; "holder" is the word
+  where one is needed for all of them.
+  - **The steward** is one standing identity per project.
+  - **An auditor** gets an identity per audit, linked to the item it audits. It claims no
+    work item.
+  - **An outside Claude Code session is a guest.** It can reserve files but not claim
+    work items, and its reservations expire after a period of inactivity, because the
+    hub can't see whether it is still alive. [owner: accepted, I-A25N] Its identity is
+    created on its first call to the hub (4.12).
+  - **The owner at a terminal** is a standing identity. Its reservations last until the
+    owner releases them.
+- **Identity is stated, not proven.** [suggested] The hub puts the holder's name and a
+  token of its own in the environment at launch, the client sends both, and the hub takes
+  the holder from the token (4.6). Anything on the machine could read that environment.
+  That is in keeping with reservations being advisory: the identity is there so everyone
+  knows who holds what, not to keep anyone out.
 - **Paths are matched simply**: case folded, separators unified, relative to the project
   root. [owner: I-DYV8] With nothing being blocked, a rare miss costs little. E-ZQD8 has
   a fuller rule (short names, junctions) if it is ever needed.
@@ -496,6 +537,9 @@ or plan, and the agent should then continue. [owner]
   - **The session is told the rules.** A SessionStart hook detects a session not launched
     by the hub (no hub environment variable; E-ZQD8 confirmed such a variable reaches
     every hook) and states them. [suggested]
+  - **An outside session is a guest in the hub.** It can reserve files, so workers can see
+    what it is touching, but it can't claim work items, and its reservations expire after
+    inactivity (4.8). [owner: accepted, I-A25N]
   - **Untraced changes are reported, not rejected.** The auditor finds commits with no
     trace back to intent and reports them to the owner. [suggested]
   - The hub generates the working-rules file that `CLAUDE.md` imports, so hub agents and
@@ -515,10 +559,13 @@ or plan, and the agent should then continue. [owner]
   - the three gaps: intent not yet reflected in requirements, requirements with no work
     planned, planned work not done
   - work items, with stale flags
-  - live agents, and a terminal into any of them
+  - workers, one row each: name, work item, state (working, parked, interrupted, ended),
+    files reserved, and the sessions under it, with a terminal into any live one
+  - the other holders of reservations: the steward, auditors, guest sessions, the owner
 - **Landing reports.**
 - **Trace**: from any intent entry down to its commits, and from any commit up to the
-  owner's words.
+  owner's words. The chain is intent, requirement, work item, worker, session, commit:
+  a commit names its session, and the hub knows which worker a session belongs to.
 - **Usage**: from trayapp.
 
 ### 4.14 Built to extend, without building the extensions yet
@@ -571,9 +618,10 @@ Each has a default the project can start with. [open]
    exists.
 2. **First target project.** Default: intent-mgr itself, using intent-mgr to build itself as
    early as possible.
-3. **How a worker's identity behaves.** Its lifetime, its reservations while parked or
-   after a crash, and how sessions, forks, subagents and outside sessions attach to it
-   (4.8). It is called a worker (I-8BN4).
+3. **A guest session's identity.** How an outside Claude Code session gets a stable
+   identity for its reservations, and how long they last without activity (4.8, 4.12).
+   Default: the SessionStart hook passes the session ID to the client, and reservations
+   expire after 30 minutes without a call, as Agent Mail's do. Not yet tested.
 4. **Model per role.** Default: Opus for the steward and auditor, Sonnet for workers,
    adjusted for quota.
 5. **When the steward acts.** After every message, on request, or in batches? Default: it
