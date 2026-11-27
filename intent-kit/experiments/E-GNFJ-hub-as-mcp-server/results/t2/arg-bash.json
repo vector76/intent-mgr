@@ -1,0 +1,32 @@
+{
+ "case": "arg-bash",
+ "route_asked": "arg",
+ "shell": "bash",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "arg",
+   "args": "1",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "Bash",
+   "command": "imgr report --status done 'Fixed \"parse\" in O'\\''Brien'\\''s module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it'\\''s `ok`\" & <stop>.'; echo \"exit=$?\"",
+   "failed": false,
+   "output": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-arg-bash"
+  }
+ ],
+ "files_written": [],
+ "permission_denials": [],
+ "turns": 2,
+ "cost_usd": 0.00395716,
+ "final_message": "Reported W-20 to the hub as `done`. The hub accepted it (`report received`, exit 0).\n\nThe summary was passed as a single command-line argument. I quoted it in the shell so the quotes, backticks, `$`, backslashes, `&`, `<>` and the non-ASCII characters arrive unchanged. I did not check the stored text on the hub side, since the hub has no read command for reports."
+}

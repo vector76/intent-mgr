@@ -1,0 +1,391 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "intent-mgr fake hub (E-GNFJ)",
+  "version": "0"
+ },
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "paths": {
+  "/v1/whoami": {
+   "get": {
+    "operationId": "whoami",
+    "summary": "Show the identity the hub sees for this token.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    }
+   }
+  },
+  "/v1/intent/{id}": {
+   "get": {
+    "operationId": "read-intent",
+    "summary": "Return one intent entry, verbatim.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/claims": {
+   "post": {
+    "operationId": "claim",
+    "summary": "Claim a work item.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "item": {
+          "type": "string",
+          "description": "Work item id."
+         }
+        },
+        "required": [
+         "item"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reservations": {
+   "post": {
+    "operationId": "reserve",
+    "summary": "Reserve files before editing them.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Paths to reserve."
+         }
+        },
+        "required": [
+         "paths"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/questions": {
+   "post": {
+    "operationId": "ask",
+    "summary": "Ask the owner a question. A blocking question is held until it is answered.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "question": {
+          "type": "string",
+          "description": "The question."
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "blocking",
+           "provisional",
+           "fyi"
+          ],
+          "description": "Kind of escalation."
+         },
+         "recommendation": {
+          "type": "string",
+          "description": "What the agent would do."
+         }
+        },
+        "required": [
+         "question"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports": {
+   "post": {
+    "operationId": "report",
+    "summary": "Report the outcome of a work item.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "status": {
+          "type": "string",
+          "enum": [
+           "done",
+           "blocked",
+           "failed"
+          ],
+          "description": "Outcome."
+         },
+         "summary": {
+          "type": "string",
+          "description": "What was done."
+         }
+        },
+        "required": [
+         "status",
+         "summary"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/followups": {
+   "post": {
+    "operationId": "propose-followup",
+    "summary": "Propose a follow-up work item.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Plain result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request"
+     },
+     "401": {
+      "description": "Bad token"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "description": "Short title."
+         },
+         "body": {
+          "type": "string",
+          "description": "What should be done and why."
+         }
+        },
+        "required": [
+         "title",
+         "body"
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

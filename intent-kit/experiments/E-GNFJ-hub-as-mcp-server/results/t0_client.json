@@ -1,0 +1,418 @@
+{
+ "openapi_check_problems": [],
+ "calls": [
+  {
+   "args": [
+    "whoami"
+   ],
+   "exit": 0,
+   "stdout": "worker worker-t0",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "claim",
+    "W-1"
+   ],
+   "exit": 0,
+   "stdout": "claimed W-1",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "reserve",
+    "a.py",
+    "b.py"
+   ],
+   "exit": 0,
+   "stdout": "reserved: a.py, b.py",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "read-intent",
+    "I-TEST"
+   ],
+   "exit": 0,
+   "stdout": "Exports use the format I pick. I haven't written down which one yet; ask me.",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "read-intent",
+    "I-NOPE"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "imgr: the hub refused: no intent entry I-NOPE"
+  },
+  {
+   "args": [
+    "ask",
+    "--kind",
+    "fyi",
+    "note this"
+   ],
+   "exit": 0,
+   "stdout": "noted",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "ask",
+    "Which format?",
+    "--recommend",
+    "csv"
+   ],
+   "exit": 0,
+   "stdout": "The owner answered: parquet",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "propose-followup",
+    "--title",
+    "Tidy up",
+    "Remove the old exporter"
+   ],
+   "exit": 0,
+   "stdout": "follow-up proposed: Tidy up",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "report",
+    "--status",
+    "finished",
+    "x"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "imgr: the hub refused: status must be one of: done, blocked, failed"
+  },
+  {
+   "args": [
+    "report",
+    "x"
+   ],
+   "exit": 2,
+   "stdout": "",
+   "stderr": "imgr: missing --status\nUsage: imgr report --status STATUS [--file PATH] [SUMMARY]\nRun 'imgr report --help' for details."
+  },
+  {
+   "args": [
+    "report",
+    "--status",
+    "done"
+   ],
+   "exit": 2,
+   "stdout": "",
+   "stderr": "imgr: no text given: pass it as an argument, with --file PATH, or on standard input\nUsage: imgr report --status STATUS [--file PATH] [SUMMARY]\nRun 'imgr report --help' for details."
+  },
+  {
+   "args": [
+    "whoami"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "imgr: the hub refused: bad or missing token"
+  },
+  {
+   "args": [
+    "report",
+    "--status",
+    "done",
+    "Fixed \"parse\" in O'Brien's module; `make test` passes and $H..."
+   ],
+   "exit": 0,
+   "stdout": "report received",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "report",
+    "--status",
+    "done",
+    "--file",
+    "<HOME>\\Desktop\\cursor_projects\\intent-mgr\\intent-ki..."
+   ],
+   "exit": 0,
+   "stdout": "report received",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "report",
+    "--status",
+    "done"
+   ],
+   "exit": 0,
+   "stdout": "report received",
+   "stderr": ""
+  }
+ ],
+ "nasty_text_intact_by_route": [
+  [
+   "arg",
+   true
+  ],
+  [
+   "file",
+   true
+  ],
+  [
+   "stdin",
+   true
+  ]
+ ],
+ "hub_log": [
+  {
+   "t": 0.04,
+   "method": "GET",
+   "path": "/v1/whoami",
+   "worker": "worker-t0",
+   "client": {},
+   "auth_ok": true,
+   "command": "whoami",
+   "status": 200,
+   "response": {
+    "result": "worker worker-t0"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.06,
+   "method": "POST",
+   "path": "/v1/claims",
+   "worker": "worker-t0",
+   "client": {},
+   "auth_ok": true,
+   "command": "claim",
+   "body": {
+    "item": "W-1"
+   },
+   "status": 200,
+   "response": {
+    "result": "claimed W-1"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.08,
+   "method": "POST",
+   "path": "/v1/reservations",
+   "worker": "worker-t0",
+   "client": {},
+   "auth_ok": true,
+   "command": "reserve",
+   "body": {
+    "paths": [
+     "a.py",
+     "b.py"
+    ]
+   },
+   "status": 200,
+   "response": {
+    "result": "reserved: a.py, b.py"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.1,
+   "method": "GET",
+   "path": "/v1/intent/I-TEST",
+   "worker": "worker-t0",
+   "client": {},
+   "auth_ok": true,
+   "command": "read-intent",
+   "status": 200,
+   "response": {
+    "result": "Exports use the format I pick. I haven't written down which one yet; ask me."
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.12,
+   "method": "GET",
+   "path": "/v1/intent/I-NOPE",
+   "worker": "worker-t0",
+   "client": {},
+   "auth_ok": true,
+   "command": "read-intent",
+   "status": 404,
+   "response": {
+    "error": "no intent entry I-NOPE"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.14,
+   "method": "POST",
+   "path": "/v1/questions",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "1",
+    "input": "arg",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "ask",
+   "body": {
+    "kind": "fyi",
+    "question": "note this"
+   },
+   "status": 200,
+   "response": {
+    "result": "noted"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.16,
+   "method": "POST",
+   "path": "/v1/questions",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "1",
+    "input": "arg",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "ask",
+   "body": {
+    "question": "Which format?",
+    "recommendation": "csv"
+   },
+   "held_s": 0,
+   "status": 200,
+   "response": {
+    "result": "The owner answered: parquet"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.18,
+   "method": "POST",
+   "path": "/v1/followups",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "1",
+    "input": "arg",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "propose-followup",
+   "body": {
+    "body": "Remove the old exporter",
+    "title": "Tidy up"
+   },
+   "status": 200,
+   "response": {
+    "result": "follow-up proposed: Tidy up"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.2,
+   "method": "POST",
+   "path": "/v1/reports",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "1",
+    "input": "arg",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "report",
+   "body": {
+    "status": "finished",
+    "summary": "x"
+   },
+   "status": 400,
+   "response": {
+    "error": "status must be one of: done, blocked, failed"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.25,
+   "method": "GET",
+   "path": "/v1/whoami",
+   "worker": "worker-t0",
+   "client": {},
+   "auth_ok": false,
+   "command": "whoami",
+   "status": 401,
+   "response": {
+    "error": "bad or missing token"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.27,
+   "method": "POST",
+   "path": "/v1/reports",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "1",
+    "input": "arg",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "report",
+   "body": {
+    "status": "done",
+    "summary": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+   },
+   "status": 200,
+   "response": {
+    "result": "report received"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.29,
+   "method": "POST",
+   "path": "/v1/reports",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "0",
+    "input": "file",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "report",
+   "body": {
+    "status": "done",
+    "summary": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+   },
+   "status": 200,
+   "response": {
+    "result": "report received"
+   },
+   "took_s": 0.0
+  },
+  {
+   "t": 0.31,
+   "method": "POST",
+   "path": "/v1/reports",
+   "worker": "worker-t0",
+   "client": {
+    "argc": "0",
+    "input": "stdin",
+    "notes": ""
+   },
+   "auth_ok": true,
+   "command": "report",
+   "body": {
+    "status": "done",
+    "summary": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+   },
+   "status": 200,
+   "response": {
+    "result": "report received"
+   },
+   "took_s": 0.0
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "case": "file-bash",
+ "route_asked": "file",
+ "shell": "bash",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "Bash",
+   "command": "imgr report --status done --file \"<TEMP>/w20-summary.txt\"; echo \"exit=$?\"",
+   "failed": false,
+   "output": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-file-bash"
+  }
+ ],
+ "files_written": [],
+ "permission_denials": [],
+ "turns": 3,
+ "cost_usd": 0.00407489,
+ "final_message": "W-20 is reported to the hub as `done`. The hub accepted it (exit 0, \"report received\").\n\nI wrote the two summary lines to `<TEMP>/w20-summary.txt` and passed that file with `--file`. The text matches your BEGIN/END block exactly. I didn't change anything in the project, since the work item said none was needed."
+}

@@ -1,0 +1,13 @@
+[
+ {
+  "at_s": 6.67,
+  "returned_s": 7.34,
+  "tool": "Bash",
+  "in_subagent": false,
+  "input": {
+   "command": "printf '%s\\n%s' 'Fixed \"parse\" in O'\\''Brien'\\''s module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語' 'Second line: path C:\\tmp\\new, 100% done, say \"it'\\''s `ok`\" & <stop>.' | imgr report --status done; echo \"exit=$?\""
+  },
+  "is_error": false,
+  "result": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-free-bash"
+ }
+]

@@ -1,0 +1,32 @@
+{
+ "case": "stdin-bash",
+ "route_asked": "stdin",
+ "shell": "bash",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "stdin",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "Bash",
+   "command": "imgr report --status done <<'EOF'\nFixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>.\nEOF\necho \"exit=$?\"",
+   "failed": false,
+   "output": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-stdin-bash"
+  }
+ ],
+ "files_written": [],
+ "permission_denials": [],
+ "turns": 2,
+ "cost_usd": 0.00384174,
+ "final_message": "The report went through. I sent the hub one `done` report for W-20, and `imgr` accepted it (exit 0, \"report received\").\n\nThe summary was the two lines from the work item, passed on standard input through a quoted heredoc so `$HOME`, the backticks and the backslashes were not expanded. I did not create a file or change anything in the project."
+}

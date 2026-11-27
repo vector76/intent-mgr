@@ -1,0 +1,13 @@
+[
+ {
+  "at_s": 6.42,
+  "returned_s": 6.98,
+  "tool": "PowerShell",
+  "in_subagent": false,
+  "input": {
+   "command": "$OutputEncoding = New-Object System.Text.UTF8Encoding $false\n@'\nFixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>.\n'@ | imgr report --status done\nWrite-Output \"exit=$LASTEXITCODE\""
+  },
+  "is_error": false,
+  "result": "report received\nexit=0"
+ }
+]

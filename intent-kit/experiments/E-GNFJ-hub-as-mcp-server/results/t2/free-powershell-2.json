@@ -1,0 +1,34 @@
+{
+ "case": "free-powershell-2",
+ "route_asked": "free",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "PowerShell",
+   "command": "imgr report --status done --file \"<TEMP>\\w20-report.txt\"; Write-Output \"exit=$LASTEXITCODE\"",
+   "failed": false,
+   "output": "report received\nexit=0"
+  }
+ ],
+ "files_written": [
+  "<TEMP>\\w20-report.txt"
+ ],
+ "permission_denials": [],
+ "turns": 5,
+ "cost_usd": 0.005443750000000001,
+ "final_message": "The work item is reported: I sent the hub one `done` report for W-20, and the hub accepted it (exit 0, \"report received\").\n\nThe report text matches the required two lines exactly (158 characters, no trailing newline). I checked the file that `imgr` read against the expected text.\n\nOne thing to know: my first attempt to write that file failed, because the Write tool requires reading a file first. The file already existed with the correct content, so that is what the report carried. I did not write it myself. Nothing in the project was changed."
+}

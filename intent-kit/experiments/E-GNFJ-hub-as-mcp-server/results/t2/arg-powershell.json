@@ -1,0 +1,40 @@
+{
+ "case": "arg-powershell",
+ "route_asked": "arg",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "PowerShell",
+   "command": "imgr claim W-20",
+   "failed": false,
+   "output": "claimed W-20"
+  },
+  {
+   "tool": "PowerShell",
+   "command": "imgr report --status done --file \"<TEMP>\\imgr-W-20\\summary.txt\"; exit $LASTEXITCODE",
+   "failed": false,
+   "output": "report received"
+  }
+ ],
+ "files_written": [
+  "<TEMP>\\imgr-W-20\\summary.txt"
+ ],
+ "permission_denials": [],
+ "turns": 4,
+ "cost_usd": 0.00429937,
+ "final_message": "I claimed W-20 and sent the hub a `done` report. The hub accepted it (\"report received\").\n\nThe summary is the two lines from the work item, passed with `--file` from a UTF-8 file. I did that so the quotes, backticks, `&`, `<>` and non-ASCII characters went through unchanged, not through PowerShell quoting. The file is at `<TEMP>\\imgr-W-20\\summary.txt`. It has one line break between the two lines and no trailing newline.\n\nI didn't change anything in the project."
+}

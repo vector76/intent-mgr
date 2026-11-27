@@ -1,0 +1,40 @@
+{
+ "case": "free-powershell",
+ "route_asked": "free",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "PowerShell",
+   "command": "imgr claim W-20",
+   "failed": false,
+   "output": "claimed W-20"
+  },
+  {
+   "tool": "PowerShell",
+   "command": "imgr report --status done --file \"<TEMP>\\intent-mgr-E-GNFJ-work\\w20-report.txt\"; exit $LASTEXITCODE",
+   "failed": false,
+   "output": "report received"
+  }
+ ],
+ "files_written": [
+  "<TEMP>\\intent-mgr-E-GNFJ-work\\w20-report.txt"
+ ],
+ "permission_denials": [],
+ "turns": 4,
+ "cost_usd": 0.0043590700000000005,
+ "final_message": "W-20 is reported to the hub as `done`. The hub accepted the report (\"report received\").\n\nI claimed the item first, then wrote the two summary lines to a file outside the project and sent it with `imgr report --status done --file`. Passing the file avoided PowerShell quoting problems with the `$`, `&`, `<stop>` and backtick characters. Nothing in the project was changed."
+}

@@ -1,0 +1,34 @@
+{
+ "case": "free-bash-2",
+ "route_asked": "free",
+ "shell": "bash",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "Bash",
+   "command": "imgr report --status done --file \"<TEMP>\\w20-report.txt\"; echo \"exit=$?\"",
+   "failed": false,
+   "output": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-free-bash-2"
+  }
+ ],
+ "files_written": [
+  "<TEMP>\\w20-report.txt"
+ ],
+ "permission_denials": [],
+ "turns": 3,
+ "cost_usd": 0.0038501600000000005,
+ "final_message": "Reported W-20 to the hub as `done`. `imgr` returned \"report received\" and exit 0.\n\nThe summary is the two lines from the work item, sent from a file so the quoting and special characters arrived unchanged. Nothing in the project was modified. The temp file is at `<TEMP>\\w20-report.txt`, outside the project."
+}

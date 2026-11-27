@@ -1,0 +1,32 @@
+{
+ "case": "free-bash-3",
+ "route_asked": "free",
+ "shell": "bash",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "stdin",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "Bash",
+   "command": "imgr report --status done <<'EOF'\nFixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>.\nEOF\necho \"exit=$?\"",
+   "failed": false,
+   "output": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-free-bash-3"
+  }
+ ],
+ "files_written": [],
+ "permission_denials": [],
+ "turns": 2,
+ "cost_usd": 0.00377746,
+ "final_message": "The report for W-20 went through: the hub replied \"report received\" with exit code 0.\n\nI sent it with status `done` and the two-line summary exactly as given, piped through stdin with a quoted heredoc so the `$`, backticks and `&` were not expanded by the shell. Nothing in the project was changed, and I did not run `imgr claim` since the item only asked for a report."
+}

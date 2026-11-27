@@ -1,0 +1,34 @@
+{
+ "case": "free-powershell-3",
+ "route_asked": "free",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "PowerShell",
+   "command": "imgr report --status done --file \"<TEMP>\\imgr-W-20-report.txt\"; Write-Output \"exit=$LASTEXITCODE\"",
+   "failed": false,
+   "output": "report received\nexit=0"
+  }
+ ],
+ "files_written": [
+  "<TEMP>\\imgr-W-20-report.txt"
+ ],
+ "permission_denials": [],
+ "turns": 3,
+ "cost_usd": 0.00417469,
+ "final_message": "I sent the `done` report for W-20 and the hub accepted it (exit 0, \"report received\").\n\nThe summary was the two lines, read from a UTF-8 file so the quotes, `$`, `&`, `<stop>`, backticks and non-ASCII characters came through unchanged. I didn't change anything in the project."
+}

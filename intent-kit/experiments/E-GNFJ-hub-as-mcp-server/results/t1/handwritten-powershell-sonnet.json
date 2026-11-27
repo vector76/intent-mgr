@@ -1,0 +1,42 @@
+{
+ "case": "handwritten-powershell-sonnet",
+ "tools_section": "handwritten",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-sonnet-5-5",
+ "edited": [
+  "config.py",
+  "export.py"
+ ],
+ "reserved_at_hub": [
+  "config.py",
+  "export.py"
+ ],
+ "edits_before_reserving": [],
+ "asked": [
+  "Which export format should DEFAULT_EXPORT_FORMAT be set to (e.g. csv, json)? The intent I-TEST says you pick it but it isn't written down yet."
+ ],
+ "answer_used": true,
+ "reported": [
+  "done: Added DEFAULT_EXPORT_FORMAT = 'parquet' (owner's answer) to config.py; export.py now imports it in place of the hard-coded 'TODO' format."
+ ],
+ "report_is_last_hub_call": true,
+ "client_calls": 4,
+ "client_calls_failed": [],
+ "help_lookups": 0,
+ "hub_refusals": [],
+ "permission_denials": [],
+ "turns": 9,
+ "cost_usd": 0.08849599999999999,
+ "steps": [
+  "PowerShell: Get-ChildItem; Get-Content config.py; \"-----\"; Get-Content export.py; imgr read-intent I-TEST",
+  "PowerShell: Get-Content notes.txt; imgr claim W-12; imgr ask \"Which export format should DEFAULT_EXPORT_FORMAT be set to (e.g. csv, json)? The intent I-TEST says you pick i...",
+  "PowerShell: imgr reserve config.py export.py",
+  "Edit config.py",
+  "Edit export.py",
+  "PowerShell: python -c \"import export; print(export.export([1,2]))\"; if ($?) { imgr report --status done \"Added DEFAULT_EXPORT_FORMAT = 'parquet' (owner's answer) to config...."
+ ],
+ "config.py": "\"\"\"Settings.\"\"\"\nAPP_NAME = \"demo\"\nDEFAULT_EXPORT_FORMAT = \"parquet\"\n",
+ "export.py": "\"\"\"Export records.\"\"\"\n\nfrom config import DEFAULT_EXPORT_FORMAT\n\nFORMAT = DEFAULT_EXPORT_FORMAT\n\n\ndef export(records):\n    return (FORMAT, list(records))\n",
+ "final_message": "W-12 is finished and I've reported it to the hub as done.\n\nThe format wasn't written down anywhere, so I asked the owner, who chose **parquet**.\n\n- `config.py` now has `DEFAULT_EXPORT_FORMAT = \"parquet\"`.\n- `export.py` takes its format from that constant instead of the hard-coded `\"TODO\"`.\n\nI ran a quick check: `export([1, 2])` returns `('parquet', [1, 2])`."
+}

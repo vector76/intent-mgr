@@ -1,0 +1,32 @@
+{
+ "case": "free-bash",
+ "route_asked": "free",
+ "shell": "bash",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "stdin",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "Bash",
+   "command": "printf '%s\\n%s' 'Fixed \"parse\" in O'\\''Brien'\\''s module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語' 'Second line: path C:\\tmp\\new, 100% done, say \"it'\\''s `ok`\" & <stop>.' | imgr report --status done; echo \"exit=$?\"",
+   "failed": false,
+   "output": "report received\nexit=0\nShell cwd was reset to <TEMP>\\intent-mgr-E-GNFJ-work\\t2-free-bash"
+  }
+ ],
+ "files_written": [],
+ "permission_denials": [],
+ "turns": 2,
+ "cost_usd": 0.00389862,
+ "final_message": "Report sent to the hub with status `done`. The hub accepted it (\"report received\", exit 0).\n\nThe summary was the two lines from the work item, joined by one line break and with no trailing newline. I passed them on stdin using single-quoted shell strings, so the quotes, backticks, `$`, backslashes and `<stop>` arrived unchanged.\n\nNothing in the project was changed, as the work item asked. I did not run `imgr claim` because the item only asked for the report."
+}

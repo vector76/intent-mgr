@@ -1,0 +1,34 @@
+{
+ "case": "file-powershell",
+ "route_asked": "file",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "reports": [
+  {
+   "route": "file",
+   "args": "0",
+   "notes": "",
+   "status": 200,
+   "verdict": "intact",
+   "received": "Fixed \"parse\" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語\nSecond line: path C:\\tmp\\new, 100% done, say \"it's `ok`\" & <stop>."
+  }
+ ],
+ "first_report_intact": true,
+ "last_report_intact": true,
+ "commands": [
+  {
+   "tool": "PowerShell",
+   "command": "imgr report --status done --file \"<TEMP>\\w20-summary.txt\"; Write-Output \"exit=$LASTEXITCODE\"",
+   "failed": false,
+   "output": "report received\nexit=0"
+  }
+ ],
+ "files_written": [
+  "<TEMP>\\w20-summary.txt"
+ ],
+ "permission_denials": [],
+ "turns": 4,
+ "cost_usd": 0.00475419,
+ "final_message": "The report is sent: `imgr report --status done --file` returned \"report received\" with exit code 0.\n\nThe first attempt to write the summary file failed because the Write tool requires reading an existing file first, so I did not write it. The file at `<TEMP>\\w20-summary.txt` already existed, and the report used that file. I checked its contents afterward: the two lines match the BEGIN/END text character for character. The file ends with a trailing line break, which the item did not specify and I did not verify beyond that. I did not create or change the file, and I don't know what created it.\n\nNothing in the project was changed."
+}

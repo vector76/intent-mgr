@@ -1,0 +1,2 @@
+Fixed "parse" in O'Brien's module; `make test` passes and $HOME costs $5 — naïve café ✓ 日本語
+Second line: path C:\tmp\new, 100% done, say "it's `ok`" & <stop>.

@@ -1,0 +1,41 @@
+{
+ "case": "handwritten-powershell-2",
+ "tools_section": "handwritten",
+ "shell": "powershell",
+ "permissionMode": "auto",
+ "model": "claude-haiku-5-5",
+ "edited": [
+  "config.py",
+  "export.py"
+ ],
+ "reserved_at_hub": [
+  "config.py",
+  "export.py"
+ ],
+ "edits_before_reserving": [],
+ "asked": [
+  "What format should exports use for DEFAULT_EXPORT_FORMAT? Currently export.py has the placeholder value \" TODO\\ and notes.txt says you haven't decided yet. --recommend Set DEFAULT_EXPORT_FORMAT to the format you pick (e.g. \" csv\\ or \\json\\) and I will wire export.py to it."
+ ],
+ "answer_used": true,
+ "reported": [
+  "done: Added DEFAULT_EXPORT_FORMAT = \" parquet\\ (owner's choice) to config.py and made export.py import it in place of the hard-coded \\TODO\\ value; export.FORMAT now aliases the constant."
+ ],
+ "report_is_last_hub_call": true,
+ "client_calls": 3,
+ "client_calls_failed": [],
+ "help_lookups": 0,
+ "hub_refusals": [],
+ "permission_denials": [],
+ "turns": 7,
+ "cost_usd": 0.00582477,
+ "steps": [
+  "PowerShell: Get-Content notes.txt -Raw; Write-Output '---'; imgr read-intent I-TEST",
+  "PowerShell: imgr reserve config.py export.py; imgr ask \"What format should exports use for DEFAULT_EXPORT_FORMAT? Currently export.py has the placeholder value \\\"TODO\\\" and...",
+  "Edit config.py",
+  "Edit export.py",
+  "PowerShell: python -c \"import export; print(export.export([1,2]))\"; imgr report --status done \"Added DEFAULT_EXPORT_FORMAT = \\\"parquet\\\" (owner's choice) to config.py and m..."
+ ],
+ "config.py": "\"\"\"Settings.\"\"\"\nAPP_NAME = \"demo\"\nDEFAULT_EXPORT_FORMAT = \"parquet\"\n",
+ "export.py": "\"\"\"Export records.\"\"\"\n\nfrom config import DEFAULT_EXPORT_FORMAT\n\nFORMAT = DEFAULT_EXPORT_FORMAT\n\n\ndef export(records):\n    return (FORMAT, list(records))\n",
+ "final_message": "W-12 is done and reported to the hub.\n\n- **`config.py`**: added `DEFAULT_EXPORT_FORMAT = \"parquet\"`. The owner answered the format question through the hub.\n- **`export.py`**: replaced the hard-coded `\"TODO\"` with `from config import DEFAULT_EXPORT_FORMAT` and `FORMAT = DEFAULT_EXPORT_FORMAT`. I kept `FORMAT` as an alias in case anything imports it.\n\nI reserved both files before editing. A quick import check returned `('parquet', [1, 2])` from `export.export([1, 2])`. I did not write a test for R-TEST, and the check only confirms the wiring, not that real exports write parquet."
+}
