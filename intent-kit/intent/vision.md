@@ -141,6 +141,17 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   process, from launch to exit, is a "run". "Thread" was set aside: it leaves unclear whether sessions and subagents
   are inside it, and it usually means a dialogue between people. (I-MW5P, I-DYV8, I-5P52,
   I-8BN4, I-C36J)
+- **A worker takes one work item and ends with it**, when the item is done or given up. A
+  later attempt at the same item is a new worker, so the history shows both: each starts
+  with a fresh context, and a lasting name would suggest a memory that isn't there.
+  (I-A25N)
+- **A parked worker keeps its work item and its reservations**, shown as parked, because
+  it may have uncommitted edits in the shared checkout. The steward or the owner can
+  release them. A crashed worker is treated the same way, shown as interrupted, until
+  the hub resumes it or the owner releases it. (I-A25N)
+- **An outside Claude Code session can reserve files but not claim work items**, since
+  code changes outside the hub aren't meant to happen. Its reservations expire after
+  inactivity, because the hub can't see whether it is still alive. (I-A25N)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
@@ -201,10 +212,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dimension without a solution (I-Z63A).
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
-- **How sessions and subagents attach to a worker.** A worker holds work items and file
-  reservations and is not exactly a session (see *How it's built*). Its lifetime, what
-  happens to its reservations when it is parked or crashes, and how sessions, forks,
-  subagents and outside Claude Code sessions relate to it are open.
+- **A guest session's identity.** How an outside Claude Code session gets a stable
+  identity for its reservations, and how long they last without activity, is open
+  (I-A25N settles only that they expire).
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
