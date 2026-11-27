@@ -44,6 +44,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dialogue with the agent, and the agents derive the spec, plan, work items and
   implementation from it. The person isn't assumed to understand implementation steps
   well enough to write or judge a plan. (I-PM7G)
+- The record of the owner's words is literal but not character-exact. It is never a
+  paraphrase, summary, rewrite or interpretation. Light edits that keep the meaning are
+  fine: redacting a key, a path or another private detail, and cleaning up typos and
+  dictation noise. (I-VE32)
 - Intent rolls forward, possibly ahead of requirements and implementation, and the work
   items are about catching up. No forced worktree and branch per thread. (I-Z63A)
 - A change spans intent, spec and code. In a project using the intent discipline, a
@@ -114,10 +118,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   this repository say entries travel with their branch and an abandoned branch takes its
   intent with it. While all work here is on `main` the two don't collide, but the
   generated rules state a view the owner has moved away from.
-- **Verbatim, against publishable.** The owner's words in I-PM7G, I-Z2Z5 and I-XG5R
-  included local paths under a home directory. This repository is publishable, so their
-  prefix is replaced with `[projects]` and each entry says so. That is a small edit to
-  words the method says are never edited. The unredacted text is in the private record.
+- **Light edits, against the kit's verbatim rule.** The intent-kit rules generated into
+  this repository say intent is never edited, and the kit's extractor copies messages as
+  typed. The owner allows light edits here (I-VE32), stated in `CLAUDE.md`. Whether
+  intent-kit itself should change is open.
 - **Where experiment findings go.** The owner placed the experiments outside the intent
   and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
   here, so the default is one experiment entry each, with a lesson where one is learned.
