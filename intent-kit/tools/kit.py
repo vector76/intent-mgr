@@ -124,6 +124,10 @@ def render_rules(cfg: dict) -> str:
         "words and typos. Pass the edited words with `--edited-file <file> --edit-note \"<what was edited>\"`; "
         "the entry says it was edited, and the tool refuses a rewrite. If you can't tell whether an edit "
         "changes the meaning, don't make it. "
+        "`--list` marks a message `[program?]` when a program probably sent it (a script's or another "
+        "session's prompt, a session's opening brief): an entry holds only a person's own words, so capture "
+        "one only if the person wrote it, with `--written-by-person`. It marks `[inherited]` a message copied "
+        "from the session this one was forked from; capturing it cites that session. "
         "**Each time you capture, run `--list` again: every message not marked `*` that states, "
         "refines or changes intent needs an entry.** Count; don't trust the filter.",
         "**Current-view documents carry no history.** `§/intent/vision.md` and `§/plan/requirements.md` say "

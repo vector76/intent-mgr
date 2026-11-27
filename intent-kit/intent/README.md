@@ -47,6 +47,25 @@ are what the person picked or typed, plus any note they added. An entry made fro
 always includes the questions, with the option picked and what it said, because a picked
 option means nothing on its own.
 
+## Whose words a message is
+
+A transcript holds more than what the person typed, and the tool leaves out what Claude
+Code marks as its own. It errs toward listing: a message it hides can't be captured,
+while one it lists can be judged. `--list` marks two kinds for a second look:
+
+- `[program?]`: a program probably sent it, not a person. That covers a script's or
+  another session's prompt to a headless session, and the brief a session is started
+  with. An entry holds only a person's own words, so the tool refuses to capture one
+  unless the person did write it (their own `claude -p "..."`, say): then add
+  `--written-by-person`.
+- `[inherited]`: it was copied into this session from the one it was forked from. It
+  shows `*` if it was captured there. Captured here, its entry cites the session where it
+  was said. Capture a session's own messages and its inherited ones in separate entries.
+
+A message that starts with pasted HTML or XML is listed like any other. Only text that
+opens with one of Claude Code's own tags (`<system-reminder>`, `<command-name>`) is left
+out.
+
 ## Light edits
 
 Verbatim means the person's literal words, not every character. An entry is never a

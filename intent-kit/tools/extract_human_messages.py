@@ -54,6 +54,20 @@ The entry gets a new random identifier (I-K7QM) and is committed on the branch y
 with it if the branch never lands. Then update intent/vision.md and run
 `python intent-kit/tools/entry.py docs -m "..."`.
 
+Who wrote a message. A transcript's "user" records aren't all the person's, and the tool
+errs toward listing: a message it hides can't be captured, while one it lists can be
+judged. It leaves out what Claude Code marks as its own (meta records, compaction
+summaries, subagent prompts, records whose origin isn't a person, its "[Request
+interrupted by user]" marker) and text that opens with one of Claude Code's own tags
+(<system-reminder>, <task-notification>, <command-name>: a lowercase name with a hyphen or
+underscore in it). Text that opens with any other "<", such as pasted HTML or XML, is the
+person's. --list marks two kinds for a second look:
+  [program?]   sent by a program, not typed (a script's or another session's prompt to a
+               headless session, or a session's opening brief). If the person did write
+               it, capture it with --written-by-person.
+  [inherited]  copied into this session from the one it was forked from. It's marked `*`
+               if it was captured there, and capturing it here cites that session.
+
 A bare session id is looked up in Claude's transcript folders for this project
 first (the live transcript, worktrees included), then in the private record.
 
@@ -62,6 +76,7 @@ Managed by intent-kit.
 import argparse
 import difflib
 import json
+from datetime import datetime, timedelta
 import re
 import sys
 from pathlib import Path
@@ -71,11 +86,18 @@ from kitlib import (CFG, CONFIG_NAME, REPO, SESSIONS, find_transcript, is_local_
                     kinds, main_file_text, main_tree_files, my_name, session_author, yaml_str, TOOLS_REL)
 
 LOG = kinds()["intent"][0]
-# Text that arrives as a "user" record but isn't the human's: command wrappers and system
-# injections start with "<"; projects can add more (Backplane's thread reports, say).
-NOT_HUMAN = tuple(["<", *CFG.get("not_human_prefixes", [])])
+# Text that arrives as a "user" record but isn't the human's. Claude Code wraps its own in
+# tags named in lowercase with a hyphen or underscore (<system-reminder>, <command-name>,
+# <task-notification>, <local-command-stdout>, <ide_selection>); HTML and XML a person
+# pastes don't look like that, and a message isn't dropped just for starting with "<".
+# Projects can add prefixes of their own (Backplane's thread reports, say).
+CC_TAG = re.compile(r"<[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+[\s/>]")
+NOT_HUMAN = tuple(CFG.get("not_human_prefixes", []))
+INTERRUPTED = re.compile(r"\[Request interrupted by user[^\]]*\]")  # Claude Code's marker after an interrupt
+NON_USER = "[MESSAGE FROM NON-USER SOURCE - NOT USER INPUT]"         # its prefix on a synthetic turn
 # Records that are typed "user" but were written by Claude Code, not typed by the human.
 SKIP_FLAGS = ("isMeta", "isSidechain", "isCompactSummary", "isVisibleInTranscriptOnly")
+PAIR_SLACK = timedelta(seconds=2)  # a turn's own record may be stamped a moment before its queued copy
 
 
 def resolve(path_or_id: str) -> Path:
@@ -91,7 +113,44 @@ def resolve(path_or_id: str) -> Path:
 
 
 def human_text(s) -> bool:
-    return isinstance(s, str) and bool(s.strip()) and not s.lstrip().startswith(NOT_HUMAN)
+    if not isinstance(s, str) or not s.strip():
+        return False
+    text = s.strip()
+    if CC_TAG.match(text) or INTERRUPTED.fullmatch(text):
+        return False
+    return not (NOT_HUMAN and text.startswith(NOT_HUMAN))
+
+
+def origin_kind(d: dict) -> str:
+    o = d.get("origin")
+    return o.get("kind", "") if isinstance(o, dict) else ""
+
+
+def record_text(d: dict) -> str:
+    """The text of a user record: its string, or its text blocks."""
+    content = (d.get("message") or {}).get("content")
+    if isinstance(content, list):
+        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    return content if isinstance(content, str) else ""
+
+
+def _when(ts: str):
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _apart(a: str, b: str) -> float:
+    """Seconds between two timestamps (0 when either can't be read)."""
+    x, y = _when(a), _when(b)
+    return abs((x - y).total_seconds()) if x and y else 0.0
+
+
+def _not_after(a: str, b: str) -> bool:
+    """True if timestamp a is no later than b, give or take the slack."""
+    x, y = _when(a), _when(b)
+    return x <= y + PAIR_SLACK if x and y else a <= b
 
 
 NO_ANSWER = "[User did not answer this question"  # they sent a message instead; it's listed itself
@@ -170,7 +229,7 @@ def human_messages(path: Path):
     copy is dropped when an ordinary record holds the same text. Compaction summaries,
     meta records and subagent prompts are typed "user" too, and are skipped.
     """
-    typed, queued = [], []
+    typed, queued, hidden = [], [], []  # hidden: user records that aren't the person's, as (timestamp, text)
     with path.open(encoding="utf-8") as f:
         for line in f:
             try:
@@ -183,7 +242,16 @@ def human_messages(path: Path):
                 if d.get("operation") == "enqueue" and human_text(d.get("content")):
                     queued.append((d.get("timestamp", ""), d.get("sessionId", ""), d["content"]))
                 continue
-            if kind != "user" or any(d.get(flag) for flag in SKIP_FLAGS):
+            if kind != "user":
+                continue
+            if any(d.get(flag) for flag in SKIP_FLAGS) or origin_kind(d) not in ("", "human"):
+                # not the person's (a synthetic turn, a task notification, a hand-back). Its queued
+                # copy carries the bare text and no mark, so remember the text to drop that copy too.
+                text = record_text(d).strip()
+                if text.startswith(NON_USER):
+                    text = text[len(NON_USER):].strip()
+                if text:
+                    hidden.append((d.get("timestamp", ""), text))
                 continue
             got = dialog_answer(d)
             if got:
@@ -197,10 +265,80 @@ def human_messages(path: Path):
                 continue
             typed.append((d.get("timestamp", ""), d.get("sessionId", ""), content))
 
-    seen = {t.strip() for _, _, t in typed}
-    msgs = typed + [q for q in queued if q[2].strip() not in seen]
+    # A queued copy belongs to the record of the same words written at or just after it; each
+    # record accounts for one copy, the nearest one in time. A copy left over is a message
+    # absorbed mid-turn, which has no record of its own. Matching by words alone, anywhere in
+    # the transcript, lost the second "yes" of two.
+    left = list(queued)
+    for ts, text in sorted([(m[0], m[2].strip()) for m in typed] + hidden):
+        mine = [q for q in left if q[2].strip() == text and _not_after(q[0], ts)]
+        if mine:
+            left.remove(min(mine, key=lambda q: _apart(q[0], ts)))
+    msgs = typed + left
     msgs.sort(key=lambda m: m[0])
     return msgs
+
+
+def program_written(path: Path) -> set[tuple[str, str]]:
+    """(timestamp, session) of listed messages that a program probably sent, not a person:
+    a turn written to a headless session's input with no origin, or, in a session whose typed
+    messages are labelled as a person's, a turn with no label (the brief another session
+    starts it with). The person's own `claude -p "..."` looks the same, so these are listed
+    and marked, not hidden."""
+    rows, labelled = [], False
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if '"user"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if d.get("type") != "user" or any(d.get(flag) for flag in SKIP_FLAGS) or dialog_answer(d):
+                continue
+            kind = origin_kind(d)
+            if kind == "human":
+                labelled = True
+            elif not kind and isinstance((d.get("message") or {}).get("content"), str):
+                rows.append((d.get("timestamp", ""), d.get("sessionId", ""),
+                             "sdk" in (d.get("promptSource"), d.get("turnOrigin"))))
+    return {(ts, sid) for ts, sid, sdk in rows if sdk or labelled}
+
+
+def parents(path: Path) -> list[str]:
+    """Ids of the sessions this one's transcript says it was copied from (a fork, a compaction).
+    A session another one launched inherits no messages, so that link isn't one of these."""
+    out = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if '"derived-from"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if d.get("type") != "derived-from":
+                continue
+            for s in d.get("sessions") or []:
+                if isinstance(s, dict) and s.get("id") and s.get("via") != "launch" and s["id"] not in out:
+                    out.append(s["id"])
+    return out
+
+
+def inherited(path: Path, msgs) -> dict[tuple[str, str], str]:
+    """(timestamp, session) of each message copied from a parent session -> that parent's id.
+    A fork keeps the parent's timestamps, so a message is inherited when the parent's
+    transcript, if it can be found, has the same words at the same time."""
+    out = {}
+    for pid in parents(path):
+        try:
+            theirs = {(ts, _norm(text)) for ts, _, text in human_messages(resolve(pid))}
+        except SystemExit:
+            continue  # the parent's transcript isn't here
+        for ts, sid, text in msgs:
+            if (ts, _norm(text)) in theirs:
+                out.setdefault((ts, sid), pid)
+    return out
 
 
 def _norm(s: str) -> str:
@@ -352,6 +490,8 @@ def main():
     ap.add_argument("--question", action="append", default=[],
                     help="an agent question the words can't be understood without, quoted exactly")
     ap.add_argument("--question-file", action="append", default=[], help="the same, read from a file")
+    ap.add_argument("--written-by-person", action="store_true",
+                    help="a message --list marks [program?] was written by the person after all")
     ap.add_argument("--edited-file", metavar="FILE",
                     help="the chosen messages' words with light edits (a redaction, dictation cleanup); "
                          "never a paraphrase. Needs --edit-note")
@@ -365,11 +505,12 @@ def main():
     msgs = human_messages(path)
     sid = msgs[0][1] if msgs else path.stem.split("_")[-1]
     known = session_author(sid) or (my_name() if is_local_transcript(path) else "")
+    sent, came = program_written(path), inherited(path, msgs)
     if a.list or not a.slug:
         (done, done_at), cited, asked = captured_messages(), cited_messages(), dialogs(path)
         n_done = n_cited = 0
         for i, (ts, sid, text) in enumerate(msgs, 1):
-            if _norm(text) in done or (sid, ts) in done_at:
+            if _norm(text) in done or (sid, ts) in done_at or (came.get((ts, sid)), ts) in done_at:
                 mark = "*"
                 n_done += 1
             elif (sid, ts) in cited:
@@ -377,12 +518,19 @@ def main():
                 n_cited += 1
             else:
                 mark = " "
-            shown = ("[dialog] " if (ts, sid) in asked else "") + text
+            shown = (("[dialog] " if (ts, sid) in asked else "") + ("[inherited] " if (ts, sid) in came else "")
+                     + ("[program?] " if (ts, sid) in sent else "") + text)
             print(f"{i:3d}{mark} {ts[:19]}  {shown[:90].replace(chr(10), ' ')}")
         print(f"\nSession author: {known or 'unknown (see --author)'}")
         print(f"\n{n_done} of {len(msgs)} message(s) are in an intent entry on main or this branch (*)"
               + (f", {n_cited} are cited by {CONFIG_NAME} as setup answers (c)" if n_cited else "")
               + ". Not every message is intent; check each unmarked one.")
+        if any(k in sent for k in ((ts, sid) for ts, sid, _ in msgs)):
+            print("[program?] marks a message a program probably sent (a script's or another session's prompt), "
+                  "not one the person typed. Capture one only if the person wrote it, with --written-by-person.")
+        if came:
+            print("[inherited] marks a message copied from the session this one was forked from; capturing it "
+                  "cites that session.")
         return
 
     if not a.msg:
@@ -390,6 +538,16 @@ def main():
     if any(n < 1 or n > len(msgs) for n in a.msg):
         sys.exit(f"--msg numbers run from 1 to {len(msgs)}; see --list")
     chosen = [msgs[n - 1] for n in a.msg]
+    by_program = [str(n) for n, (ts, sid, _) in zip(a.msg, chosen) if (ts, sid) in sent]
+    if by_program and not a.written_by_person:
+        sys.exit(f"message {', '.join(by_program)} was probably sent by a program (a script's or another "
+                 "session's prompt), not typed by the person, and an entry holds only a person's own words. "
+                 "If the person did write it, run again with --written-by-person")
+    froms = {came.get((ts, sid), sid) for ts, sid, _ in chosen}
+    if len(froms) > 1:
+        sys.exit("these messages come from more than one session (some were copied in from the session this "
+                 "one was forked from; --list marks them [inherited]). Capture each session's in its own entry")
+    said_in = froms.pop()  # the session the words were said in: the parent's, for an inherited message
     author = a.author.strip()
     if author and known and author != known:
         sys.exit(f"this session is {known}'s; its words can't be recorded as {author}'s. If {known} is "
@@ -441,7 +599,7 @@ def main():
             "---",
             f"id: {eid}",
             f"date: {chosen[0][0][:10]}",
-            f"captured_from: session {chosen[0][1]}",
+            f"captured_from: session {said_in}",
             f"author: {yaml_str(author)}",
             *([f"on_behalf_of: {yaml_str(behalf)}"] if behalf else []),
             f"message_timestamps: [{', '.join(ts for ts, _, _ in chosen)}]",
