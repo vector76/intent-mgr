@@ -383,8 +383,8 @@ or plan, and the agent should then continue. [owner]
   aside: it leaves unclear whether sessions and subagents are inside it, and it usually
   means a dialogue between people. [owner: I-5P52]
   - **"Worker" means only the identity.** [owner: I-8BN4] One execution of the `claude`
-    process, from launch to exit, is a **run**; a resume is a new run of the same
-    session. [suggested]
+    process, from launch to exit, is a **run**. [owner: I-C36J] A resume is a new run of
+    the same session. [suggested]
   - [open: its lifetime, what happens to its reservations when it is parked or crashes,
     and how sessions, forks, subagents and outside sessions attach to it]
 - **Paths are matched simply**: case folded, separators unified, relative to the project
