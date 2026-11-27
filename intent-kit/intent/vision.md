@@ -12,16 +12,125 @@ The current view of what Intent Manager is. It is a synthesis built from the
 - Open questions are part of the current view, so they belong here. Settled
   history does not.
 
+**Context, not intent:** [docs/founding-design.md](../../docs/founding-design.md) is the
+design worked out with an agent before this project began. Its points marked
+*[suggested]* are the current direction but are not the owner's words, so this vision
+doesn't repeat them. Read it for the architecture; read this for what the owner asked for.
+
 ---
 
 ## What it is
 
-A personal tool that drives the Claude Code CLI through an intent-first method (intent, spec, plan, work, code), with every output traceable to the owner's words.
+Intent Manager (`intent-mgr`) is a personal tool for agentic software development. It
+drives the Claude Code CLI on the owner's subscription, and it is built around one
+opinionated method: the owner's intent comes first, and agents work through spec, plan,
+work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
-*(Not yet synthesized: to be written from the owner's first intent entries.)*
+## Who it's for
+
+- The owner. It might become a product, but it asks users to adopt a specific view of
+  how agentic development should happen, and the owner isn't interested in convincing
+  anyone except perhaps by example. (I-4NF9)
+- One owner through the UI for now. Later a connector to a chat room, or direct messages,
+  could bring in more people. (I-4NF9)
+- All kinds of projects, including ones that produce Windows `.exe` applications. The
+  owner is open to narrowing scope if that helps. (I-4NF9, I-2X5C)
+
+## The method
+
+- The aim is to get intent written down instead of leaving it in people's heads. Intent
+  is never complete; capturing it is ongoing. (I-Z63A)
+- Intent is primary, not the plan. A product-manager type documents the intent through
+  dialogue with the agent, and the agents derive the spec, plan, work items and
+  implementation from it. The person isn't assumed to understand implementation steps
+  well enough to write or judge a plan. (I-PM7G)
+- Intent rolls forward, possibly ahead of requirements and implementation, and the work
+  items are about catching up. No forced worktree and branch per thread. (I-Z63A)
+- A change spans intent, spec and code. In a project using the intent discipline, a
+  submission of pure code might be rejected. (I-4NF9)
+- The method is baked in. The intent-kit ideas are implicit in the tool and passed to the
+  Claude instances as system prompts. They don't have to be separable: the tool can
+  assume intent-kit, or something like it, is present. intent-kit stays usable from
+  plain Claude Code. (I-NY4J)
+- Work items live on a server, not as data in the project's git repository, because git
+  isn't built to coordinate that way, especially across machines. (I-4NF9)
+
+## How it's built
+
+- **A clean sheet.** The owner's earlier tools (raymond, beads_server, backlog_manager)
+  illustrate ideas; they aren't dependencies and shouldn't bias the design. The owner
+  won't fork T3 Code, but will take ideas from anywhere. From Jeffrey Emanuel's Flywheel,
+  perhaps only the Agent Mail idea plays a part. (I-V885, I-4NF9, I-Z2Z5)
+- **Goals, not a state machine.** Modern agents do better given a goal and left to drive
+  to it than stepped through a finite state machine of prompts. (I-V885)
+- **Claude Code CLI on the back end**, with `claude -p` or a virtual terminal. This is of
+  high importance: the subscription is only usable within Claude Code, and the token
+  price is vastly different. Depending on `claude -p` is fine, because it goes through
+  Claude Code and doesn't take OAuth tokens. (I-ANND, I-PKWE)
+- **Claude only for now.** The architecture should allow other providers later; adding
+  them now would be premature. (I-4NF9)
+- **A browser UI, with the hub as its back end.** Go is fine. Between server-rendered
+  HTML and a single-page app there's no strong opinion, except to keep it simple.
+  (I-2X5C, I-NY4J)
+- **Runs on Windows without a VM**, with one or more VM components as the work needs: the
+  UI can stay on the host while a worker runs in a Hyper-V Windows VM. (I-V885, I-2X5C,
+  I-2CS7)
+- **One application.** The work-item server, parts of raymond and the ideas behind
+  backlog_manager roll into it, with more added. The usage monitor (trayapp) stays a
+  separate application. (I-2CS7)
+- **Auto mode, not skipped permissions.** Any command auto mode flags as dangerous is
+  rejected. (I-2CS7)
+- **The hub's database is local** and isn't backed up or shared. It is inner work, like a
+  developer's thinking about how to implement something; merging several people's
+  in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
+  binary. (I-PKWE)
+- **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
+  adopted early. (I-XG5R, I-XD7S, I-QT54)
+
+## The owner's part
+
+- **Escalation.** When an agent deep in implementation reaches a significant choice with
+  no guidance from the plan, spec or intent, there is a path to escalate to the owner's
+  inbox. The answer flows back down as changes to intent, spec and plan, and the agent
+  continues on its work item. (I-Z63A)
+- **Reviewing behavior, not code.** In the best case the owner only reviews behavior:
+  reading a short summary report of how well the implementation went, and using it to
+  decide whether to push or hand off to more scrutiny. (I-NY4J)
+- **Acceptance checks.** The agent poses them and the owner approves them. (I-NY4J)
+- **Work items can be moderately large** if each is a natural chunk of work, even though
+  that may leave fewer independent tasks to run in parallel. (I-NY4J)
+
+## How this project starts
+
+- The founding design carries the earlier conversation, so new sessions don't go over it
+  again. Its light annotations only tell what the owner said from what was suggested, and
+  needn't be exact: intent will change as the project learns. (I-2WA6, I-PKWE)
+- The first work is a set of experiments, each in its own Claude Code session. (I-PKWE)
 
 ## Open questions and tensions
 
-*(Contradictions between intent entries, or between a request and this vision, are
-listed here and put to the people whose intent it is. Where people want different
-things, each point says who holds each view. None yet.)*
+- **Intent rolling forward, against the kit's branch rule.** The owner wants intent to
+  roll forward with no branch per thread (I-Z63A). The intent-kit rules generated into
+  this repository say entries travel with their branch and an abandoned branch takes its
+  intent with it. While all work here is on `main` the two don't collide, but the
+  generated rules state a view the owner has moved away from.
+- **Verbatim, against publishable.** The owner's words in I-PM7G, I-Z2Z5 and I-XG5R
+  included local paths under a home directory. This repository is publishable, so their
+  prefix is replaced with `[projects]` and each entry says so. That is a small edit to
+  words the method says are never edited. The unredacted text is in the private record.
+- **Where experiment findings go.** The owner placed the experiments outside the intent
+  and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
+  here, so the default is one experiment entry each, with a lesson where one is learned.
+- **Claude Code outside the tool.** The owner's reasoning points to external development
+  in Claude Code not being permitted, but asked how bad allowing it would be (I-4NF9).
+  Blocked outright, or allowed when gated, is not settled. Until the tool exists, this
+  project itself is built in plain Claude Code.
+- **First milestone.** Deferred by the owner (I-PKWE).
+- **First kind of project.** All kinds, or a narrower first target (I-4NF9).
+- **The escalation path** is wanted but has no settled design: the owner called it a
+  dimension without a solution (I-Z63A).
+- **Parallel work.** Agent-launched tasks might not work well in parallel without the
+  tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
+- **Linux.** The owner was willing to run in a Linux container or drive a remote server
+  (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
+  Linux runners matter is open.
