@@ -140,16 +140,26 @@ Summarized from intent-kit's PHILOSOPHY.md. That file is the fuller statement; r
     that no change in intent explains.
   - **They should agree.** Auditing the current files with all history forgotten should
     arrive at about the same gaps the deltas say are outstanding.
-  - Both run more or less continuously. [open: when the audit runs, on a trigger or a
-    schedule]
+  - Both run more or less continuously.
+  - **When the audit runs** [owner: I-V6FZ]:
+    - scoped to what a work item touched, when the item lands
+    - in full, in the background, when there is spare subscription capacity
+    - in full before a push, as a recommendation and not a hard gate: a full audit is
+      intensive, and a push may be a minor change
   - In the hub, the steward's work-item planning and stale flags (4.5) are the
     delta-driven side, the auditor (4.4) is the stateless side, and a disagreement
     between them is itself a finding. [suggested]
 - **Layers are out of step during work and consistent at a push.** Before a push,
-  everything settles and a full audit shows the layers mutually consistent, so what is
-  pushed moves them forward in lockstep. [owner: I-W4BT] [open: whether history shows
-  this as a squash commit over a messy working branch; what "consistent" means while
-  intent is still ahead]
+  everything settles and the layers are mutually consistent, so what is pushed moves them
+  forward in lockstep. [owner: I-W4BT]
+- **"Not yet implemented" is a status on the spec.** Intent can run ahead without making
+  a push inconsistent, as long as what isn't built is marked. The mark goes on the spec
+  (a requirement), not on the intent entry, because the gap is between the intent and its
+  realization. A requirement marked this way reads as roadmap and reconciles cleanly.
+  [owner: I-V6FZ] The audit then reports only gaps that carry no such mark. [suggested]
+- [open: how a push appears in history. A squash, many commits with a tag at the
+  consistent point, or a branch merged back; the owner is conflicted, and a merge commit
+  would break linear history. I-V6FZ]
 - **A change as intent + spec + code together is for outside submissions.** Someone else
   proposing a change proposes it to intent, requirements and implementation at once, and
   plain code with no intent behind it is not accepted. The owner's own work is not
