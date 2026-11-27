@@ -99,7 +99,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   separate application. (I-2CS7)
 - **Auto mode, not skipped permissions.** Any command auto mode flags as dangerous is
   rejected. (I-2CS7) A model that doesn't support auto mode is not permitted, and that
-  holds for any future model too. (I-ZBMS)
+  holds for any future model too. (I-ZBMS) The hub confirms auto mode on every turn and
+  every resume, looks for blocks itself because a block doesn't show up as an error, and
+  never answers a blocked worker with "try again" on its own: only the owner's actual
+  answer goes back. (I-H7N9, from E-E79Q)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
