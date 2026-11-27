@@ -45,6 +45,21 @@ tested.
   `--no-session-persistence` and `CLAUDE_CODE_SKIP_PROMPT_HISTORY` stop transcripts being
   written at all, which is a different thing.
 
+## A second-hand account (unverified)
+
+The owner found a web search summary on 2026-11-27 that says more than the pages above.
+It is a generated summary with no page named, so it is *unverified*:
+
+- The sweep is machine-wide, not per project.
+- The retention value is read from the merged settings of the session that runs the
+  sweep, so a low value in one project's settings (7 days, say) silently deletes
+  transcripts from every other project at the next startup sweep.
+- It advises setting retention in user or managed settings, and says those "take
+  precedence". That last part disagrees with Claude Code's documented order, in which
+  project settings override user settings and only managed settings override both
+  (settings page). If project settings do win, a high user-level value does not protect
+  against a project that sets a low one.
+
 ## What it might mean here
 
 Interpretation, not fact.
