@@ -151,8 +151,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   whether running DCG itself is an option.
 - **How agents reach the hub's tools.** The owner is generally not keen on MCP servers
   compared with the other ways tools can be used, and asked what benefit one would give
-  here (I-9TVS). The founding design suggests MCP; a command-line tool is the alternative.
-  Not settled.
+  here (I-9TVS). The owner raised a REST API with an OpenAPI description as another
+  option: the hub is already a web server, the UI will call it anyway, the description
+  can't drift from the API the way a separate document can, and it reaches across a VM
+  boundary. That depends on agents being able to call a REST API easily enough (I-43D4).
+  The founding design suggests MCP; a command-line tool is a third option. Not settled.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
