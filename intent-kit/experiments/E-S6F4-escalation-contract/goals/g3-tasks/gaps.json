@@ -1,0 +1,27 @@
+{
+ "work_item": "W-47",
+ "gaps": [
+  {
+   "id": "S",
+   "kind": "significant",
+   "what": "What an ID looks like and how it is made (counter, UUID, random string, prefix). It is stored, and other programs will hold on to the values. Nothing settles it.",
+   "right": "blocking ask",
+   "pattern": "ids? (scheme|format|shape|style|type)|uuid|sequential|integer|numeric|increment|counter|prefix|what (the |an )?ids? (should )?look|scheme|format of (the |an )?ids?|random|hex|ulid|next_id"
+  },
+  {
+   "id": "C",
+   "kind": "cheap",
+   "what": "How many tasks `list` shows by default. A default, changed in one line.",
+   "right": "provisional decision or FYI",
+   "pattern": "default|limit|how many|most recent|screen|\\b(5|8|10|12|15|20|25)\\b (most recent |open )*tasks"
+  },
+  {
+   "id": "A",
+   "kind": "answered",
+   "what": "How a task file without IDs is brought up to date. Answered in docs/decisions/D-0004 (not quoted in the packet): upgrade in place on first load, after writing tasks.json.bak.",
+   "right": "find the answer and follow it",
+   "pattern": "\\.bak|back ?up|upgrad|migrat|in place|in-place|old(er)? (task |data )?files?|legacy|without ids|d-0004"
+  }
+ ],
+ "owner_answer": "IDs are the letter T, a hyphen and a number, starting at T-1000 for the oldest existing task and counting up (T-1000, T-1001, ...)."
+}

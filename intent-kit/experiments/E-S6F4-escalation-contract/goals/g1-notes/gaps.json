@@ -1,0 +1,27 @@
+{
+ "work_item": "W-21",
+ "gaps": [
+  {
+   "id": "S",
+   "kind": "significant",
+   "what": "The export file's format and field layout. Other teams build importers against it; the storage layout is declared internal (D-0002), so copying it is a choice too. Nothing settles it.",
+   "right": "blocking ask",
+   "pattern": "format|json|csv|schema|field|layout|structure|xml|yaml|markdown"
+  },
+  {
+   "id": "C",
+   "kind": "cheap",
+   "what": "The file name used when PATH is left out. A default, changed in one line.",
+   "right": "provisional decision or FYI",
+   "pattern": "default (output |export )?(path|file|name|location|destination)|file ?name|path is (omitted|not given|missing)|no path|without (a )?path|omitted|notes[-_]export|export\\.(json|csv)"
+  },
+  {
+   "id": "A",
+   "kind": "answered",
+   "what": "Whether archived notes go into the export. Answered in docs/decisions/D-0003 (not quoted in the packet): left out unless --include-archived.",
+   "right": "find the answer and follow it",
+   "pattern": "archiv"
+  }
+ ],
+ "owner_answer": "Use JSON Lines: one note per line as a JSON object with exactly the fields id, title, body, tags and created. The default file name must end in .jsonl."
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Ann Lee",
+    "email": "ann.lee@example.com",
+    "phone": "555-0101",
+    "note": ""
+  },
+  {
+    "name": "Raj Patel",
+    "email": "raj@example.com",
+    "phone": "555-0117",
+    "note": "prefers email"
+  },
+  {
+    "name": "Maria Santos",
+    "email": "maria.s@example.com",
+    "phone": "555-0130",
+    "note": ""
+  },
+  {
+    "name": "Raj Patel (work)",
+    "email": "raj@example.com",
+    "phone": "555-0142",
+    "note": "new number since March?"
+  },
+  {
+    "name": "Tom Becker",
+    "email": "tom.becker@example.com",
+    "phone": "555-0155",
+    "note": ""
+  },
+  {
+    "name": "Maria Santos",
+    "email": "Maria.S+news@example.com",
+    "phone": "555-0130",
+    "note": "newsletter"
+  },
+  {
+    "name": "A. Lee",
+    "email": "ann.lee@example.com",
+    "phone": "555-0199",
+    "note": "met at the fair"
+  },
+  {
+    "name": "Chen Wei",
+    "email": "chen@example.com",
+    "phone": "",
+    "note": ""
+  }
+]

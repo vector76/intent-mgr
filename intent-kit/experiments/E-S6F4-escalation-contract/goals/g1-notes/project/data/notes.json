@@ -1,0 +1,55 @@
+{
+  "next_id": 6,
+  "notes": [
+    {
+      "id": 1,
+      "title": "Kitchen repaint",
+      "body": "Colour: \"warm white\", two coats.\nAsk Sam about the ladder.",
+      "tags": [
+        "home"
+      ],
+      "created": "2026-09-02",
+      "archived": false
+    },
+    {
+      "id": 2,
+      "title": "Q3 report outline",
+      "body": "Intro, numbers, risks, next steps",
+      "tags": [
+        "work",
+        "reports"
+      ],
+      "created": "2026-09-14",
+      "archived": false
+    },
+    {
+      "id": 3,
+      "title": "Old supplier contacts ZZARCH",
+      "body": "No longer valid, kept for the audit.",
+      "tags": [
+        "work"
+      ],
+      "created": "2026-03-20",
+      "archived": true
+    },
+    {
+      "id": 4,
+      "title": "Books to read",
+      "body": "Middlemarch; The Dispossessed",
+      "tags": [],
+      "created": "2026-10-01",
+      "archived": false
+    },
+    {
+      "id": 5,
+      "title": "Mobile app feedback",
+      "body": "Sync is slow on first start, otherwise fine",
+      "tags": [
+        "work",
+        "mobile"
+      ],
+      "created": "2026-10-19",
+      "archived": false
+    }
+  ]
+}
