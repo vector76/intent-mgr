@@ -40,6 +40,13 @@ projection, and it quietly loses whatever the paraphraser didn't think mattered.
 is **append-only**. A change of mind is a new entry that says what it supersedes; the old
 entry stays, so it's always clear what was said, when, and what replaced it.
 
+Verbatim means the owner's literal words, not every character. There is a range between
+a character-for-character copy and a summary. A summary can change the meaning a great
+deal, and a paraphrase can still change it, so neither is ever recorded as intent. A light
+edit doesn't change it: redacting a key, a private path or a personal detail, or cleaning
+up the slips, filler words and typos of dictated text. Those are allowed, and an entry
+that has any says so. The words exactly as typed are still in the session's transcript.
+
 Intent about how the project is run counts too. Choosing where the record lives, or how
 work lands, is the owner's intent like anything else, and it goes in the same log. A
 reader who wants only one kind can ask for a rendering that picks it out. The log

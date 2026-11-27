@@ -2,7 +2,8 @@
 """Pull the human-typed messages out of a Claude Code session transcript (JSONL).
 
 Used to create intent-log entries *verbatim*: never retype or paraphrase the
-human's words; extract them.
+human's words; extract them. Verbatim means their literal words, not every character:
+see "Light edits" below.
 
   List messages (* = already in an intent entry on main or on this branch;
                  c = cited by intent-kit/config.json as an onboarding answer):
@@ -35,6 +36,19 @@ If the words hold something that looks like a secret, nothing is committed, beca
 project repository is shared more widely than the record: ask the owner, then run again
 with --redact-secrets ([REDACTED:<hash>] in its place) or --keep-secrets.
 
+Light edits. An entry is never a paraphrase, a summary or a rewrite, but it may differ
+from what was typed in small ways that leave the meaning alone: a redaction (a private
+path, a personal detail, a secret the scan doesn't know) or a cleanup of dictation slips,
+filler words and typos. Write the words with those edits to a file and pass it:
+    python intent-kit/tools/extract_human_messages.py <session-id> --slug short-name --msg 4
+        --edited-file <file> --edit-note "home-directory path replaced with [projects]"
+Several messages go in the one file, in order, separated by a line of `---` with a blank
+line on each side. The note goes in the entry's front matter as `edits:`, so a reader
+knows the words aren't character for character; the words as typed stay in the session's
+transcript in the record. The tool refuses a file that reads as a rewrite. That check is
+coarse: whether a small edit keeps the meaning is your judgment, and when in doubt, don't
+edit.
+
 The entry gets a new random identifier (I-K7QM) and is committed on the branch you're in
 (intent-kit/tools/entry.py), so it lands on main with the rest of that work, and is dropped
 with it if the branch never lands. Then update intent/vision.md and run
@@ -46,6 +60,7 @@ first (the live transcript, worktrees included), then in the private record.
 Managed by intent-kit.
 """
 import argparse
+import difflib
 import json
 import re
 import sys
@@ -194,6 +209,10 @@ def _norm(s: str) -> str:
 
 SEPARATOR = "\n\n---\n\n"  # between messages in one entry (see render below)
 # Starts the optional block of the agent's questions, after the human's words.
+VERBATIM_MARK = "<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->"
+EDITED_MARK = ("<!-- Human input, lightly edited without changing its meaning (see edits: above); the words as "
+               "typed are in the session's transcript. Do not edit. Corrections or changes of mind go in a NEW "
+               "entry. -->")
 CONTEXT_MARK = "<!-- Not intent: "
 CONTEXT_NOTE = (CONTEXT_MARK + "the agent's question(s) these words answer, quoted from the same session so "
                 "the words above can be understood. -->")
@@ -226,6 +245,42 @@ def quoted_question(q: str, said: list[tuple[str, str]], before: str) -> bool:
     """True if q is the agent's own words (whitespace aside) from before `before`."""
     n = _norm(q)
     return bool(n) and any(n in _norm(text) for ts, text in said if ts < before)
+
+
+def _words(s: str) -> list[str]:
+    """The words of s for comparing: lowercase, punctuation at the edges dropped. A redaction
+    marker ([projects], [REDACTED:ab12]) keeps its brackets, so it's told from a word."""
+    out = []
+    for w in s.split():
+        if re.search(r"\[[^\[\]]+\]", w):
+            out.append("[]")
+            continue
+        w = re.sub(r"^\W+|\W+$", "", w.lower())
+        if w:
+            out.append(w)
+    return out
+
+
+LIGHT_EDIT_KEPT = 0.75  # at least this share of the words is the same, in the same order
+LIGHT_EDIT_SMALL = 3    # or no more than this many words differ: a short message, lightly edited
+
+
+def light_edit(original: str, edited: str) -> bool:
+    """True if edited reads as original with light edits: most words the same and in the same
+    order, with a redaction marker counted as the word it replaced. This catches a rewrite or
+    a summary. It can't tell whether a small edit changes the meaning; that's for the agent."""
+    a, b = _words(original), _words(edited)
+    if not b:
+        return False
+    kept = changed = 0
+    for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            kept += a2 - a1
+            continue
+        marked = min(b[b1:b2].count("[]"), a2 - a1)  # each marker stands for a word it replaced
+        kept += marked
+        changed += (a2 - a1) + (b2 - b1) - 2 * marked
+    return changed <= LIGHT_EDIT_SMALL or 2 * kept / (len(a) + len(b)) >= LIGHT_EDIT_KEPT
 
 
 def entry_messages(text: str) -> list[str]:
@@ -297,6 +352,11 @@ def main():
     ap.add_argument("--question", action="append", default=[],
                     help="an agent question the words can't be understood without, quoted exactly")
     ap.add_argument("--question-file", action="append", default=[], help="the same, read from a file")
+    ap.add_argument("--edited-file", metavar="FILE",
+                    help="the chosen messages' words with light edits (a redaction, dictation cleanup); "
+                         "never a paraphrase. Needs --edit-note")
+    ap.add_argument("--edit-note", default="", metavar="TEXT",
+                    help="what was edited and why, in a few words; recorded in the entry as edits:")
     from entry import add_secret_options
     add_secret_options(ap)
     a = ap.parse_args()
@@ -353,6 +413,26 @@ def main():
     asked = dialogs(path)  # a dialog answer always carries its questions, straight from the record
     questions = [asked[(ts, sid)] for ts, sid, _ in chosen if (ts, sid) in asked] + questions
 
+    words = [text.strip() for _, _, text in chosen]
+    note = " ".join(a.edit_note.split())
+    if note and not a.edited_file:
+        sys.exit("--edit-note goes with --edited-file")
+    if a.edited_file:
+        if not note:
+            sys.exit("--edited-file needs --edit-note: what was edited and why, in a few words")
+        edited = [m.strip() for m in Path(a.edited_file).read_text(encoding="utf-8").strip().split(SEPARATOR)
+                  if m.strip()]
+        if len(edited) != len(words):
+            sys.exit(f"{a.edited_file} holds {len(edited)} message(s) and --msg names {len(words)}: separate "
+                     "them with a line of --- with a blank line on each side, in the same order")
+        if edited == words:
+            sys.exit(f"{a.edited_file} is the same as what was typed; leave --edited-file out")
+        heavy = [str(n) for n, was, now in zip(a.msg, words, edited) if not light_edit(was, now)]
+        if heavy:
+            sys.exit(f"message {', '.join(heavy)}: {a.edited_file} reads as a rewrite, not a light edit. An entry "
+                     "holds the person's own words: redact or clean up, but don't paraphrase or summarize")
+        words = edited
+
     def lst(s):
         return "[" + ", ".join(x.strip() for x in s.split(",") if x.strip()) + "]"
 
@@ -367,12 +447,13 @@ def main():
             f"message_timestamps: [{', '.join(ts for ts, _, _ in chosen)}]",
             f"supersedes: {lst(a.supersedes)}",
             f"tags: {lst(a.tags)}",
+            *([f"edits: {yaml_str(note)}"] if note else []),
             "---",
             "",
-            "<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->",
+            EDITED_MARK if note else VERBATIM_MARK,
             "",
         ]
-        body = SEPARATOR.join(text.strip() for _, _, text in chosen)
+        body = SEPARATOR.join(words)
         if questions:
             quotes = "\n\n".join("\n".join(("> " + ln).rstrip() for ln in q.splitlines()) for q in questions)
             body += "\n\n" + CONTEXT_NOTE + "\n\n" + quotes

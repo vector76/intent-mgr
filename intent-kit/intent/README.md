@@ -47,6 +47,34 @@ are what the person picked or typed, plus any note they added. An entry made fro
 always includes the questions, with the option picked and what it said, because a picked
 option means nothing on its own.
 
+## Light edits
+
+Verbatim means the person's literal words, not every character. An entry is never a
+paraphrase, a summary, a rewrite or an interpretation, because those can change the
+meaning. Small edits that leave the meaning alone are fine:
+
+- **A redaction**, for privacy or safety: a secret, a path under a home directory, a
+  personal detail. Put a short marker in square brackets in its place (`[projects]`).
+- **A cleanup** of dictated or hurried text: speech-to-text slips, filler words, false
+  starts, repeated words, typos.
+
+The default is still the words as typed: edit when there's a reason, and when you can't
+tell whether an edit changes the meaning, don't make it. Write the edited words to a file
+outside tracked files and pass it, with a few words on what was edited:
+
+```
+python intent-kit/tools/extract_human_messages.py <session-id> --slug short-name --msg 4 \
+    --edited-file <file> --edit-note "home-directory path replaced with [projects]"
+```
+
+The note goes in the entry's front matter as `edits:`. The words as typed stay in the
+session's transcript in the record. The tool refuses a file that reads as a rewrite, and
+`--list` still marks the message as captured. Secrets the scan recognizes need no file:
+`--redact-secrets` replaces them.
+
+A committed entry is still never edited. If one turns out to hold something that must
+come out, that's a history rewrite for the owner to decide on, not an edit.
+
 ## According to whom
 
 Each entry's `author:` is the person who typed the words, taken from the session they

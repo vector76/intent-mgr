@@ -70,7 +70,7 @@ def render_rules(cfg: dict) -> str:
     k = kinds(cfg)
     rows = [
         ("Intent (people's own words, verbatim, each naming its author)", "`§/intent/log/`", "I-K7QM",
-         "append-only, never edit"),
+         "append-only; a committed entry is never edited"),
         ("Vision (current view)", "`§/intent/vision.md`", "—", "rewritten to stay current"),
         ("Requirements", "`§/plan/requirements.md`", "R-K7QM", "current view only"),
         ("Decisions", "`§/plan/decisions/`", "D-K7QM", "a decision can be replaced by a new one"),
@@ -97,8 +97,8 @@ def render_rules(cfg: dict) -> str:
     cite += ", and experiments cite the question they answer." if "experiments" in layers else "."
 
     rules = [
-        "**Intent is people's own words, verbatim and append-only.** Never edit or paraphrase "
-        f"`§/intent/log/`. Capture new intent with `{py} {t}/extract_human_messages.py <session-id> "
+        "**Intent is people's own words, verbatim and append-only.** Never paraphrase, summarize or "
+        f"rewrite them, and never edit an entry already in `§/intent/log/`. Capture new intent with `{py} {t}/extract_human_messages.py <session-id> "
         "--slug <name> --msg <n> [...]` (see `§/intent/README.md`); it commits the entry on the branch you're in. "
         "Intent about how the project is run and recorded is intent too, and goes in the same log. "
         "**When someone states, refines or changes intent, capture it as soon as it's clear**, "
@@ -115,6 +115,12 @@ def render_rules(cfg: dict) -> str:
         "them; they're intent like any other answer. "
         "If the words hold something that looks like a secret, the tool commits nothing: tell the owner what "
         "kind (never the value) and ask whether to `--redact-secrets` or `--keep-secrets`. "
+        "Verbatim means their literal words, not every character: a light edit that leaves the meaning "
+        "alone is allowed when there's a reason for it. That covers redacting a private path or personal "
+        "detail (a short marker in square brackets in its place) and cleaning up dictation slips, filler "
+        "words and typos. Pass the edited words with `--edited-file <file> --edit-note \"<what was edited>\"`; "
+        "the entry says it was edited, and the tool refuses a rewrite. If you can't tell whether an edit "
+        "changes the meaning, don't make it. "
         "**Each time you capture, run `--list` again: every message not marked `*` that states, "
         "refines or changes intent needs an entry.** Count; don't trust the filter.",
         "**Current-view documents carry no history.** `§/intent/vision.md` and `§/plan/requirements.md` say "
