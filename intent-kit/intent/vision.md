@@ -143,8 +143,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **The destructive-command guard.** The owner doesn't want a poor version of pattern
   matching: a guard that implies safety that isn't there can make the whole system less
   safe. Jeffrey Emanuel's DCG is the model to take heavily from (I-DYV8). N-0TBB
-  describes it. Open: whether to use DCG itself or build from its ideas, and its license,
-  which withholds all rights from Anthropic and its agents (N-0TBB).
+  describes it. Its license is MIT with a rider that withholds rights from OpenAI and
+  Anthropic and their agents (N-0TBB); the owner is neither, so treats it as MIT and its
+  code as usable. The target implementation is probably Go and DCG is Rust, so it may be
+  ideas only anyway (I-EFZ4). Open: how much of DCG's approach the guard takes on, and
+  whether running DCG itself is an option.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
