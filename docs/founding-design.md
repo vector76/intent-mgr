@@ -172,7 +172,7 @@ the checks pass. [suggested]
   - One protocol for every runner; the VM runner reaches the hub over the network.
 - **trayapp**: separate, on the host, shared by every consumer of the subscription. See
   4.9. [owner]
-- **What limits how many workers run is the subscription quota, not CPU.** One VM, or
+- **What limits how many runs go at once is the subscription quota, not CPU.** One VM, or
   just the host, is probably enough at first. Extra VMs are for isolation or different
   environments, not more agents. [suggested]
 
@@ -211,8 +211,9 @@ tools. [suggested]
   - It turns intent into work items.
   - It merges duplicate escalations into one question, written in the owner's terms.
   - It flags stale work.
-- **Workers**: short-lived. Each gets one goal and drives it to done or to a question.
-  Workers read the projections but never edit them; an implementer would drift the spec
+- **Workers**: each gets one goal and drives it to done or to a question. A worker is
+  an identity, not a process (4.8): its runs are short-lived, and the worker itself lasts
+  across them. Workers read the projections but never edit them; an implementer would drift the spec
   toward what's convenient to build. Workers *propose* follow-up work, and the steward
   decides, so the work list stays a projection of intent. [suggested]
 - **Auditor**: fresh context, never the agent that did the work. It checks:
@@ -352,12 +353,18 @@ or plan, and the agent should then continue. [owner]
   reserves the files it means to change through the hub and checks the hub's
   reservations before editing someone else's. (Hooks could only have enforced this for
   the edit tools anyway, not for files written by shell commands: E-2RZS.)
-- **Reservations and work items are held by an identity that is not exactly a session.**
-  [owner: I-MW5P, I-DYV8] It is like the named agent that claims a bead in beads_server,
-  or a "thread" in other coding agents. One piece of work can span several sessions (a
-  fork gets a new session ID, E-BRWF) and one session can hold several actors (a worker
-  and its subagents, E-2RZS). [open: what it is called, and how sessions, forks and
-  subagents attach to it]
+- **Reservations and work items are held by a worker, which is an identity and not
+  exactly a session.** [owner: I-MW5P, I-DYV8, I-8BN4] It is like the named agent that
+  claims a bead in beads_server. A worker picks up a work item and works on it, possibly
+  across several sessions (a fork gets a new session ID, E-BRWF), and one session can
+  hold several actors (a worker's own agent and its subagents, E-2RZS). "Thread" was set
+  aside: it leaves unclear whether sessions and subagents are inside it, and it usually
+  means a dialogue between people. [owner: I-5P52]
+  - **"Worker" means only the identity.** [owner: I-8BN4] One execution of the `claude`
+    process, from launch to exit, is a **run**; a resume is a new run of the same
+    session. [suggested]
+  - [open: its lifetime, what happens to its reservations when it is parked or crashes,
+    and how sessions, forks, subagents and outside sessions attach to it]
 - **Paths are matched simply**: case folded, separators unified, relative to the project
   root. [owner: I-DYV8] With nothing being blocked, a rare miss costs little. E-ZQD8 has
   a fuller rule (short names, junctions) if it is ever needed.
@@ -386,7 +393,7 @@ or plan, and the agent should then continue. [owner]
 - **The hub confirms auto mode on every turn and every resume**, not only at start.
   [owner: accepted, I-H7N9; from E-E79Q] Claude Code can fall back to the default
   permission mode without an error when a model lacks auto mode (E-2RZS).
-  - Every worker is started with `--permission-mode auto` given explicitly. [suggested]
+  - Every run is started with `--permission-mode auto` given explicitly. [suggested]
   - Each `init` event must report `permissionMode` as `auto`; a status event reporting
     any other mode is treated the same way. [suggested]
   - If it isn't `auto`, the hub stops the run before sending anything more and reports a
@@ -542,8 +549,9 @@ Each has a default the project can start with. [open]
    exists.
 2. **First target project.** Default: intent-mgr itself, using intent-mgr to build itself as
    early as possible.
-3. **The identity that holds work and reservations.** What it is called, and how
-   sessions, forks and subagents attach to it (4.8).
+3. **How a worker's identity behaves.** Its lifetime, its reservations while parked or
+   after a crash, and how sessions, forks, subagents and outside sessions attach to it
+   (4.8). It is called a worker (I-8BN4).
 4. **Model per role.** Default: Opus for the steward and auditor, Sonnet for workers,
    adjusted for quota.
 5. **When the steward acts.** After every message, on request, or in batches? Default: it
