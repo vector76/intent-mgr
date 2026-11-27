@@ -83,7 +83,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   backlog_manager roll into it, with more added. The usage monitor (trayapp) stays a
   separate application. (I-2CS7)
 - **Auto mode, not skipped permissions.** Any command auto mode flags as dangerous is
-  rejected. (I-2CS7)
+  rejected. (I-2CS7) A model that doesn't support auto mode is not permitted, and that
+  holds for any future model too. (I-ZBMS)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
