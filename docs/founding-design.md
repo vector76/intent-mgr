@@ -149,7 +149,7 @@ the checks pass. [suggested]
 
 - **Hub** [suggested; owner agreed to "UI is a browser and the hub can also be the
   backend"]: a single Go binary. [owner: Go is fine] It holds:
-  - the API, and a live event stream to the browser
+  - the REST API (4.6), and a live event stream to the browser
   - the UI, served by the hub itself
   - the scheduler and the coordination database
   - the steward and auditor orchestration
@@ -249,8 +249,27 @@ The runner starts `claude` headless (`-p`, stream-json) with a **goal packet**
 - an **escalation contract**: when to ask, when to decide provisionally, when to just
   note it
 
-The hub exposes its tools to the worker as an **MCP server**: `ask`, `propose_decision`,
-`claim`, `reserve`, `report`, `propose_followup`, `read_intent`.
+The hub's interface is a **REST API with an OpenAPI description**, and agents reach it
+through a **thin command-line client**. [owner: I-43D4, I-F74Q]
+
+- **One API for everything.** The UI, the runners (including across a VM boundary), the
+  hooks and the command-line client all use the same REST API. [owner: I-43D4]
+- **The OpenAPI description is generated from the code**, so what the hub says it offers
+  can't drift from what it offers. [owner: I-43D4; generating it from the code is
+  suggested]
+- **Agents don't call the REST API directly, and there is no MCP server.** [owner:
+  I-9TVS, I-F74Q] An agent's only route to a REST endpoint is a shell command, and JSON
+  inside shell quoting is fragile, most of all on Windows. [suggested]
+- **The client is the hub's own binary** (`intent-mgr ask`, `intent-mgr reserve`, ...).
+  It reads its token and identity from the environment the hub sets at launch, takes
+  long text on standard input, and prints plain results. [suggested]
+- **The client is checked against the OpenAPI description in the build**, and the goal
+  packet's tool section is generated from the client's own help text, so there is no
+  hand-written reference to go stale. [suggested]
+- The same commands serve hub workers, their subagents, outside Claude Code sessions,
+  hooks and the owner at a terminal. [suggested]
+- The commands: `ask`, `propose-decision`, `claim`, `reserve`, `report`,
+  `propose-followup`, `read-intent`. [suggested]
 
 ### 4.7 Escalation and the owner's inbox
 
@@ -421,6 +440,7 @@ or plan, and the agent should then continue. [owner]
 ### 4.15 Deliberately left out
 
 - A workflow language or state machine.
+- An MCP server for the hub's tools.
 - Worktrees or branches per thread.
 - Work items stored in git.
 - A generic workflow platform. backlog_manager's own exploration concluded that a
@@ -514,8 +534,9 @@ session]
 6. **Hooks on Windows.** Which shell hooks run under; command patterns for a
    destructive-command guard (`Remove-Item -Recurse`, `rd /s`, and others); path
    normalization for leases. *Done: E-ZQD8.*
-7. **The hub as an MCP server.** Expose `ask`, `reserve` and similar tools to a headless
-   worker; confirm the agent uses them as instructed under a goal packet.
+7. **The hub's command-line client.** Give a headless worker `ask`, `reserve` and
+   similar commands that call the hub's REST API; confirm the agent uses them as
+   instructed under a goal packet, in Git Bash and in PowerShell.
 8. **Usage from a VM.** A worker in a Hyper-V VM reports usage to trayapp on the host;
    pacing reflects it.
 9. **Terminal escape hatch.** xterm.js over a websocket to ConPTY on Windows, attached to
