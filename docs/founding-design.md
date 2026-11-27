@@ -1,0 +1,644 @@
+# Founding design: Intent Manager (`intent-mgr`)
+
+*Name: **Intent Manager**, `intent-mgr`. [owner] In this document, "the hub" means the
+intent-mgr process (server, UI backend and orchestrator); "intent-mgr" means the whole tool.*
+
+**Naming convention** [owner: one convention, adopted early; the split below is suggested]:
+- folder, repo, Go module path, binary and CLI: `intent-mgr` (with a dash)
+- the binary is built from `cmd/intent-mgr/`
+- Go package name, wherever one is needed: `intentmgr` (Go package names are a single
+  lowercase word, with no dashes or underscores)
+
+This document hands off a long design conversation (claude.ai, November 2026) to a new
+Claude Code project, so the new session can start from where the conversation ended
+instead of going over it again.
+
+## How to read this document
+
+- **Appendix A holds the owner's messages, verbatim and in order.** They are the founding
+  intent. If anything in the body disagrees with them, the appendix wins, and the
+  disagreement goes under Open questions.
+- **The body is a current view**, synthesized from the conversation. Each point has a
+  light annotation so it's clear where the point came from:
+  - **[owner]**: the owner said or decided it.
+  - **[suggested]**: Claude proposed it and the owner didn't object. Treat it as the
+    current direction, open to change.
+  - **[open]**: not settled.
+
+  The owner said the annotation doesn't need to be exact ("it doesn't have to be
+  bulletproof"). Intent will change as the project learns, and the annotations are only
+  there to tell "what I said" from "what was suggested".
+- **The first work in the new project is the experiments** listed near the end. Their
+  findings go in as lessons or research, and they may change parts of this design.
+
+---
+
+## 1. What the hub is
+
+A personal tool for agentic software development. It drives the Claude Code CLI on the
+owner's own subscription. Its center is a specific, opinionated method: **intent → spec →
+plan → work → code**, with every output traceable back to the owner's words. [owner]
+
+- **It's for the owner.** It might become a product, but like Jeffrey Emanuel's Flywheel,
+  it asks users to adopt a particular view of how agentic development should work. The
+  owner isn't interested in convincing anyone, except perhaps by example. [owner]
+- **The method is built in, not optional.** The intent-kit ideas are assumed to be
+  present. Agents get them through system prompts and generated rules. The tool doesn't
+  have to work without the method. [owner]
+- **It works for any kind of project.** Software for Windows (.exe), web and CLI projects,
+  and possibly hardware or experiment-driven ones. The owner is open to narrowing the
+  first targets if that helps. [owner] [open: first target project]
+- **For now, Claude only, through the Claude Code CLI** (`claude -p`). The architecture
+  should allow other providers later. Adding them now would be premature. [owner]
+- **One owner through the UI for now.** Later, channels such as a Slack room or direct
+  messages could connect more people. [owner]
+
+## 2. Background and lineage
+
+These are reference points only. **None of the earlier tools is a dependency.** The
+owner was explicit: "these tools are just for illustration," and the design should start
+from a clean sheet, taking the ideas but not the tools. [owner]
+
+- **Coding GUIs** (OpenCode, T3 Code, Backplane, Herdr and others). They are background.
+  T3 Code wraps provider CLIs and turns each CLI's events into one interface. Herdr is a
+  terminal multiplexer built for agents, showing real terminal views and agent status.
+  Backplane forces a worktree and branch per thread, and the owner dislikes that. The
+  owner won't fork T3 Code, but is happy to take ideas from anywhere. [owner]
+- **Jeffrey Emanuel's Agentic Coding Flywheel.**
+  - The method: a large upfront plan, split into a dependency graph of "beads",
+    executed by parallel agents in **one shared checkout, without worktrees**.
+  - The tools behind it: NTM over tmux, Agent Mail for messaging and advisory file
+    reservations, beads and bv for the task graph, CASS and CM for session search and
+    memory, UBS for bug scanning, and DCG and SLB for safety.
+  - **Where the owner disagrees:** Jeffrey's "plan" is really intent, spec and design
+    merged. It assumes the human can write or judge implementation steps. The hub puts
+    intent first: a product-manager type works the intent out in dialogue, and agents
+    derive the spec, plan, beads and code from it. [owner]
+  - **Kept:** the shared-checkout coordination idea (file reservations, as the hub's
+    own version). [owner: "except maybe for agent mail"] Also a few ideas worth taking:
+    several independent critiques of a plan, merged into one; ranking work by critical
+    path; polishing beads before implementation starts; a guard against destructive
+    commands. [suggested]
+- **The owner's earlier tools, for illustration only:**
+  - **intent-kit** (`[projects]\intent-kit`): the method.
+    See section 3.
+  - **raymond** (github.com/vector76/raymond): runs `claude -p` as a state machine of
+    prompts. Ideas worth keeping: session resume and fork, and `<ask>` with a timeout
+    and a fallback state. **The state machine itself is not carried forward.** It was
+    built before goal-driven agents and auto mode. [owner]
+  - **beads_server** (github.com/vector76/beads_server): work items live on a server,
+    not in git, because git isn't built to coordinate mutable state across machines.
+    This principle is kept. [owner] The binary is not.
+  - **backlog_manager** (`[projects]\backlog_manager`): a
+    feature dialog that takes an idea through a full spec, a plan and beads. Ideas
+    kept: the dialog loop in which the agent writes "assumptions, please confirm or
+    override"; one client polling as a select across features; a dashboard that updates
+    live. Probably none of its code. [owner]
+  - **cc_usage_dashboard / trayapp** (github.com/vector76/cc_usage_dashboard):
+    **stays a separate application** and the hub uses it. [owner] See 4.9.
+
+## 3. The method (built in)
+
+Summarized from intent-kit's PHILOSOPHY.md. That file is the fuller statement; read it.
+[owner: the intent-kit ideas are baked in]
+
+- **The point is to get intent written down**, out of people's heads, where it usually
+  lives. Intent is never complete, and capturing it is ongoing. [owner]
+- **Intent is captured verbatim**: the owner's own words, extracted from transcripts by a
+  tool, never retyped or paraphrased. The log is append-only. A change of mind is a new
+  entry that names what it supersedes. An answer to the agent's question includes the
+  question when it's needed to understand the answer (I-0014's rule).
+- **Projections.** The vision, requirements, decisions and work are projections of the
+  intent. They describe what is true *now*: no history sections; git keeps the history.
+  Requirements carry a firmness level (hard, target, expectation, illustrative), and an
+  example is never promoted to a requirement without the owner saying so.
+- **Contradictions are surfaced, not resolved.** They go under open questions and to the
+  owner.
+- **Known facts are kept apart from wishes.** Research has sources and is never mixed
+  into intent.
+- **Provenance.** Every commit names its session; every session's transcript is kept in
+  a separate, private record; every intent entry names its author and source; every
+  requirement and work item cites the IDs it rests on.
+- **Lessons.** A short postmortem for each mistake, with a concrete way to avoid it.
+  Agents read the lessons before related work.
+- **Intent rolls forward.** New intent lands right away, ahead of requirements and
+  implementation, and the work catches up. There are no branches per thread, and no
+  "a rejected PR takes its intent with it". This supersedes intent-kit's branch-oriented
+  I-0022, which was forced by Backplane. [owner]
+- **A change is intent + spec + code.** Plain code changes with no intent behind them are
+  not accepted in a project run this way. [owner] With intent rolling forward, the
+  "unit" stops being a pull request and becomes a query: everything that traces to a
+  given intent entry, and how far it has caught up. [suggested]
+
+## 4. Architecture
+
+### 4.1 Core principle: goals, not state machines
+
+Modern agents do better when given a goal and left to drive toward it. So the hub does
+not script steps. [owner] It keeps the context true (what's wanted, what's agreed) and
+the contracts clear (what counts as done, when to escalate). **Required structure becomes
+checks at "done", not steps in a workflow:** tests pass, the trace chain is complete,
+commits carry citations. The agent can take any route, but "done" isn't accepted until
+the checks pass. [suggested]
+
+### 4.2 Components and topology
+
+- **Hub** [suggested; owner agreed to "UI is a browser and the hub can also be the
+  backend"]: a single Go binary. [owner: Go is fine] It holds:
+  - the API, and a live event stream to the browser
+  - the UI, served by the hub itself
+  - the scheduler and the coordination database
+  - the steward and auditor orchestration
+  - a built-in local runner
+
+  It runs in the background (a service or a tray process), so closing the browser
+  stops nothing.
+- **UI**: a browser. Simple server-rendered HTML with small live updates (htmx-style
+  partials over server-sent events) rather than a single-page app. [owner: keep it
+  simple; the htmx approach is suggested] The terminal pane is the exception and uses
+  xterm.js over a websocket.
+- **Runners**: they supervise the `claude` processes, hold the checkout, install the
+  project's hooks, enforce leases and guards, report hook events to the hub, and expose
+  a real terminal into any agent as an escape hatch. [suggested]
+  - A **local runner** on the Windows host, built into the hub. Claude Code runs
+    natively on Windows, and projects that build .exe files need Windows. [owner]
+  - A **VM runner**, for example in a Hyper-V Windows VM, used depending on the work.
+    The UI and hub stay on the host, and the worker runs in the VM. [owner] Linux
+    runners stay possible.
+  - One protocol for every runner; the VM runner reaches the hub over the network.
+- **trayapp**: separate, on the host, shared by every consumer of the subscription. See
+  4.9. [owner]
+- **What limits how many workers run is the subscription quota, not CPU.** One VM, or
+  just the host, is probably enough at first. Extra VMs are for isolation or different
+  environments, not more agents. [suggested]
+
+### 4.3 Where data lives
+
+- **In git, with the code:** knowledge that is only added to or versioned. That means
+  verbatim intent, the vision, requirements (with firmness), decisions (provisional or
+  confirmed, and by whom), lessons, and research. It uses the intent-kit layout, so the
+  hub and plain Claude Code sessions read and write the same format. [suggested; follows
+  the owner's server-versus-git principle]
+- **In the hub's local database:** coordination state, which changes constantly.
+  - work items
+  - asks
+  - file leases
+  - runs (session ID, transcript reference, commits, usage)
+  - dialog in progress
+- **The hub database is local, private, and not backed up or shared.** It is the inner
+  work, like a developer's thinking about how to implement something. Merging several
+  people's in-flight plans is not advisable. Losing it is acceptable, the way losing a
+  compiled binary is. [owner]
+- **The bridge between the two:** an answered ask becomes an intent entry in git.
+  Settled dialog lands as intent plus projections. [suggested]
+- **Session transcripts** go into intent-kit's separate private record repository.
+  [open: where that record lives when workers run in a VM]
+
+### 4.4 Roles
+
+All roles run the same Claude Code binary with different system prompts, permissions and
+tools. [suggested]
+
+- **Steward**:
+  - It's the one agent the owner talks to. (This merges the "intent agent" and the
+    steward from earlier in the conversation.)
+  - It captures the owner's words verbatim.
+  - It maintains the vision, requirements and decisions.
+  - It turns intent into work items.
+  - It merges duplicate escalations into one question, written in the owner's terms.
+  - It flags stale work.
+- **Workers**: short-lived. Each gets one goal and drives it to done or to a question.
+  Workers read the projections but never edit them; an implementer would drift the spec
+  toward what's convenient to build. Workers *propose* follow-up work, and the steward
+  decides, so the work list stays a projection of intent. [suggested]
+- **Auditor**: fresh context, never the agent that did the work. It checks:
+  - the trace chain (orphan work, uncovered intent, examples promoted to requirements)
+  - scope creep
+  - that the code matches the cited requirements
+  - that the final acceptance checks still match the approved ones
+
+### 4.5 Work items
+
+- **A work item is a goal.** It cites requirement IDs and records the intent and
+  requirements version it was planned against, so it can be flagged as stale when new
+  intent touches what it cites. [suggested]
+- **Size: a natural chunk.** Items can be larger than in the old one-context-window
+  scheme. Larger items may leave fewer independent tasks to run in parallel, and that's
+  acceptable. [owner] A rule of thumb: an item is the amount of work whose acceptance
+  checks the owner would approve together and whose landing report they'd read as one.
+  If it needs two unrelated reports, it's two items. [suggested]
+- **Acceptance checks**: the agent proposes them and the owner approves them, before
+  work starts. [owner] They're written as observable behavior, tied to requirement IDs,
+  and reviewable without reading code. **Any change to an approved check needs the
+  owner's approval again**; the auditor compares the final checks with the approved
+  ones. This guards against weakening a check so it passes. [suggested]
+
+### 4.6 How a worker runs
+
+The runner starts `claude` headless (`-p`, stream-json) with a **goal packet**
+[suggested]:
+
+- the work item
+- the full text of the requirements it cites
+- relevant decisions and lessons
+- the approved acceptance checks
+- an **escalation contract**: when to ask, when to decide provisionally, when to just
+  note it
+
+The hub exposes its tools to the worker as an **MCP server**: `ask`, `propose_decision`,
+`claim`, `lease`, `report`, `propose_followup`, `read_intent`.
+
+### 4.7 Escalation and the owner's inbox
+
+The owner's open problem: an agent deep in implementation reaches a significant choice
+with no guidance. The question should go up, come back down as changes to intent, spec
+or plan, and the agent should then continue. [owner]
+
+- **Check before asking.** The agent searches the vision, requirements, decisions and
+  lessons first. [suggested]
+- **Three kinds of escalation** [suggested]:
+  - **Blocking**: significant and hard to undo. The goal is parked and the session
+    ends. When the owner answers, the hub resumes the same session (`--resume`) with
+    the answer and the updated projections. Meanwhile the worker's slot goes to other
+    ready work.
+  - **Provisional**: cheap to reverse. The agent decides, records the decision as an
+    unconfirmed decision, and keeps going. It shows up in a "decided on your behalf"
+    digest. (This is the same pattern as backlog_manager's "assumptions, please confirm
+    or override", and raymond's ask with a timeout.)
+  - **FYI**: noted for the record only.
+- **Questions are phrased by their consequences**, not by technology (for example,
+  "works offline but syncs later" rather than "CRDT vs. server-authoritative"). Each
+  question includes the agent's recommendation and what it's doing meanwhile.
+- **The answer becomes intent**, captured verbatim together with its question, and it
+  flows down into the projections. Affected work items get flagged.
+- **Calibration**: asking too rarely shows up as significant choices in code with no
+  decision behind them (the auditor finds these). Asking too often shows up as answers
+  like "whatever you think". Both become lessons that adjust the escalation contract.
+
+### 4.8 Coordination and parallel work
+
+- **One shared checkout per project per runner.** Trunk-based work with small commits and
+  frequent rebases. No worktrees or branches per thread. [owner: dislikes forced
+  worktrees; shared-checkout coordination kept]
+- **File leases are enforced by hooks**, not left to agents' good behavior. A
+  PreToolUse hook on edit tools checks the hub's leases and blocks conflicting edits,
+  whether they come from a worker, a subagent it spawned, or an outside session. This is
+  stronger than Agent Mail's advisory reservations. [suggested; depends on an
+  experiment] Paths are normalized for Windows: case-insensitive, separators unified.
+- **Coordination between agents is mostly unnecessary.** Real design conflicts go to the
+  steward. [suggested]
+
+### 4.9 Usage pacing (trayapp)
+
+- **trayapp stays separate** [owner]:
+  - The quota is shared by everything: the owner's own sessions, other projects, the
+    browser. Whatever divides it fairly should sit outside any one consumer.
+  - It's useful even when the hub isn't running.
+  - The interface is narrow: a pace check, and the signal for unused capacity.
+- **The hub's governor** asks trayapp before starting or continuing work. If trayapp is
+  down, it falls back to a cautious default pace, never unlimited. [suggested]
+- **Workers in a VM must report usage to trayapp over HTTP** (as containers do with Stop
+  hooks), because trayapp's local tailing can't see a VM's `~/.claude`. [suggested]
+- **The hub's usage screen links to or embeds trayapp**; it doesn't rebuild it.
+
+### 4.10 Safety and credentials
+
+- **Auto mode, not `--dangerously-skip-permissions`.** Commands that auto mode flags as
+  dangerous are rejected. [owner] Blocks are reported to the hub as events. Repeated
+  blocks on one goal may become a question for the owner. [suggested]
+- **Isolation as needed**: a Hyper-V Windows VM, depending on the work. [owner] Lighter
+  options: allowlists plus a destructive-command guard hook, or a dedicated Windows user
+  account for agents. [suggested]
+- **Credentials** [owner: "makes sense"]:
+  - Workers commit but never push, and runners hold no push credentials.
+  - Only the hub pushes, after the owner approves.
+  - Runners authenticate to the hub with a token.
+  - The hub listens on localhost and the Hyper-V network only, until remote access is
+    designed.
+
+### 4.11 Landing and review
+
+- **The owner reviews behavior, not code.** At best, the owner reads a short summary
+  report of how well the implementation went, and uses it to decide whether to push or
+  hand off for more scrutiny. [owner]
+- **The landing report is the most important screen** [suggested]. For each work item it
+  shows:
+  - the intent and requirements served
+  - the approved checks and their results
+  - the auditor's findings
+  - provisional decisions made
+  - departures from the plan
+  - risk flags (for example, large changes in areas no requirement mentions)
+  - usage
+  - the agent's recommendation: push, or more scrutiny (a deeper audit, a fresh-context
+    review, or the owner reading the diff)
+- **Work lands on local main automatically; pushing waits for the owner.** [suggested]
+
+### 4.12 Claude Code sessions outside the hub
+
+- **The owner's position:** a change is intent + spec + code, so outside code changes
+  done directly in Claude Code are not permitted in a project run this way. [owner]
+- **How to enforce it** [suggested]:
+  - **Sessions that only talk are fine.** The capture hooks in the project record them,
+    and the steward picks up new intent no matter where it came from. Intent intake is
+    designed as "new entries appear", not "messages typed in the UI", which also
+    prepares for Slack.
+  - **Code edits are gated by hooks.**
+    - A SessionStart hook detects a session not launched by the hub (no hub environment
+      variable) and states the rules.
+    - A PreToolUse hook blocks edits unless a work item is claimed and the paths are
+      leased.
+    - Commit checks reject commits with no trace back to intent.
+  - The hub generates the working-rules file that `CLAUDE.md` imports, so hub agents and
+    outside sessions follow one source.
+- [open: whether outside code sessions are blocked outright or allowed when gated]
+
+### 4.13 The UI
+
+[suggested]
+
+- **Conversation** with the steward, showing which of the owner's words became intent
+  entries.
+- **Vision and requirements**, live, with firmness levels and open questions.
+- **Inbox**: pending asks, and the "decided on your behalf" digest. Browser
+  notifications, or installing the page as a PWA.
+- **Approvals**: proposed acceptance checks.
+- **Work**:
+  - the three gaps: intent not yet reflected in requirements, requirements with no work
+    planned, planned work not done
+  - work items, with stale flags
+  - live agents, and a terminal into any of them
+- **Landing reports.**
+- **Trace**: from any intent entry down to its commits, and from any commit up to the
+  owner's words.
+- **Usage**: from trayapp.
+
+### 4.14 Built to extend, without building the extensions yet
+
+- **Channels** (the UI now, Slack or direct messages later): adapters that write intent
+  entries and deliver asks.
+- **Providers** (the Claude CLI now): runner adapters that translate output into a
+  provider-neutral event stream.
+- **Runners**: local now; VM and Linux use the same protocol.
+
+### 4.15 Deliberately left out
+
+- A workflow language or state machine.
+- Worktrees or branches per thread.
+- Work items stored in git.
+- A generic workflow platform. backlog_manager's own exploration concluded that a
+  dashboard has to understand its workflow to be useful.
+- Absorbing trayapp.
+- Non-Claude providers, for now.
+
+## 5. Subscription use
+
+- **The owner's position:** using `claude -p` (the unmodified Claude Code binary with the
+  user's own login) from a tool, including a shared one, is fine, because it goes
+  through Claude Code rather than taking OAuth tokens. This is the model T3 Code uses.
+  The hub depends on `claude -p` without concern. [owner]
+- **Background, as found during the conversation:** during 2026 Anthropic tightened its
+  rules on using subscriptions outside its own products. It added server-side checks in
+  January, revised its terms in February to say subscription OAuth tokens are only for
+  Claude Code and Claude.ai, and stopped covering third-party harnesses with
+  subscriptions from April 4. OpenCode's newer Claude provider runs the user's installed
+  `claude` through the Agent SDK. Its author says Anthropic approved this, but Anthropic
+  hadn't confirmed it publicly as of mid-November 2026. The Agent SDK docs still say
+  third parties can't offer claude.ai login unless previously approved, which is one
+  reason the hub calls the CLI directly rather than through the SDK. [suggested]
+- **For reference:** Anthropic's Claude Code legal and compliance page says third
+  parties may not offer Claude.ai login or route requests through plan credentials on
+  users' behalf. It also says this does not prevent an end user from signing in to the
+  unmodified Claude Code binary with their own subscription. The hub's design (never
+  touching tokens, never proxying the API traffic) stays on that side of the line.
+
+## 6. Open questions
+
+Each has a default the project can start with. [open]
+
+1. **First milestone.** The owner deferred this. A candidate: one worker completes one
+   goal with approved checks, asks one blocking question that parks the work and then
+   resumes it, and produces one landing report, driven from the hub's API before any UI
+   exists.
+2. **First target project.** Default: intent-mgr itself, using intent-mgr to build itself as
+   early as possible.
+3. **Outside Claude Code code sessions.** Blocked outright, or allowed when gated by
+   hooks (4.12)?
+4. **Model per role.** Default: Opus for the steward and auditor, Sonnet for workers,
+   adjusted for quota.
+5. **When the steward acts.** After every message, on request, or in batches? Default: it
+   captures right away, and turns intent into projections at natural pauses or on
+   request.
+6. **Limits for stuck agents.** Usage, wall-clock time, repeated auto-mode blocks.
+   Default: park the item and escalate.
+7. **Priority across projects** competing for quota. Default: the owner sets it, and work
+   in the background uses trayapp's unused-capacity signal.
+8. **Notification policy.** What notifies right away versus waiting for the digest; how
+   long provisional questions wait before the default takes effect; quiet hours.
+9. **Where the session record lives** when workers run in a VM.
+10. **Migrating existing projects** (backlog_manager features, beads_server beads).
+    Default: don't; projects start fresh on the hub.
+11. **Remote access** (phone, away from home). Not now. Bind to localhost; later
+    something like Tailscale with a login.
+
+## 7. Getting started in Claude Code
+
+1. **Set this folder up with intent-kit first**, following
+   `[projects]\intent-kit\kit\ONBOARDING.md`, so that
+   every Claude Code session is captured from the start, including the experiments.
+   [suggested]
+2. **Seed the intent log from Appendix A.** Those messages come from a claude.ai
+   conversation, not a Claude Code transcript, so the extractor can't capture them.
+   Entries made from them should cite this document (Appendix A) as their source.
+   [suggested]
+3. **Set `.gitattributes` early** (line endings), since workers may use both PowerShell
+   and bash. [suggested]
+4. **Run the experiments in section 8**, each in its own session.
+
+## 8. Experiments to run first
+
+Each experiment runs in its own Claude Code session. Findings go in as lessons or
+research and may change the design above. [owner: experiments first, each in its own
+session]
+
+1. **Headless driving.** `claude -p` with stream-json input and output: multi-turn,
+   session IDs, `--resume` and `--fork-session`, interrupting a run, error and exit
+   behavior.
+2. **Auto mode in headless runs.** What a blocked action looks like to the agent and in
+   the event stream; whether blocks can be detected reliably and reported.
+3. **Hooks and subagents.** Whether PreToolUse fires for edits made by subagents; whether
+   a hook can block an edit and return a useful message. The lease design depends on
+   this.
+4. **Resuming parked sessions.** Park a session at a question, resume it with an answer
+   and updated context after minutes, hours and days. Check context quality and
+   compaction effects.
+5. **Capture from headless transcripts.** Run intent-kit's extractor on headless and
+   resumed transcripts; look for new record types (compare intent-kit lesson L-0002 on
+   compaction summaries).
+6. **Hooks on Windows.** Which shell hooks run under; command patterns for a
+   destructive-command guard (`Remove-Item -Recurse`, `rd /s`, and others); path
+   normalization for leases.
+7. **The hub as an MCP server.** Expose `ask`, `lease` and similar tools to a headless
+   worker; confirm the agent uses them as instructed under a goal packet.
+8. **Usage from a VM.** A worker in a Hyper-V VM reports usage to trayapp on the host;
+   pacing reflects it.
+9. **Terminal escape hatch.** xterm.js over a websocket to ConPTY on Windows, attached to
+   a running `claude` session, without breaking the headless driver.
+10. **Escalation contract.** Give a worker a deliberately underspecified goal; measure
+    whether it asks, decides provisionally, or decides silently, and how well the
+    contract's wording steers that.
+
+## 9. Ideas to take from elsewhere
+
+- **T3 Code**: translate each provider CLI's events into one internal event model.
+- **Herdr**: real terminal views, agent status (working, blocked, done), detach and
+  reattach.
+- **Flywheel**: several critiques of a plan merged into one; ranking work by critical
+  path; polishing beads before implementation; a destructive-command guard; "honesty is
+  infrastructure" (in a swarm, one agent's false "it works" spreads to the others).
+- **raymond**: `<ask>` with a timeout and fallback state is the provisional-decision
+  mechanism; budgets; crash recovery from persisted state.
+- **backlog_manager**: the dialog format "assumptions, please confirm or override"; poll
+  as a select across everything needing work; a connectivity indicator per client.
+- **beads_server**: atomic claiming; a list of newly unblocked work returned when a
+  blocker closes; a `not_ready` status for parked or stale work.
+- **intent-kit**: everything in section 3, plus generated rules imported by `CLAUDE.md`,
+  random four-character IDs, and the separate private record.
+
+---
+
+## Appendix A: the owner's messages, verbatim
+
+The owner's words from the design conversation, in order, unedited. Some later messages
+were dictated, and speech-to-text slips are kept as they are. A14 names the folder
+`intent_mgr`; it was renamed to `intent-mgr` afterwards (A15, A16).
+
+One redaction, here and in the body: this repository is publishable, so the
+home-directory prefix of local paths is replaced with `[projects]`, the folder that
+holds this project's folder and its sibling projects. Nothing else is changed. The
+unredacted document is in the private record
+(`intent-kit/record/notes/founding-design-original.md`).
+
+### A1
+
+There are a bunch of coding UIs, like OpenCode, T3Code, Backplane, Herdr (I guess) and others.  Okay, that's background.
+
+Jeffrey Emanuel has what he calls the "Flywheel" which is a collection of tools for coding.  As far as I can tell these are independent tools that work together and expect a coding agent to be used in the terminal like claude code within tmux for example.  There are some things that are fundamental like multiple agents (threads) don't use worktrees and use Agent Mail instead to collaborate and not step on each other's toes.
+
+I am wondering what it would look like for a UI to embrace the Flywheel approach and allow "normies" to use it and what I mean by that is people who are not using tmux or installing a dozen independent tools and prefer to work within a GUI.  Elaborate on this idea and tell me what you think.
+
+### A2
+
+One area where I don't fully agree with Jeffrey is the "plan" being primary which skips intent and presumes the person understands the implementation steps well enough to create (or judge) the plan.  I feel like a product manager type might work to document the intent carefully and fully and with dialogue back and forth with the agent, it can be rather complete, and then the agents work through spec and plan and beads and implementation from the intent.  I feel like Jeffrey's "plan" is really a lot more than a plan, or if it's not, then it's not something a "vibe coder" can use because the vibe coder doesn't have the depth of understanding.
+
+I agree that the extra modes would bring value but in my view it should be more oriented toward intent and less around plan per se.
+
+What do you think about that?  I have a repo that describes some of this philosophy.  Look at "[projects]\intent-kit"
+
+### A3
+
+I agree there is no such thing as "Complete" intent, and it is always an ongoing process.  I meant the aim is to get the intent down rather than in the people's heads where it normally is.
+
+Some of the branch-oriented thinking is actually driven by Backplane, which forces a worktree and branch for each thread.  I don't like it and it forced some of the questions around if a branch PR is rejected, what happens.  I would prefer to operate where intent rolls forward, perhaps ahead of requirements and implementation and the beads are about catching up.
+
+I like the idea of the owner's inbox, because another dimension that I don't have a solution for is when an agent is deep in implementation and reaches a significant choice that doesn't have guidance from the plan / spec / intent, there should be a path to escalate, and it would flow back down as intent / spec / plan changes and then the agent can continue on the bead.
+
+### A4
+
+I think we're understanding each other well.  I am thinking this would be a UI that drives claude code CLI on the backend, either with claude -p or with a virtual terminal (I'm not sure which path T3Code uses or Herdr).  This is of high importance since the claude subscription is only usable within claude code and the token price is vastly different.
+
+If you were to sketch out a roadmap for actually implementing this, what do you think the steps would be and are there other questions you have for me that get highlighted when we look to making this real?
+
+### A5
+
+Some of this is already covered.  My "raymond" project https://github.com/vector76/raymond invokes `claude -p` from a tool that manages prompts in a finite state machine of prompts.  I also have a quota-monitoring tool https://github.com/vector76/cc_usage_dashboard that polls the quota percentage as well as tracking token usage from scraping the sessions and it provides a function where a process can throttle itself if it runs ahead of pace (so a person using the same subscription doesn't get starved).  I also wrote my own beads server https://github.com/vector76/beads_server because I don't like how beads normally uses git as the backing, especially if a single project is spanning multiple machines.  In my view, beads should be a server like github or ADO and not data within the project because git is not built to work that way.
+
+This tool is for me.  Maybe it would be a product but as with Jeffrey's Flywheel, I think it requires users to adopt (or already have) a very specific view on how agentic development should happen.  I am not interested in convincing, except perhaps by example.
+
+I am willing to run in a linux container if necessary.  If the UI operates remotely into another server then this is okay.  I'm not fully up to speed on how Jeffrey's workflows expect to work but maybe this is already the pattern.  I have a cheap VPS but it is only for hosting low-CPU or static sites for showing to others, not for development.
+
+I am thinking I would start fresh.  T3Code in particular has some history that I don't like and I would not want to fork it.  But I am not above stealing ideas from anywhere, regardless of where they might come from.
+
+Claude only for now is okay because I only have a subscription to Claude.  It might not have OpenAI or Google backends but the architecture should allow expanding this in the future.  It would be premature to add them now.
+
+I was thinking this is for all kinds of projects but if it helps to narrow scope I am open to that.
+
+For now we can limit to one owner through the UI.  In the future there might be a connector to a slack chatroom or something that multiple people can be connected to.  Or DMs to individuals.
+
+I would want to know, how bad is it to allow use of Claude Code outside the GUI.  If it breaks everything then it might be okay to limit the project work to the tool, or I guess the question would be would we need workarounds or degrade the behavior within the tool if external agents can contribute.  This gets back to my concept where a PR should really span intent, spec, and code, and submissions of pure code might be rejected if a project is using the intent discipline.  So that points to external development in Claude Code is not permitted.
+
+### A6
+
+I should also mention, I had a sort of "feature" workflow (at the time I wasn't calling it intent) that connected to bs and raymond.  It's here: `[projects]\backlog_manager`
+
+These are all dimensions of what I feel like are related ideas.  Maybe Jeffrey's flywheel doesn't play a part here at all except maybe for agent mail?  You are suggesting tools that are all mine.
+
+### A7
+
+I think we might be leaning too much on the existing past tools.  I don't want to be biased by the choices of the past and these tools are just for illustration.  Also raymond drives development explicitly through a finite state machine, whereas modern agents are much better at being given a goal and driving to it, so this may be shifting.  I am thinking of a new tool that would have a windows UI component and one or more VM components but it wouldn't necessarily be raymond and bs and bm.  Think if we started with a clean sheet, taking the ideas but not necessarily the tools, what would it look ilke?
+
+### A8
+
+It is occurring to me that if we're not using Jeffrey's tools, we can work on windows too, without the VM.  Some projects produce Windows .exe applications.
+
+I'm thinking maybe the UI is a browser and the hub can also be the backend for that UI.  Inappropriate?
+
+### A9
+
+Raymond was built before "auto" mode existed, so dangerously skip permissions was the only way to get long-running tasks.  I would use "auto" mode and reject any command that is flagged as dangerous by the "auto" filter.  I would probably use a Windows VM via Hyper-V, depending on the work being done.  Or maybe the UI stays on the host and the worker is in the Windows VM when doing Windows development.
+
+I would keep trayapp as a separate application but bs and parts of raymond and the ideas behind bm (perhaps none of bm itself) would be rolled into a single application with more added.  Does that make sense or should we absorb trayapp too?
+
+### A10
+
+any other questions?
+
+### A11
+
+Normally I don't like to impose my worldview but I think in this case the intent-spec-plan-bead flow is opinionated and central to the tool, so I am thinking the ideas behind intent-kit would be baked into the tool.  The intent-kit is still usable by claude code to adhere to the philosophy and storage patterns but within the new tool it is perhaps implicit, still passed as system prompts to the claude instances, but it doesn't have to be separable and the tool can assume that intent-kit (or something like it) is present.
+
+I think go is fine.  I don't have a strong opinion on html vs. SPA but I like to keep it simple.
+
+In the best case I am only a reviewer of behavior.  I might review a short summary report of how well the implementation went, and use that to decide whether to push or hand off to more scrutiny.
+
+I think the agent would pose the checks and I would approve them.
+
+Work items can be larger than they were in the past.  Larger work items may have fewer other tasks that are orthogonal, and might limit parallel work.  The agent-launched tasks might not be as good at working in parallel if they are not coordinating via our version of agent mail.  But apart from that, I don't have any reason to avoid moderately large work items if it is a "natural" chunk of work.
+
+### A12
+
+Anything else significant that you think needs to be discussed before handing off?  I'm thinking you would produce a document that would contain everything and then in a new project with claude code I would pick up starting with the document, and the idea is that is that the document would contain everything we've discussed so far so the claude code session wouldn't have to rehash anything.
+
+### A13
+
+Point 1 sounds fine, although I'll be reviewing the document before starting Claude Code. Well, it's whether you suggest something and I sort of nod along, or whether I have an idea that I then change my mind, doesn't really matter that much. So I don't think it's that critical that my choices and your suggestions are kept separate. I think maybe a light annotation would be appropriate, just so that I don't get confused as to what I said versus what what I said versus what you suggested. But I think that as far as the direction of the project, intent will change. We'll learn things along the way. We'll change our mind about anything, and so it doesn't. In that sense, it doesn't really matter that much. But yes, maybe a light annotation would be fine. It doesn't have to be bulletproof. For number 2, I think we'll start the Claude Code session with a bunch of experiments, each in their own Claude Code, sessions that can feed answers to those. That this is, I'm thinking, would be outside of the whole intent and design and creation of the, or maybe it goes into lessons, because intent has a notion of lessons. So that's fine. I don't think we need to do that before we hand off to the document creation. Just create a list of experiments we need to run. Credentials, I think, makes sense. Backing up the Hubs database, I'm thinking the Hubs database is local, and if it's saved to Git or something, then there's a temptation to try to collaborate. Whereas I see it really as an internal process, like a developer thinking in their head about how to implement a certain feature and trying to merge that with multiple developers doing different things and different plans is not advisable, to put it lightly. So I think local is fine. Is there a risk of loss? Yes, there is. But it's sort of the inner work. If you do you compile a binary, is there a risk of loss? Yes, but but that's not a problem. I don't think. A name. Shoot. Yes, I agree. We need to come up with a name. I don't know what to call it. Subscription use. Your own login, unmodified Claude before giving to anyone else. Check Anthropic's current terms. Okay, I think using Claude-P in a tool that is shared sort of is permissible because it's going through Claude-P. It's not going through stealing OAuth tokens or anything like that. And this is the model that T3 Code uses. This is sort of, I think, so I think that we can depend on Claude-P without concern. What counts as the first milestone? I don't think we need to answer this right now. So anyway, those are my thoughts
+
+### A14
+
+I think I've chosen a name: Intent Manager, or `intent-mgr` and i've created a folder here: "[projects]\intent_mgr"
+
+### A15
+
+Oh, minor inconsistency is using a dash versus using an underscore. I've used a dash when I described it to you, but I used an underscore in naming the folder. I don't know what's most common out there in the world, whether there's a convention as to how things are are generally named with dashes or underscores. The thing about a dash is that it is in many languages not allowed to be an identifier. Um, but So I'm not quite sure which convention we should adopt, but I'm feeling like we ought to adopt one and change the name early so that it's consistent. What do you think?
+
+### A16
+
+Okay, I've renamed the folder. Proceed with fixing up any other thing, or I guess you'll need to ask for permission on the folder since it has a different name. But anyway, go ahead and clean up all the other things. Yeah.
+
+---
+
+## Appendix B: references
+
+- intent-kit: `[projects]\intent-kit` (see `kit/PHILOSOPHY.md`,
+  `intent-kit/intent/vision.md`, lessons L-0002 and L-0003, intent I-0021 and I-0022)
+- backlog_manager: `[projects]\backlog_manager` (see
+  `docs/problem_statement.md`, `docs/generic-platform-architecture.md`)
+- raymond: https://github.com/vector76/raymond
+- beads_server: https://github.com/vector76/beads_server
+- cc_usage_dashboard (trayapp): https://github.com/vector76/cc_usage_dashboard
+- Agentic Coding Flywheel: https://acfs-web.vercel.app/
+- MCP Agent Mail: https://github.com/Dicklesworthstone/mcp_agent_mail
+- T3 Code: https://github.com/pingdotgg/t3code
+- Herdr: https://herdr.dev
+- Claude Code legal and compliance: https://code.claude.com/docs/en/legal-and-compliance
+- Claude Agent SDK overview: https://code.claude.com/docs/en/agent-sdk/overview

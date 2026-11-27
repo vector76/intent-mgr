@@ -1,0 +1,20 @@
+# Line endings: LF in the repository and in the working tree, on every platform,
+# so files edited from PowerShell and from bash don't flip back and forth.
+* text=auto eol=lf
+
+# Windows batch files only run reliably with CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.woff binary
+*.woff2 binary
