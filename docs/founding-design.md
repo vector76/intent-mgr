@@ -322,6 +322,11 @@ or plan, and the agent should then continue. [owner]
 - **Auto mode, not `--dangerously-skip-permissions`.** Commands that auto mode flags as
   dangerous are rejected. [owner] Blocks are reported to the hub as events. Repeated
   blocks on one goal may become a question for the owner. [suggested]
+- **A model that doesn't support auto mode is not permitted**, including any future
+  model. [owner, I-ZBMS] Claude Code can fall back to the default permission mode
+  without an error when a model lacks auto mode (E-2RZS), so the hub checks the
+  `permissionMode` a session reports at start and stops the run if it isn't `auto`.
+  [suggested]
 - **Isolation as needed**: a Hyper-V Windows VM, depending on the work. [owner] A lighter
   option is a dedicated Windows user account for agents. [suggested]
 - **A destructive-command guard, modelled on Jeffrey Emanuel's DCG.** [owner: I-DYV8]
