@@ -230,6 +230,43 @@ the checks pass. [suggested]
 - **Session transcripts** go into intent-kit's separate private record repository.
   [open: where that record lives when workers run in a VM]
 
+**Capturing the owner's words in the hub** [suggested, from E-QF07]
+
+Experiment E-QF07 confirmed that the owner's words can be extracted verbatim, with
+provenance, from headless transcripts, including resumed ones. It also found that the
+kit's extractor treats every user turn as the owner's, and in the hub most user turns
+are goal packets the hub wrote. So:
+
+- **The hub captures the owner's words itself, before it sends them to a worker.** It has
+  the exact words at that point. The worker's transcript stays as the proof of what the
+  agent was told, not the source of the intent entry.
+- **The hub marks which turns are the owner's.** Three means, best used together:
+  - Goal packets start with a fixed tag, which the kit's extractor already skips. This is
+    the only one that works with the kit as it is.
+  - The hub chooses each turn's identifier and keeps a ledger of which were the owner's.
+    The hub's database can be lost (4.3), so the ledger alone isn't a durable record.
+  - The hub labels a passed-through answer as human in the turn it sends. That label is
+    not documented and could change.
+- **A fork repeats its parent's messages**, with the same identifiers and timestamps, so
+  capture needs a rule to count each message once before the hub forks parked sessions
+  routinely. Recent Claude Code versions record a fork's parent, which makes this
+  possible. A resume repeats nothing.
+- **The hub owns record-keeping for its workers.**
+  - A killed worker's transcript isn't copied by the hooks, and the hub ends runs by
+    killing them, so the hub copies the transcript itself afterwards.
+  - A worker started outside the repository, or in a VM, is never captured by the
+    project's hooks; the hub has to copy those too.
+  - The capture hooks' messages assume a person is present ("tell the owner"). The hub
+    reads them from the event stream and puts them in the owner's inbox.
+  - Every start, resume and fork runs a sweep and a commit of the record, about a second
+    each; many workers starting together will contend for it.
+- **A session that carries the owner's words is never run with session persistence
+  turned off**: there would be nothing to capture or resume.
+- **A worker's session is not the owner's session.** The kit attributes a session to the
+  person the clone is set up for, which is right for the owner's dialogue with the
+  steward and misleading for a worker session whose turns the hub wrote. The worker
+  identity (4.8) is the place to record whose turns they are.
+
 ### 4.4 Roles
 
 All roles run the same Claude Code binary with different system prompts, permissions and
@@ -370,7 +407,8 @@ or plan, and the agent should then continue. [owner]
   "works offline but syncs later" rather than "CRDT vs. server-authoritative"). Each
   question includes the agent's recommendation and what it's doing meanwhile.
 - **The answer becomes intent**, captured verbatim together with its question, and it
-  flows down into the projections. Affected work items get flagged.
+  flows down into the projections. Affected work items get flagged. The hub captures it
+  when the owner gives it, before passing it to the worker (4.3).
 - **Calibration**: asking too rarely shows up as significant choices in code with no
   decision behind them (the auditor finds these). Asking too often shows up as answers
   like "whatever you think". Both become lessons that adjust the escalation contract.
@@ -680,7 +718,7 @@ session]
    as sessions are kept.* Park a session at a question, resume it with an answer
    and updated context after minutes, hours and days. Check context quality and
    compaction effects.
-5. **Capture from headless transcripts.** *Underway: E-QF07.* Run intent-kit's extractor on headless and
+5. **Capture from headless transcripts.** *Done: E-QF07.* Run intent-kit's extractor on headless and
    resumed transcripts; look for new record types (compare intent-kit lesson L-0002 on
    compaction summaries).
 6. **Hooks on Windows.** Which shell hooks run under; command patterns for a
