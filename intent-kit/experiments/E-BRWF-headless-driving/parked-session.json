@@ -1,0 +1,18 @@
+{
+ "session_id": "62d8a007-761f-4fa0-86e6-829a8f85cdf1",
+ "parked_at_utc": "2026-11-27T18:35:14Z",
+ "cwd": "repository root",
+ "model": "haiku",
+ "claude_version": "2.1.290 (Claude Code)",
+ "planted_facts": {
+  "tool_name": "larkspur",
+  "output_file": "out-7391.json",
+  "indent": "tabs",
+  "ticket": "W-58"
+ },
+ "open_question": "date columns: ISO 8601 or left as found",
+ "question_as_asked": "**Date column handling for `larkspur`:**\n\nShould date columns be parsed to ISO 8601 (standardized, sortable, easier downstream), or preserved as-is from the CSV (keeps original formatting, faster)?\n\n**Recommendation:** Parse to ISO 8601\u2014it makes the JSON more portable and predictable across different CSV sources. Users can always format differently on output if needed.\n\nWhich would you prefer?",
+ "exit_code": 0,
+ "transcript_lines_at_park": 23,
+ "resume_with": "claude -p --resume <session_id> --input-format stream-json --output-format stream-json --verbose"
+}

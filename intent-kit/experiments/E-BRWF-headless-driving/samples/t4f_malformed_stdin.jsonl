@@ -1,0 +1,3 @@
+{"_cmd": ["claude", "-p", "--output-format", "stream-json", "--verbose", "<+6 more>"]}
+{"_t": 0.02, "stdin_raw": "this is not json\n"}
+{"_exit": 1, "_stderr": ["Error parsing streaming input line (type=unknown, 16 chars): SyntaxError"]}
