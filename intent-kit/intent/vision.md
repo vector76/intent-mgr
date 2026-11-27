@@ -167,8 +167,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
 - **Who holds work and reservations.** An identity that holds work items and file
   reservations and is not exactly a session, like a named agent claiming a work item in
-  beads_server, or a "thread" in other coding agents (I-MW5P, I-DYV8). What it is called
-  and how it relates to sessions and subagents is open.
+  beads_server, or a "thread" in other coding agents (I-MW5P, I-DYV8). The leading name
+  is "worker", not settled: "thread" leaves it unclear whether sessions and subagents are
+  inside it, beside it or sub-threads of it, and it usually means a dialogue between
+  people, where these identities are more autonomous, picking up a work item and working
+  on it across possibly several sessions (I-5P52). How it relates to sessions and
+  subagents is open.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
