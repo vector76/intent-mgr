@@ -1,0 +1,2462 @@
+{
+ "s1_text": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   ""
+  ],
+  "input": "text",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 26,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 1,
+  "extractor_lists": 1,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 2,
+   "api-request-shape": 1,
+   "assistant": 1,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 1,
+   "cost-state": 1,
+   "data-flow-records": 2,
+   "last-prompt": 2,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "session-owner": 2,
+   "system/stop_hook_summary": 1,
+   "user": 1
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": []
+ },
+ "s2_multiturn": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   ""
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 70,
+  "sessionIds_inside": true,
+  "sent_this_run": 5,
+  "expected_in_transcript": 5,
+  "extractor_lists": 4,
+  "missing": [
+   "<b>Turn 3</b> starts with an angle bracket, as pasted HTML or XML woul...(+22 chars)"
+  ],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 5,
+   "api-request-blob": 4,
+   "api-request-shape": 2,
+   "assistant": 5,
+   "atis-latch": 4,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 3,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 5,
+   "cost-state": 1,
+   "data-flow-records": 6,
+   "last-prompt": 4,
+   "queue-operation/dequeue": 5,
+   "queue-operation/enqueue": 5,
+   "session-owner": 4,
+   "system/stop_hook_summary": 5,
+   "user": 5
+  },
+  "user_typed_shapes": [
+   {
+    "content": "NoneType",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   },
+   {
+    "content": "list: text (plain text)",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: <b>",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: <b>",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": []
+ },
+ "s3_extra_fields": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--replay-user-messages"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 63,
+  "sessionIds_inside": true,
+  "sent_this_run": 4,
+  "expected_in_transcript": 4,
+  "extractor_lists": 4,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 4,
+   "api-request-blob": 4,
+   "api-request-shape": 2,
+   "assistant": 5,
+   "atis-latch": 4,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 3,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 1,
+   "data-flow-records": 6,
+   "last-prompt": 4,
+   "queue-operation/dequeue": 4,
+   "queue-operation/enqueue": 4,
+   "session-owner": 4,
+   "system/stop_hook_summary": 4,
+   "user": 4
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: [MESSAGE FROM NON-USER SOURCE - NOT USER INPUT]",
+    "flags": [
+     "isMeta"
+    ],
+    "has_toolUseResult": false,
+    "origin.kind": "unclassified",
+    "promptSource": "system",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": "human",
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 2
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 4
+   }
+  ],
+  "hooks": []
+ },
+ "s4_queued": {
+  "where": "scratch",
+  "args": [
+   "--allowedTools",
+   "Bash(ping:*)"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 2,
+    "result": "fig"
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 49,
+  "sessionIds_inside": true,
+  "sent_this_run": 3,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 4,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 3,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 2,
+   "attachment/environment": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/queued_command": 2,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 3,
+   "last-prompt": 3,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 3,
+   "queue-operation/remove": 2,
+   "session-owner": 3,
+   "system/stop_hook_summary": 1,
+   "tools-used": 1,
+   "user": 2
+  },
+  "user_typed_shapes": [
+   {
+    "content": "list: tool_result",
+    "flags": [],
+    "has_toolUseResult": true,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": []
+ },
+ "s5a_chosen_id": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--session-id",
+   "1c49b940-d143-4214-a4b2-4f2c37bfc9b3"
+  ],
+  "input": "text",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 48,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 3,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 3,
+   "data-flow-records": 4,
+   "last-prompt": 4,
+   "mode": 1,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 3,
+   "session-owner": 2,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": []
+ },
+ "s5b_resume": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--resume",
+   "1c49b940-d143-4214-a4b2-4f2c37bfc9b3"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 48,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 3,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 3,
+   "data-flow-records": 4,
+   "last-prompt": 4,
+   "mode": 1,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 3,
+   "session-owner": 2,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": []
+ },
+ "s5c_fork": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--resume",
+   "1c49b940-d143-4214-a4b2-4f2c37bfc9b3",
+   "--fork-session"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 38,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 1,
+   "data-flow-records": 2,
+   "derived-from": 1,
+   "last-prompt": 2,
+   "mode": 2,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "session-owner": 2,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": [],
+  "forked_from": "1c49b940-d143-4214-a4b2-4f2c37bfc9b3",
+  "inherited_listed": 2
+ },
+ "s5d_fork_chosen_id": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--resume",
+   "1c49b940-d143-4214-a4b2-4f2c37bfc9b3",
+   "--fork-session",
+   "--session-id",
+   "ae32b8f3-bceb-413d-97a3-4d34d0af2779"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 38,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 1,
+   "data-flow-records": 2,
+   "derived-from": 1,
+   "last-prompt": 2,
+   "mode": 2,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "session-owner": 2,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": [],
+  "forked_from": "1c49b940-d143-4214-a4b2-4f2c37bfc9b3",
+  "inherited_listed": 2
+ },
+ "s5e_resume_again": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--resume",
+   "1c49b940-d143-4214-a4b2-4f2c37bfc9b3"
+  ],
+  "input": "text",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 48,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 3,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 3,
+   "data-flow-records": 4,
+   "last-prompt": 4,
+   "mode": 1,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 3,
+   "session-owner": 2,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": []
+ },
+ "s6a_interrupt": {
+  "where": "scratch",
+  "args": [
+   "--allowedTools",
+   "Bash(ping:*)"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "error_during_execution",
+    "is_error": true
+   },
+   {
+    "subtype": "success",
+    "is_error": false
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 47,
+  "sessionIds_inside": true,
+  "sent_this_run": 2,
+  "expected_in_transcript": 2,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [
+   "[Request interrupted by user for tool use]"
+  ],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 4,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 3,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 2,
+   "attachment/environment": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 3,
+   "last-prompt": 3,
+   "queue-operation/dequeue": 2,
+   "queue-operation/enqueue": 2,
+   "session-owner": 3,
+   "system/stop_hook_summary": 1,
+   "tools-used": 1,
+   "user": 4
+  },
+  "user_typed_shapes": [
+   {
+    "content": "list: text ([Request interrupted by user for tool use])",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "list: tool_result",
+    "flags": [],
+    "has_toolUseResult": true,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 2
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 2
+   }
+  ],
+  "hooks": []
+ },
+ "s6b_killed": {
+  "where": "scratch",
+  "args": [
+   "--allowedTools",
+   "Bash(ping:*)"
+  ],
+  "input": "stream-json",
+  "exit_code": 1,
+  "results": [],
+  "transcript_exists": true,
+  "transcript_lines": 47,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 2,
+  "extractor_lists": 2,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 4,
+   "api-request-shape": 2,
+   "assistant": 4,
+   "atis-latch": 3,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 3,
+   "last-prompt": 3,
+   "mode": 1,
+   "queue-operation/dequeue": 2,
+   "queue-operation/enqueue": 2,
+   "session-owner": 3,
+   "system/stop_hook_summary": 1,
+   "tools-used": 1,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "list: tool_result",
+    "flags": [],
+    "has_toolUseResult": true,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 2
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 2
+   }
+  ],
+  "hooks": []
+ },
+ "s6c_resume_killed": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--resume",
+   "c1f47792-3f35-411e-a66f-0735e8df5807"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 47,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 2,
+  "extractor_lists": 2,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 4,
+   "api-request-shape": 2,
+   "assistant": 4,
+   "atis-latch": 3,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 3,
+   "last-prompt": 3,
+   "mode": 1,
+   "queue-operation/dequeue": 2,
+   "queue-operation/enqueue": 2,
+   "session-owner": 3,
+   "system/stop_hook_summary": 1,
+   "tools-used": 1,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "list: tool_result",
+    "flags": [],
+    "has_toolUseResult": true,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 2
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 2
+   }
+  ],
+  "hooks": []
+ },
+ "s7_no_persistence": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--no-session-persistence"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": false,
+  "transcript_lines": 0,
+  "sessionIds_inside": null,
+  "sent_this_run": 2,
+  "expected_in_transcript": 2,
+  "extractor_lists": 0,
+  "missing": [
+   "Case s7. Reply with just: ok",
+   "Case s7, turn 2. Reply with just: ok"
+  ],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {},
+  "user_typed_shapes": [],
+  "hooks": []
+ },
+ "s8_bare": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   "",
+   "--bare"
+  ],
+  "input": "text",
+  "exit_code": 1,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": true,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 13,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 1,
+  "extractor_lists": 1,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 1,
+   "api-request-shape": 1,
+   "assistant": 1,
+   "atis-latch": 1,
+   "attachment/date": 1,
+   "attachment/session_context": 1,
+   "cost-state": 1,
+   "data-flow-records": 1,
+   "last-prompt": 1,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "user": 1
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": []
+ },
+ "s9_compact": {
+  "where": "scratch",
+  "args": [
+   "--tools",
+   ""
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 0
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 62,
+  "sessionIds_inside": true,
+  "sent_this_run": 3,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 4,
+   "api-request-shape": 2,
+   "assistant": 2,
+   "atis-latch": 4,
+   "attachment/credential_org": 2,
+   "attachment/date": 2,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 2,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 2,
+   "attachment/prompt_snapshot": 4,
+   "attachment/session_context": 2,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 5,
+   "derived-from": 1,
+   "last-prompt": 4,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 3,
+   "session-owner": 4,
+   "system/compact_boundary": 1,
+   "system/stop_hook_summary": 2,
+   "user": 6
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: <command-name>",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: <local-command-caveat>",
+    "flags": [
+     "isMeta"
+    ],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: <local-command-stdout>",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [
+     "isVisibleInTranscriptOnly",
+     "isCompactSummary"
+    ],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 2
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": []
+ },
+ "r1_two_turns": {
+  "where": "repo",
+  "args": [
+   "--tools",
+   "",
+   "--include-hook-events"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 53,
+  "sessionIds_inside": true,
+  "sent_this_run": 2,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 3,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 4,
+   "atis-latch": 3,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/instructions": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 2,
+   "data-flow-records": 4,
+   "last-prompt": 4,
+   "mode": 1,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 3,
+   "session-owner": 3,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.45
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 1.67
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.77
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.77
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.91
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 3.08
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 7.79
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 7.79
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 7.94
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 8.09
+   }
+  ],
+  "record": {
+   "after": {
+    "live_lines": 42,
+    "record_copy": true,
+    "record_lines": 42,
+    "author_note": true,
+    "record_commits_naming_it": 2,
+    "record_uncommitted": false,
+    "current_session_file_is_this": true,
+    "stop_count": "2"
+   }
+  }
+ },
+ "r2_resume": {
+  "where": "repo",
+  "args": [
+   "--tools",
+   "",
+   "--include-hook-events",
+   "--resume",
+   "39e4f577-e36d-4ab8-9325-08a30acc1abb"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 53,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 3,
+  "extractor_lists": 3,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 3,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 4,
+   "atis-latch": 3,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/instructions": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 3,
+   "cost-state": 2,
+   "data-flow-records": 4,
+   "last-prompt": 4,
+   "mode": 1,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 3,
+   "session-owner": 3,
+   "system/stop_hook_summary": 3,
+   "user": 3
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 3
+   }
+  ],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:resume",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.58
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:resume",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 1.38
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.33
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.33
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.5
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.64
+   }
+  ],
+  "record": {
+   "after": {
+    "live_lines": 53,
+    "record_copy": true,
+    "record_lines": 53,
+    "author_note": true,
+    "record_commits_naming_it": 4,
+    "record_uncommitted": false,
+    "current_session_file_is_this": true,
+    "stop_count": "3"
+   }
+  }
+ },
+ "r3_fork": {
+  "where": "repo",
+  "args": [
+   "--tools",
+   "",
+   "--include-hook-events",
+   "--resume",
+   "39e4f577-e36d-4ab8-9325-08a30acc1abb",
+   "--fork-session"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 46,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 4,
+  "extractor_lists": 4,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 5,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/instructions": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 4,
+   "cost-state": 1,
+   "data-flow-records": 2,
+   "derived-from": 1,
+   "last-prompt": 2,
+   "mode": 2,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "session-owner": 2,
+   "system/stop_hook_summary": 4,
+   "user": 4
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 4
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:fork",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.52
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:fork",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 1.19
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.5
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.5
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.75
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.81
+   }
+  ],
+  "record": {
+   "after": {
+    "live_lines": 46,
+    "record_copy": true,
+    "record_lines": 46,
+    "author_note": true,
+    "record_commits_naming_it": 1,
+    "record_uncommitted": false,
+    "current_session_file_is_this": true,
+    "stop_count": "1"
+   }
+  },
+  "forked_from": "39e4f577-e36d-4ab8-9325-08a30acc1abb",
+  "inherited_listed": 3
+ },
+ "r4_killed": {
+  "where": "repo",
+  "args": [
+   "--allowedTools",
+   "Bash(ping:*)",
+   "--include-hook-events"
+  ],
+  "input": "stream-json",
+  "exit_code": 1,
+  "results": [],
+  "transcript_exists": true,
+  "transcript_lines": 28,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 1,
+  "extractor_lists": 1,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 2,
+   "api-request-shape": 1,
+   "assistant": 1,
+   "atis-latch": 2,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/instructions": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 1,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 1,
+   "data-flow-records": 2,
+   "last-prompt": 1,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "session-owner": 2,
+   "tools-used": 1,
+   "user": 1
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.46
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 1.35
+   }
+  ],
+  "record": {
+   "after_kill": {
+    "live_lines": 28,
+    "record_copy": false,
+    "record_lines": 0,
+    "author_note": false,
+    "record_commits_naming_it": 1,
+    "record_uncommitted": false,
+    "current_session_file_is_this": true,
+    "stop_count": null
+   },
+   "after_next_session_started": {
+    "live_lines": 28,
+    "record_copy": true,
+    "record_lines": 28,
+    "author_note": true,
+    "record_commits_naming_it": 1,
+    "record_uncommitted": false,
+    "current_session_file_is_this": false,
+    "stop_count": null
+   }
+  }
+ },
+ "r5_next_session": {
+  "where": "repo",
+  "args": [
+   "--tools",
+   "",
+   "--include-hook-events"
+  ],
+  "input": "text",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 29,
+  "sessionIds_inside": true,
+  "sent_this_run": 1,
+  "expected_in_transcript": 1,
+  "extractor_lists": 1,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 1,
+   "api-request-blob": 2,
+   "api-request-shape": 1,
+   "assistant": 1,
+   "atis-latch": 2,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/instructions": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 1,
+   "cost-state": 1,
+   "data-flow-records": 2,
+   "last-prompt": 2,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 1,
+   "session-owner": 2,
+   "system/stop_hook_summary": 1,
+   "user": 1
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 1
+   }
+  ],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.47
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 1.4
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.35
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.35
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.49
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.66
+   }
+  ],
+  "record": {
+   "after": {
+    "live_lines": 29,
+    "record_copy": true,
+    "record_lines": 29,
+    "author_note": true,
+    "record_commits_naming_it": 2,
+    "record_uncommitted": false,
+    "current_session_file_is_this": true,
+    "stop_count": "1"
+   }
+  }
+ },
+ "r6_no_persistence": {
+  "where": "repo",
+  "args": [
+   "--tools",
+   "",
+   "--include-hook-events",
+   "--no-session-persistence"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": false,
+  "transcript_lines": 0,
+  "sessionIds_inside": null,
+  "sent_this_run": 1,
+  "expected_in_transcript": 1,
+  "extractor_lists": 0,
+  "missing": [
+   "Case r6. Do no work. Reply with just: ok"
+  ],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {},
+  "user_typed_shapes": [],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.47
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 1.23
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.21
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 2.21
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "error: failed to read transcript: open ~\\.claude\\projects\\~-Desktop-cursor-projects-intent-mgr\\256922bb-de45-443b-8875-661ae0f17241.jsonl: The system cannot find the file specified.\n",
+    "t": 2.29
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 2.5
+   }
+  ],
+  "record": {
+   "after": {
+    "live_lines": 0,
+    "record_copy": false,
+    "record_lines": 0,
+    "author_note": false,
+    "record_commits_naming_it": 0,
+    "record_uncommitted": false,
+    "current_session_file_is_this": true,
+    "stop_count": "1"
+   }
+  }
+ },
+ "r7_fresh_clone": {
+  "where": "clone",
+  "args": [
+   "--tools",
+   "",
+   "--include-hook-events"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   },
+   {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 44,
+  "sessionIds_inside": true,
+  "sent_this_run": 2,
+  "expected_in_transcript": 2,
+  "extractor_lists": 2,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 3,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 3,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 1,
+   "attachment/environment": 1,
+   "attachment/hook_success": 3,
+   "attachment/instructions": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/session_context": 1,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 3,
+   "last-prompt": 2,
+   "queue-operation/dequeue": 2,
+   "queue-operation/enqueue": 2,
+   "session-owner": 3,
+   "system/stop_hook_summary": 2,
+   "user": 2
+  },
+  "user_typed_shapes": [
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 2
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 2
+   }
+  ],
+  "hooks": [
+   {
+    "subtype": "hook_started",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 0.48
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "SessionStart",
+    "hook_name": "SessionStart:startup",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "intent-kit WARNING: this session is NOT being recorded: intent-kit/record/ is not set up as its own git repository (in the main checkout: python intent-kit/tools/kit.py record [--remote <private url>]...(+67 chars)",
+    "stderr": "",
+    "t": 0.81
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 3.17
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 3.17
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 3.31
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "capture_session: not recording: intent-kit/record/ is not set up as its own git repository (in the main checkout: python intent-kit/tools/kit.py record [--remote <private url>])\r\n",
+    "t": 3.42
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 4.55
+   },
+   {
+    "subtype": "hook_started",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": null,
+    "outcome": null,
+    "stdout": null,
+    "stderr": null,
+    "t": 4.55
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "",
+    "t": 4.69
+   },
+   {
+    "subtype": "hook_response",
+    "hook_event": "Stop",
+    "hook_name": "Stop",
+    "exit_code": 0,
+    "outcome": "success",
+    "stdout": "",
+    "stderr": "capture_session: not recording: intent-kit/record/ is not set up as its own git repository (in the main checkout: python intent-kit/tools/kit.py record [--remote <private url>])\r\n",
+    "t": 4.79
+   }
+  ]
+ },
+ "s10_same_words_twice": {
+  "where": "scratch",
+  "args": [
+   "--allowedTools",
+   "Bash(ping:*)"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false
+   },
+   {
+    "subtype": "success",
+    "is_error": false
+   },
+   {
+    "subtype": "success",
+    "is_error": false
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 68,
+  "sessionIds_inside": true,
+  "sent_this_run": 4,
+  "expected_in_transcript": 4,
+  "extractor_lists": 3,
+  "missing": [
+   "yes (sent 2 times, listed 1)"
+  ],
+  "extra": [],
+  "order_ok": false,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 4,
+   "api-request-blob": 6,
+   "api-request-shape": 1,
+   "assistant": 6,
+   "atis-latch": 4,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 2,
+   "attachment/environment": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/queued_command": 1,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 4,
+   "cost-state": 1,
+   "data-flow-records": 5,
+   "last-prompt": 4,
+   "queue-operation/dequeue": 3,
+   "queue-operation/enqueue": 4,
+   "queue-operation/remove": 1,
+   "session-owner": 4,
+   "system/stop_hook_summary": 3,
+   "tools-used": 1,
+   "user": 4
+  },
+  "user_typed_shapes": [
+   {
+    "content": "list: tool_result",
+    "flags": [],
+    "has_toolUseResult": true,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 3
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 4
+   }
+  ],
+  "hooks": []
+ },
+ "s11_queued_with_origin": {
+  "where": "scratch",
+  "args": [
+   "--allowedTools",
+   "Bash(ping:*)"
+  ],
+  "input": "stream-json",
+  "exit_code": 0,
+  "results": [
+   {
+    "subtype": "success",
+    "is_error": false
+   }
+  ],
+  "transcript_exists": true,
+  "transcript_lines": 46,
+  "sessionIds_inside": true,
+  "sent_this_run": 2,
+  "expected_in_transcript": 2,
+  "extractor_lists": 2,
+  "missing": [],
+  "extra": [],
+  "order_ok": true,
+  "listed_twice": [],
+  "record_kinds": {
+   "api-request": 2,
+   "api-request-blob": 4,
+   "api-request-shape": 1,
+   "assistant": 3,
+   "atis-latch": 3,
+   "attachment/agent_listing_delta": 1,
+   "attachment/credential_org": 1,
+   "attachment/date": 1,
+   "attachment/deferred_tools_delta": 2,
+   "attachment/environment": 1,
+   "attachment/mcp_instructions_delta": 1,
+   "attachment/model": 1,
+   "attachment/prompt_snapshot": 2,
+   "attachment/queued_command": 1,
+   "attachment/session_context": 1,
+   "attachment/skill_listing": 1,
+   "attachment/total_tokens_reminder": 2,
+   "cost-state": 1,
+   "data-flow-records": 3,
+   "last-prompt": 3,
+   "queue-operation/dequeue": 1,
+   "queue-operation/enqueue": 2,
+   "queue-operation/remove": 1,
+   "session-owner": 3,
+   "system/stop_hook_summary": 1,
+   "tools-used": 1,
+   "user": 2
+  },
+  "user_typed_shapes": [
+   {
+    "content": "list: tool_result",
+    "flags": [],
+    "has_toolUseResult": true,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": "sdk",
+    "type": "user",
+    "count": 1
+   },
+   {
+    "content": "string: plain text",
+    "flags": [],
+    "has_toolUseResult": false,
+    "origin.kind": null,
+    "promptSource": null,
+    "type": "queue-operation/enqueue",
+    "count": 2
+   }
+  ],
+  "hooks": []
+ }
+}

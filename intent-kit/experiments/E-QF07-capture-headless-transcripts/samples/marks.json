@@ -1,0 +1,76 @@
+{
+ "before": {
+  "base": [
+   [
+    1,
+    " ",
+    "Case s5a. The code word is lime. Reply w"
+   ],
+   [
+    2,
+    " ",
+    "Case s5b, after a resume. What is the co"
+   ],
+   [
+    3,
+    " ",
+    "Case s5e, a second resume with text inpu"
+   ]
+  ]
+ },
+ "capture_1_verbatim": "entry: committed intent-kit/intent/log/I-CRNW-qf07-test-verbatim.md on main (610dfaefa)",
+ "capture_2_edited": "entry: committed intent-kit/intent/log/I-QJHA-qf07-test-edited.md on main (c491ced22)",
+ "after": {
+  "base (resumed twice)": [
+   [
+    1,
+    "*",
+    "Case s5a. The code word is lime. Reply w"
+   ],
+   [
+    2,
+    "*",
+    "Case s5b, after a resume. What is the co"
+   ],
+   [
+    3,
+    " ",
+    "Case s5e, a second resume with text inpu"
+   ]
+  ],
+  "s5c_fork": [
+   [
+    1,
+    "*",
+    "Case s5a. The code word is lime. Reply w"
+   ],
+   [
+    2,
+    " ",
+    "Case s5b, after a resume. What is the co"
+   ],
+   [
+    3,
+    " ",
+    "Case s5c, in a fork. Reply with just: ok"
+   ]
+  ],
+  "s5d_fork_chosen_id": [
+   [
+    1,
+    "*",
+    "Case s5a. The code word is lime. Reply w"
+   ],
+   [
+    2,
+    " ",
+    "Case s5b, after a resume. What is the co"
+   ],
+   [
+    3,
+    " ",
+    "Case s5d, in a fork with a chosen ID. Re"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,563 @@
+{
+ "transcripts": {
+  "sdk-cli, session file": 131,
+  "claude-desktop, session file": 8,
+  "claude-desktop, subagent file": 6,
+  "sdk-cli, subagent file": 2
+ },
+ "claude_code_versions": [
+  "2.1.290",
+  "2.1.331",
+  "2.1.332"
+ ],
+ "record_kinds": {
+  "claude-desktop, session file": {
+   "agent-name": 253,
+   "api-request": 338,
+   "api-request-blob": 250,
+   "api-request-shape": 10,
+   "assistant": 871,
+   "atis-latch": 254,
+   "attachment/agent_listing_delta": 8,
+   "attachment/credential_org": 8,
+   "attachment/date": 8,
+   "attachment/deferred_tools_delta": 8,
+   "attachment/deferred_tools_record": 58,
+   "attachment/edited_text_file": 21,
+   "attachment/environment": 39,
+   "attachment/instructions": 7,
+   "attachment/mcp_instructions_delta": 8,
+   "attachment/model": 8,
+   "attachment/prompt_snapshot": 16,
+   "attachment/queued_command": 17,
+   "attachment/session_context": 8,
+   "attachment/silent_turn_reminder": 51,
+   "attachment/skill_listing": 8,
+   "custom-title": 261,
+   "data-flow-records": 447,
+   "derived-from": 7,
+   "file-history-delta": 80,
+   "file-history-snapshot": 36,
+   "last-prompt": 254,
+   "queue-operation/dequeue": 37,
+   "queue-operation/enqueue": 54,
+   "queue-operation/remove": 17,
+   "relocated": 81,
+   "system/stop_hook_summary": 35,
+   "tools-used": 58,
+   "user": 574
+  },
+  "claude-desktop, subagent file": {
+   "api-request": 29,
+   "api-request-blob": 63,
+   "api-request-shape": 6,
+   "assistant": 86,
+   "attachment/credential_org": 6,
+   "attachment/date": 6,
+   "attachment/environment": 6,
+   "attachment/instructions": 2,
+   "attachment/mcp_instructions_delta": 2,
+   "attachment/model": 6,
+   "attachment/prompt_snapshot": 12,
+   "attachment/session_context": 6,
+   "attachment/total_tokens_reminder": 22,
+   "data-flow-records": 30,
+   "user": 68
+  },
+  "sdk-cli, session file": {
+   "api-request": 403,
+   "api-request-blob": 656,
+   "api-request-shape": 125,
+   "assistant": 850,
+   "atis-latch": 435,
+   "attachment/agent_listing_delta": 59,
+   "attachment/auto_mode": 2,
+   "attachment/credential_org": 131,
+   "attachment/date": 132,
+   "attachment/deferred_tools_delta": 154,
+   "attachment/deferred_tools_record": 29,
+   "attachment/environment": 132,
+   "attachment/hook_success": 3,
+   "attachment/instructions": 6,
+   "attachment/max_turns_reached": 1,
+   "attachment/mcp_instructions_delta": 104,
+   "attachment/model": 131,
+   "attachment/prompt_snapshot": 263,
+   "attachment/queued_command": 6,
+   "attachment/session_context": 132,
+   "attachment/skill_listing": 59,
+   "attachment/total_tokens_reminder": 415,
+   "cost-state": 139,
+   "data-flow-records": 528,
+   "derived-from": 4,
+   "last-prompt": 440,
+   "mode": 22,
+   "queue-operation/dequeue": 173,
+   "queue-operation/enqueue": 179,
+   "queue-operation/remove": 6,
+   "session-owner": 392,
+   "system/compact_boundary": 1,
+   "system/stop_hook_summary": 168,
+   "tools-used": 156,
+   "user": 547
+  },
+  "sdk-cli, subagent file": {
+   "api-request": 9,
+   "api-request-blob": 11,
+   "api-request-shape": 2,
+   "assistant": 17,
+   "attachment/agent_listing_delta": 2,
+   "attachment/credential_org": 2,
+   "attachment/date": 2,
+   "attachment/deferred_tools_delta": 4,
+   "attachment/environment": 2,
+   "attachment/mcp_instructions_delta": 2,
+   "attachment/model": 2,
+   "attachment/prompt_snapshot": 4,
+   "attachment/session_context": 2,
+   "attachment/skill_listing": 2,
+   "attachment/total_tokens_reminder": 7,
+   "data-flow-records": 2,
+   "user": 14
+  }
+ },
+ "user_typed_shapes": [
+  {
+   "content": "list: image,text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": "human",
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "list: text (<system-reminder>)",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": "human",
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 9
+  },
+  {
+   "content": "list: text ([Image ...])",
+   "extractor_lists_it": false,
+   "flags": [
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "list: text ([Request interrupted by user for tool use])",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 2
+  },
+  {
+   "content": "list: text ([Request interrupted by user])",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "list: text (plain text)",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "list: tool_result",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain"
+   ],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 55
+  },
+  {
+   "content": "list: tool_result",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 10
+  },
+  {
+   "content": "list: tool_result",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": true,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 536
+  },
+  {
+   "content": "list: tool_result",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": true,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 357
+  },
+  {
+   "content": "string: <agent-message>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 6
+  },
+  {
+   "content": "string: <agent-message>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 2
+  },
+  {
+   "content": "string: <b>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: <b>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 1
+  },
+  {
+   "content": "string: <command-name>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: <local-command-caveat>",
+   "extractor_lists_it": false,
+   "flags": [
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: <local-command-stdout>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: <system-reminder>",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain",
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 6
+  },
+  {
+   "content": "string: <system-reminder>",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain",
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 2
+  },
+  {
+   "content": "string: <system-reminder>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 8
+  },
+  {
+   "content": "string: <system-reminder>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 8
+  },
+  {
+   "content": "string: <task-notification>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 10
+  },
+  {
+   "content": "string: <task-notification>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": "task-notification",
+   "promptSource": "system",
+   "type": "user",
+   "count": 5
+  },
+  {
+   "content": "string: <task-notification>",
+   "extractor_lists_it": false,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 7
+  },
+  {
+   "content": "string: [MESSAGE FROM NON-USER SOURCE - NOT USER INPUT]",
+   "extractor_lists_it": true,
+   "flags": [
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": "unclassified",
+   "promptSource": "system",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: [handback-send-enforce]",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain",
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": false,
+   "flags": [
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": "peer",
+   "promptSource": "system",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": false,
+   "flags": [
+    "isMeta"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": "peer",
+   "promptSource": "system",
+   "type": "user",
+   "count": 2
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain"
+   ],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 6
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": false,
+   "flags": [
+    "isSidechain"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, subagent file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 2
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": false,
+   "flags": [
+    "isVisibleInTranscriptOnly",
+    "isCompactSummary"
+   ],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": "human",
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 17
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "claude-desktop, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 20
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": "human",
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 1
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": "sdk",
+   "type": "user",
+   "count": 172
+  },
+  {
+   "content": "string: plain text",
+   "extractor_lists_it": true,
+   "flags": [],
+   "has_toolUseResult": false,
+   "in": "sdk-cli, session file",
+   "origin.kind": null,
+   "promptSource": null,
+   "type": "queue-operation/enqueue",
+   "count": 168
+  }
+ ]
+}
