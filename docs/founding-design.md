@@ -284,6 +284,8 @@ or plan, and the agent should then continue. [owner]
     ends. When the owner answers, the hub resumes the same session (`--resume`) with
     the answer and the updated projections. Meanwhile the worker's slot goes to other
     ready work.
+    A worker stopped by an auto-mode block is parked the same way, and gets only the
+    owner's actual answer back, never an automatic retry (4.10).
   - **Provisional**: cheap to reverse. The agent decides, records the decision as an
     unconfirmed decision, and keeps going. It shows up in a "decided on your behalf"
     digest. (This is the same pattern as backlog_manager's "assumptions, please confirm
@@ -339,13 +341,35 @@ or plan, and the agent should then continue. [owner]
 ### 4.10 Safety and credentials
 
 - **Auto mode, not `--dangerously-skip-permissions`.** Commands that auto mode flags as
-  dangerous are rejected. [owner] Blocks are reported to the hub as events. Repeated
-  blocks on one goal may become a question for the owner. [suggested]
+  dangerous are rejected. [owner]
 - **A model that doesn't support auto mode is not permitted**, including any future
-  model. [owner, I-ZBMS] Claude Code can fall back to the default permission mode
-  without an error when a model lacks auto mode (E-2RZS), so the hub checks the
-  `permissionMode` a session reports at start and stops the run if it isn't `auto`.
-  [suggested]
+  model. [owner, I-ZBMS]
+- **The hub confirms auto mode on every turn and every resume**, not only at start.
+  [owner: accepted, I-H7N9; from E-E79Q] Claude Code can fall back to the default
+  permission mode without an error when a model lacks auto mode (E-2RZS).
+  - Every worker is started with `--permission-mode auto` given explicitly. [suggested]
+  - Each `init` event must report `permissionMode` as `auto`; a status event reporting
+    any other mode is treated the same way. [suggested]
+  - If it isn't `auto`, the hub stops the run before sending anything more and reports a
+    configuration fault. There is no fallback to offer. [suggested]
+  - The hub keeps a list of the models it will start at all. [suggested]
+- **A block is not an error, so the hub looks for it.** [owner: accepted, I-H7N9; from
+  E-E79Q] A turn in which auto mode blocked something still reports success: the error
+  flag, the result subtype and the exit code all read as normal.
+  - The runner reads `permission_denied` events as they arrive, and takes the
+    `permission_denials` list on each result as the complete list for the turn. Hook
+    blocks appear only in that list. [suggested]
+  - A turn with any denial is marked as blocked on its work item, whatever else the
+    result says. [suggested]
+  - An agent that declines an action by itself leaves no event, so the absence of
+    denials doesn't prove everything asked for was done. [from E-E79Q]
+- **The hub never answers a blocked worker with "try again" on its own.** [owner:
+  accepted, I-H7N9; from E-E79Q] A user turn that repeats the instruction clears the
+  block. After a block, only the owner's actual answer goes back to the worker.
+- **Repeated blocks on one goal become a question for the owner.** The hub keeps the count
+  per work item, across turns and resumes. One block already ends the turn with the
+  agent's own account of what it needed and why, which is most of the question.
+  [suggested, from E-E79Q]
 - **Isolation as needed**: a Hyper-V Windows VM, depending on the work. [owner] A lighter
   option is a dedicated Windows user account for agents. [suggested]
 - **A destructive-command guard, modelled on Jeffrey Emanuel's DCG.** [owner: I-DYV8]
@@ -522,7 +546,7 @@ session]
    session IDs, `--resume` and `--fork-session`, interrupting a run, error and exit
    behavior. *Done: E-BRWF.*
 2. **Auto mode in headless runs.** What a blocked action looks like to the agent and in
-   the event stream; whether blocks can be detected reliably and reported.
+   the event stream; whether blocks can be detected reliably and reported. *Done: E-E79Q.*
 3. **Hooks and subagents.** Whether PreToolUse fires for edits made by subagents; whether
    a hook can block an edit and return a useful message. *Done: E-2RZS.*
 4. **Resuming parked sessions.** Park a session at a question, resume it with an answer
