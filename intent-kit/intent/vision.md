@@ -137,10 +137,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **A worker is the thing with an identity.** It owns the claims on work items and the
   reservations on files, and it is not exactly a session: it picks up a work item and
   works on it, possibly across several sessions. It is like the named agent that claims
-  a bead in beads_server. "Worker" means only this; the execution of a process goes by
-  another name. "Thread" was set aside: it leaves unclear whether sessions and subagents
+  a bead in beads_server. "Worker" means only this; one execution of the Claude Code
+  process, from launch to exit, is a "run". "Thread" was set aside: it leaves unclear whether sessions and subagents
   are inside it, and it usually means a dialogue between people. (I-MW5P, I-DYV8, I-5P52,
-  I-8BN4)
+  I-8BN4, I-C36J)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
@@ -204,9 +204,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **How sessions and subagents attach to a worker.** A worker holds work items and file
   reservations and is not exactly a session (see *How it's built*). Its lifetime, what
   happens to its reservations when it is parked or crashes, and how sessions, forks,
-  subagents and outside Claude Code sessions relate to it are open. So is the word for
-  one execution of the Claude Code process, now that "worker" no longer means that
-  (I-8BN4).
+  subagents and outside Claude Code sessions relate to it are open.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
