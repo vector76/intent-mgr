@@ -162,7 +162,7 @@ the checks pass. [suggested]
   simple; the htmx approach is suggested] The terminal pane is the exception and uses
   xterm.js over a websocket.
 - **Runners**: they supervise the `claude` processes, hold the checkout, install the
-  project's hooks (reservations and the command guard), report hook events to the hub, and expose
+  project's hooks (the command guard), report hook events to the hub, and expose
   a real terminal into any agent as an escape hatch. [suggested]
   - A **local runner** on the Windows host, built into the hub. Claude Code runs
     natively on Windows, and projects that build .exe files need Windows. [owner]
