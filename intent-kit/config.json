@@ -1,5 +1,5 @@
 {
-  "kit_version": "1.2.0",
+  "kit_version": "1.3.0",
   "project": "Intent Manager",
   "summary": "A personal tool that drives the Claude Code CLI through an intent-first method (intent, spec, plan, work, code), with every output traceable to the owner's words.",
   "main_branch": "main",

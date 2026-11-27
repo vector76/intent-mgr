@@ -58,9 +58,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   plain Claude Code. (I-NY4J)
 - Sessions are kept for a very long time, to be mined later for good process and for
   lessons learned. Claude Code's default of deleting old sessions after about 30 days is
-  unreasonably short. Onboarding at least advises the user to raise that setting; if it
-  can be set per project, intent-based projects get a very long expiry, set with the
-  user's awareness. (I-QJMJ)
+  unreasonably short. (I-QJMJ)
+- Onboarding advises raising Claude Code's retention setting and offers to set it, at the
+  user level only. Nothing is set at the project level, not even a high value as extra
+  safety: it would suggest the value can be set per project, and a session in any project
+  with a different value sweeps every other project's sessions, which makes the
+  user-level value irrelevant. (I-XHX9)
 - Work items live on a server, not as data in the project's git repository, because git
   isn't built to coordinate that way, especially across machines. (I-4NF9)
 
