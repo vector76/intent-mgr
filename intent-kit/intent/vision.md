@@ -103,6 +103,17 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   every resume, looks for blocks itself because a block doesn't show up as an error, and
   never answers a blocked worker with "try again" on its own: only the owner's actual
   answer goes back. (I-H7N9, from E-E79Q)
+- **File reservations are advisory.** They operate through the cooperation of the agents,
+  not through a mechanical mechanism such as a hook. (I-MW5P, I-GH7J)
+- **A destructive-command guard, re-implemented from Jeffrey Emanuel's DCG.** As much of
+  DCG as possible is re-implemented and integrated into the tool, with no hybrid of a
+  separate Rust program and no outside dependency. (I-GH7J) A poor version of pattern
+  matching is not wanted: a guard that implies safety that isn't there can make the whole
+  system less safe. (I-DYV8) DCG's license is treated as MIT. (I-EFZ4) N-0TBB describes
+  DCG.
+- **Session retention is assumed to be machine-wide.** It is treated as a current bug in
+  Claude Code and not tested further: retention is set at the user level and never at
+  the project level, and that is this tool's posture. (I-XHX9, I-GH7J)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
@@ -129,6 +140,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   again. Its light annotations only tell what the owner said from what was suggested, and
   needn't be exact: intent will change as the project learns. (I-2WA6, I-PKWE)
 - The first work is a set of experiments, each in its own Claude Code session. (I-PKWE)
+  Resuming parked sessions needs no experiment: it is assumed to work as well after many
+  days as at once, provided sessions are kept long enough. The terminal escape hatch is
+  deferred for quite some time, and usage from a VM until the system works locally.
+  (I-GH7J)
 
 ## Open questions and tensions
 
@@ -150,23 +165,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dimension without a solution (I-Z63A).
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
-- **File reservations: enforced or advisory.** The owner is leaning toward leaving them
-  to agents' good behavior, as Agent Mail does, instead of enforcing them with hooks, but
-  said "might" and hasn't settled it (I-MW5P). Experiment E-2RZS found hooks can only
-  enforce them for edit tools, not for shell commands. If they are advisory, simple path
-  matching is enough (I-DYV8).
 - **Who holds work and reservations.** An identity that holds work items and file
   reservations and is not exactly a session, like a named agent claiming a work item in
   beads_server, or a "thread" in other coding agents (I-MW5P, I-DYV8). What it is called
   and how it relates to sessions and subagents is open.
-- **The destructive-command guard.** The owner doesn't want a poor version of pattern
-  matching: a guard that implies safety that isn't there can make the whole system less
-  safe. Jeffrey Emanuel's DCG is the model to take heavily from (I-DYV8). N-0TBB
-  describes it. Its license is MIT with a rider that withholds rights from OpenAI and
-  Anthropic and their agents (N-0TBB); the owner is neither, so treats it as MIT and its
-  code as usable. The target implementation is probably Go and DCG is Rust, so it may be
-  ideas only anyway (I-EFZ4). Open: how much of DCG's approach the guard takes on, and
-  whether running DCG itself is an option.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
