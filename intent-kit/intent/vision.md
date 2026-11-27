@@ -131,6 +131,18 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dimension without a solution (I-Z63A).
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
+- **File reservations: enforced or advisory.** The owner is leaning toward leaving them
+  to agents' good behavior, as Agent Mail does, instead of enforcing them with hooks, but
+  hasn't settled it (I-MW5P). Experiment E-2RZS found hooks can only enforce them for
+  edit tools, not for shell commands. If they are advisory, whether a hook that fails
+  must block, and how carefully paths must be normalized, may not matter much; the owner
+  isn't sure of either (I-MW5P).
+- **Who holds work and reservations.** The owner may want an identity concept that holds
+  work items and file reservations and is not exactly a session, like a named agent
+  claiming a work item in beads_server, or a "thread" in other coding agents (I-MW5P).
+  What it is called and how it relates to sessions and subagents is open.
+- **The destructive-command guard.** The owner asked whether this means Jeffrey Emanuel's
+  DCG or something else (I-MW5P). Whether the tool has such a guard, and whose, is open.
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
