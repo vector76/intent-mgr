@@ -63,10 +63,19 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   - The two should agree: forgetting all history and auditing the current files should
     arrive at about the same gaps the deltas say are outstanding.
   - Both run more or less continuously.
+  - The audit runs in three ways: scoped to what a work item touched, when the item
+    lands; in full, in the background, when there is spare capacity; and in full before a
+    push, as a recommendation and not a hard gate, because a full audit is intensive and
+    a push may be a minor change. (I-V6FZ)
 - While work is under way the layers are out of step. Before a push everything should
-  settle, and a full audit should show intent, requirements and implementation mutually
-  consistent, so that what is pushed moves them forward in lockstep. This is the
-  discipline of an outside submission applied to the owner's own work. (I-W4BT)
+  settle, and the layers should be mutually consistent, so that what is pushed moves them
+  forward in lockstep. This is the discipline of an outside submission applied to the
+  owner's own work. (I-W4BT)
+- Intent running ahead doesn't make a push inconsistent. What isn't built yet is marked
+  "not yet implemented" on the spec, not on the intent: the gap is between the intent and
+  the spec's realization, so that is where the note goes. A spec item marked this way
+  reads as roadmap and reconciles cleanly. Otherwise intent racing ahead would make
+  pushing impossible. (I-V6FZ)
 - A change is not delivered as one pull request that modifies intent, requirements and
   implementation at once; that earlier idea is not kept for the owner's own work. For an
   outside submission it still makes sense: someone proposes a change to intent, to
@@ -190,15 +199,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   together, that entries travel with their branch, and that an abandoned branch takes its
   intent with it. The owner has moved away from that for their own work (I-Z63A, I-W4BT).
   The kit hasn't changed.
-- **When the stateless audit runs.** How often, on a trigger or on a schedule: the owner
-  doesn't know yet (I-W4BT).
-- **What a push looks like in history.** Perhaps a branch with all the messy detail and a
-  squash commit that is internally consistent, so a reader of the history doesn't see the
-  layers out of step. The owner isn't sure (I-W4BT). A squash would have to keep the
-  link from commits to the sessions that made them.
-- **What "consistent" means while intent runs ahead.** Intent can be ahead of the
-  implementation, yet a push should show the layers consistent (I-W4BT). Whether that
-  means no gap at all, or every gap known and planned, hasn't been said.
+- **What a push looks like in history.** The owner is conflicted (I-W4BT, I-V6FZ).
+  A squash keeps the history simple, but many commits in one push may not be a big deal.
+  A tag, or a branch merged back, could mark the checkpoint where everything is
+  consistent; a merge commit would contravene the owner's preference for linear history.
+  A squash would also have to keep the link from commits to the sessions that made them.
 - **Where experiment findings go.** The owner placed the experiments outside the intent
   and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
   here, so the default is one experiment entry each, with a lesson where one is learned.
