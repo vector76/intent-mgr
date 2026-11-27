@@ -269,7 +269,49 @@ through a **thin command-line client**. [owner: I-43D4, I-F74Q]
 - The same commands serve hub workers, their subagents, outside Claude Code sessions,
   hooks and the owner at a terminal. [suggested]
 - The commands: `ask`, `propose-decision`, `claim`, `reserve`, `report`,
-  `propose-followup`, `read-intent`. [suggested]
+  `propose-followup`, `read-intent`, `whoami`. [suggested]
+
+Experiment E-GNFJ confirmed this design with a stand-in: headless workers, subagents
+included, used the client correctly from a goal packet, and a tool section generated from
+the client's help text was enough. Its changes for the real client, accepted by the owner
+(I-89JY):
+
+- **The client is allowed by a permission rule**, not left to auto mode. Workers start
+  with a rule for the client, and the goal packet says to run each hub command as its own
+  shell call, because the rule only matches a call that is the client alone. One call in
+  a hundred was refused without the rule, and that worker went silent.
+- **The goal packet says what to do when a hub command is refused or fails**: still try
+  to report as blocked. The runner treats "the session ended and no report arrived" as an
+  outcome of its own.
+- **A file is the documented route for long text.** Standard input also works; an
+  argument is the convenience for short text. The help text leads with the file route
+  and says why.
+- **Workers run with Git Bash as the shell.** Every input route arrived intact there. In
+  Windows PowerShell, text passed as an argument was silently altered, and the client
+  can't repair that afterwards. The PowerShell tool is only offered to a headless
+  session when an environment variable asks for it, so the runner simply doesn't set it.
+- **The client reads input defensively.** It drops a byte-order mark, accepts UTF-16 with
+  one, normalizes line endings, refuses input that isn't valid text, accepts `-` for
+  standard input, and gives up with a usage error if standard input never arrives.
+- **A blocking `ask` returns at once.** It records the question and tells the worker to
+  stop and wait to be resumed with the answer (4.7). It never holds a request open: a
+  shell call lasts two minutes by default and ten at most, and an answer can take hours.
+
+Further points from the experiment [suggested, from E-GNFJ]:
+
+- The client takes options before or after the text, and answers every usage error with
+  the corrected usage line; agents fixed every such error on the next call.
+- `claim` is harmless when the runner has already assigned the item, since agents call
+  it unasked.
+- A subagent gets the client through the worker's environment but not the worker's
+  instructions, so the goal packet says to pass the hub rules on when delegating.
+- A subagent's calls arrive as its worker's. The client can't tell them apart from the
+  environment. (This bears on the identity concept, 4.8.)
+- The runner doesn't treat the first result as the end of the work while a background
+  command is still running.
+- Not tested: PowerShell 7, a client name with a hyphen in permission rules, very long
+  text, two workers reserving the same file, an expired token, and models other than
+  Haiku and Sonnet.
 
 ### 4.7 Escalation and the owner's inbox
 
