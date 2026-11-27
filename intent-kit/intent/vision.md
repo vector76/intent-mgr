@@ -114,6 +114,13 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
   the project level, and that is this tool's posture. (I-XHX9, I-GH7J)
+- **A worker is the thing with an identity.** It owns the claims on work items and the
+  reservations on files, and it is not exactly a session: it picks up a work item and
+  works on it, possibly across several sessions. It is like the named agent that claims
+  a bead in beads_server. "Worker" means only this; the execution of a process goes by
+  another name. "Thread" was set aside: it leaves unclear whether sessions and subagents
+  are inside it, and it usually means a dialogue between people. (I-MW5P, I-DYV8, I-5P52,
+  I-8BN4)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
@@ -165,14 +172,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dimension without a solution (I-Z63A).
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
-- **Who holds work and reservations.** An identity that holds work items and file
-  reservations and is not exactly a session, like a named agent claiming a work item in
-  beads_server, or a "thread" in other coding agents (I-MW5P, I-DYV8). The leading name
-  is "worker", not settled: "thread" leaves it unclear whether sessions and subagents are
-  inside it, beside it or sub-threads of it, and it usually means a dialogue between
-  people, where these identities are more autonomous, picking up a work item and working
-  on it across possibly several sessions (I-5P52). How it relates to sessions and
-  subagents is open.
+- **How sessions and subagents attach to a worker.** A worker holds work items and file
+  reservations and is not exactly a session (see *How it's built*). Its lifetime, what
+  happens to its reservations when it is parked or crashes, and how sessions, forks,
+  subagents and outside Claude Code sessions relate to it are open. So is the word for
+  one execution of the Claude Code process, now that "worker" no longer means that
+  (I-8BN4).
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
