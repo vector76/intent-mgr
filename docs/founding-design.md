@@ -25,6 +25,10 @@ instead of going over it again.
     current direction, open to change.
   - **[open]**: not settled.
 
+  Since the handoff, the document is kept current. An ID such as I-MW5P is an intent
+  entry in `intent-kit/intent/log/`, E-2RZS an experiment in `intent-kit/experiments/`,
+  and N-0TBB a research note in `intent-kit/research/`.
+
   The owner said the annotation doesn't need to be exact ("it doesn't have to be
   bulletproof"). Intent will change as the project learns, and the annotations are only
   there to tell "what I said" from "what was suggested".
@@ -74,8 +78,8 @@ from a clean sheet, taking the ideas but not the tools. [owner]
     merged. It assumes the human can write or judge implementation steps. The hub puts
     intent first: a product-manager type works the intent out in dialogue, and agents
     derive the spec, plan, beads and code from it. [owner]
-  - **Kept:** the shared-checkout coordination idea (file reservations, as the hub's
-    own version). [owner: "except maybe for agent mail"] Also a few ideas worth taking:
+  - **Kept:** the shared-checkout coordination idea (advisory file reservations, as the
+    hub's own version). [owner: "except maybe for agent mail"] Also a few ideas worth taking:
     several independent critiques of a plan, merged into one; ranking work by critical
     path; polishing beads before implementation starts; a guard against destructive
     commands. [suggested]
@@ -158,7 +162,7 @@ the checks pass. [suggested]
   simple; the htmx approach is suggested] The terminal pane is the exception and uses
   xterm.js over a websocket.
 - **Runners**: they supervise the `claude` processes, hold the checkout, install the
-  project's hooks, enforce leases and guards, report hook events to the hub, and expose
+  project's hooks (reservations and the command guard), report hook events to the hub, and expose
   a real terminal into any agent as an escape hatch. [suggested]
   - A **local runner** on the Windows host, built into the hub. Claude Code runs
     natively on Windows, and projects that build .exe files need Windows. [owner]
@@ -182,7 +186,7 @@ the checks pass. [suggested]
 - **In the hub's local database:** coordination state, which changes constantly.
   - work items
   - asks
-  - file leases
+  - file reservations, and the identities that hold them
   - runs (session ID, transcript reference, commits, usage)
   - dialog in progress
 - **The hub database is local, private, and not backed up or shared.** It is the inner
@@ -246,7 +250,7 @@ The runner starts `claude` headless (`-p`, stream-json) with a **goal packet**
   note it
 
 The hub exposes its tools to the worker as an **MCP server**: `ask`, `propose_decision`,
-`claim`, `lease`, `report`, `propose_followup`, `read_intent`.
+`claim`, `reserve`, `report`, `propose_followup`, `read_intent`.
 
 ### 4.7 Escalation and the owner's inbox
 
@@ -280,11 +284,23 @@ or plan, and the agent should then continue. [owner]
 - **One shared checkout per project per runner.** Trunk-based work with small commits and
   frequent rebases. No worktrees or branches per thread. [owner: dislikes forced
   worktrees; shared-checkout coordination kept]
-- **File leases are enforced by hooks**, not left to agents' good behavior. A
-  PreToolUse hook on edit tools checks the hub's leases and blocks conflicting edits,
-  whether they come from a worker, a subagent it spawned, or an outside session. This is
-  stronger than Agent Mail's advisory reservations. [suggested; depends on an
-  experiment] Paths are normalized for Windows: case-insensitive, separators unified.
+- **File reservations are advisory**, left to agents' good behavior, as Agent Mail's are.
+  [owner: leaning this way, not settled; I-MW5P] An agent reserves the files it means to
+  change through the hub and checks the hub's reservations before editing someone else's.
+  Enforcement by hooks could only ever be partial: a hook can block the edit tools,
+  including a subagent's edits, but not a file written by a shell command (E-2RZS).
+- **A hook may still inform.** At the moment of an edit, a PreToolUse hook can tell the
+  agent that someone else holds the file, and who. It doesn't block, and if it fails the
+  edit goes through. [suggested]
+- **Reservations and work items are held by an identity that is not exactly a session.**
+  [owner: I-MW5P, I-DYV8] It is like the named agent that claims a bead in beads_server,
+  or a "thread" in other coding agents. One piece of work can span several sessions (a
+  fork gets a new session ID, E-BRWF) and one session can hold several actors (a worker
+  and its subagents, E-2RZS). [open: what it is called, and how sessions, forks and
+  subagents attach to it]
+- **Paths are matched simply**: case folded, separators unified, relative to the project
+  root. [owner: I-DYV8] With nothing being blocked, a rare miss costs little. E-ZQD8 has
+  a fuller rule (short names, junctions) if it is ever needed.
 - **Coordination between agents is mostly unnecessary.** Real design conflicts go to the
   steward. [suggested]
 
@@ -306,9 +322,27 @@ or plan, and the agent should then continue. [owner]
 - **Auto mode, not `--dangerously-skip-permissions`.** Commands that auto mode flags as
   dangerous are rejected. [owner] Blocks are reported to the hub as events. Repeated
   blocks on one goal may become a question for the owner. [suggested]
-- **Isolation as needed**: a Hyper-V Windows VM, depending on the work. [owner] Lighter
-  options: allowlists plus a destructive-command guard hook, or a dedicated Windows user
-  account for agents. [suggested]
+- **Isolation as needed**: a Hyper-V Windows VM, depending on the work. [owner] A lighter
+  option is a dedicated Windows user account for agents. [suggested]
+- **A destructive-command guard, modelled on Jeffrey Emanuel's DCG.** [owner: I-DYV8]
+  - It catches honest mistakes. It is not a safety boundary and doesn't stand in for
+    isolation. What limits damage is isolation, auto mode's own checks, and small,
+    frequent commits. [suggested, from E-ZQD8]
+  - **No poor version of pattern matching.** A guard that implies safety that isn't there
+    can make the whole system less safe. [owner: I-DYV8] The simple pattern hook tried in
+    E-ZQD8 was walked around by a one-line Python script.
+  - **Take heavily from DCG** (research note N-0TBB). Its license is treated as MIT, so
+    its code is usable, but the hub is probably Go and DCG is Rust, so it may be ideas
+    only. [owner: I-EFZ4]
+  - Ideas to take [suggested]:
+    - parse scripts embedded in a command, don't only match text
+    - block or ask when a command can't be analyzed; a timeout never allows
+    - tell the agent which rule fired and a safer alternative
+    - critical rules can't be downgraded in bulk
+    - a project can't allowlist itself
+    - a single-use code that releases one exact blocked command
+    - a check that the hook is still installed
+  - [open: how much of DCG's approach to take on, and whether to run DCG itself]
 - **Credentials** [owner: "makes sense"]:
   - Workers commit but never push, and runners hold no push credentials.
   - Only the hub pushes, after the owner approves.
@@ -338,20 +372,18 @@ or plan, and the agent should then continue. [owner]
 
 - **The owner's position:** a change is intent + spec + code, so outside code changes
   done directly in Claude Code are not permitted in a project run this way. [owner]
-- **How to enforce it** [suggested]:
+- **Stopping outside sessions is advisory**, not a hard block. [owner: I-DYV8]
   - **Sessions that only talk are fine.** The capture hooks in the project record them,
     and the steward picks up new intent no matter where it came from. Intent intake is
     designed as "new entries appear", not "messages typed in the UI", which also
-    prepares for Slack.
-  - **Code edits are gated by hooks.**
-    - A SessionStart hook detects a session not launched by the hub (no hub environment
-      variable) and states the rules.
-    - A PreToolUse hook blocks edits unless a work item is claimed and the paths are
-      leased.
-    - Commit checks reject commits with no trace back to intent.
+    prepares for Slack. [suggested]
+  - **The session is told the rules.** A SessionStart hook detects a session not launched
+    by the hub (no hub environment variable; E-ZQD8 confirmed such a variable reaches
+    every hook) and states them. [suggested]
+  - **Untraced changes are reported, not rejected.** The auditor finds commits with no
+    trace back to intent and reports them to the owner. [suggested]
   - The hub generates the working-rules file that `CLAUDE.md` imports, so hub agents and
-    outside sessions follow one source.
-- [open: whether outside code sessions are blocked outright or allowed when gated]
+    outside sessions follow one source. [suggested]
 
 ### 4.13 The UI
 
@@ -422,8 +454,8 @@ Each has a default the project can start with. [open]
    exists.
 2. **First target project.** Default: intent-mgr itself, using intent-mgr to build itself as
    early as possible.
-3. **Outside Claude Code code sessions.** Blocked outright, or allowed when gated by
-   hooks (4.12)?
+3. **The identity that holds work and reservations.** What it is called, and how
+   sessions, forks and subagents attach to it (4.8).
 4. **Model per role.** Default: Opus for the steward and auditor, Sonnet for workers,
    adjusted for quota.
 5. **When the steward acts.** After every message, on request, or in batches? Default: it
@@ -463,12 +495,11 @@ session]
 
 1. **Headless driving.** `claude -p` with stream-json input and output: multi-turn,
    session IDs, `--resume` and `--fork-session`, interrupting a run, error and exit
-   behavior.
+   behavior. *Done: E-BRWF.*
 2. **Auto mode in headless runs.** What a blocked action looks like to the agent and in
    the event stream; whether blocks can be detected reliably and reported.
 3. **Hooks and subagents.** Whether PreToolUse fires for edits made by subagents; whether
-   a hook can block an edit and return a useful message. The lease design depends on
-   this.
+   a hook can block an edit and return a useful message. *Done: E-2RZS.*
 4. **Resuming parked sessions.** Park a session at a question, resume it with an answer
    and updated context after minutes, hours and days. Check context quality and
    compaction effects.
@@ -477,8 +508,8 @@ session]
    compaction summaries).
 6. **Hooks on Windows.** Which shell hooks run under; command patterns for a
    destructive-command guard (`Remove-Item -Recurse`, `rd /s`, and others); path
-   normalization for leases.
-7. **The hub as an MCP server.** Expose `ask`, `lease` and similar tools to a headless
+   normalization for leases. *Done: E-ZQD8.*
+7. **The hub as an MCP server.** Expose `ask`, `reserve` and similar tools to a headless
    worker; confirm the agent uses them as instructed under a goal packet.
 8. **Usage from a VM.** A worker in a Hyper-V VM reports usage to trayapp on the host;
    pacing reflects it.
