@@ -118,10 +118,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   this repository say entries travel with their branch and an abandoned branch takes its
   intent with it. While all work here is on `main` the two don't collide, but the
   generated rules state a view the owner has moved away from.
-- **Light edits, against the kit's verbatim rule.** The intent-kit rules generated into
-  this repository say intent is never edited, and the kit's extractor copies messages as
-  typed. The owner allows light edits here (I-VE32), stated in `CLAUDE.md`. Whether
-  intent-kit itself should change is open.
 - **Where experiment findings go.** The owner placed the experiments outside the intent
   and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
   here, so the default is one experiment entry each, with a lesson where one is learned.
