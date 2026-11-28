@@ -229,14 +229,18 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   grouped and committed by hand from the UI. A commit that spans several items and
   sessions lists every session that contributed to it, worked out by the commit task.
   (I-GBXE) Committing per item is on by default and set per project. (I-JH6P)
-  Whether it's on or off, the owner can always start a commit by hand, to pick up files
-  the items' own commits missed. (I-1R68)
+  Whether it's on or off, the owner can start a commit by hand, to pick up files the
+  items' own commits missed (I-1R68), but only while no runs are working, because files
+  could change in the middle of the commit. While runs are working, the UI shows the
+  commit button disabled with the reason beside it. (I-Y0ZD)
   The commit makes its own judgement about changes outside the item's reservations
   rather than asking the owner, who isn't in a position to judge: where the context is
   there, it can commit just the part of a file the item changed. (I-JH6P)
   An item's commit runs as soon as the item is ready for it, not after the other runs
   going at the time, because those may change the files meanwhile: it isn't held back by
   the limit on how many workers run at once. (I-WGE3)
+  It doesn't need to wait for other runs, because it is aware of the reservations and
+  commits mostly only the files its item reserved. (I-Y0ZD)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
   adopted early. (I-XG5R, I-XD7S, I-QT54)
 
