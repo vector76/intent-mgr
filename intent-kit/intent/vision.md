@@ -220,6 +220,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   column. (I-PRM8)
 - **The worker model is an option the tool provides**, not fixed; Sonnet by default.
   (I-HHXT)
+- **How many runs go at once is a setting** on the settings page, changed while the hub
+  runs. It only gates new runs starting: raising it can let waiting items start, and
+  lowering it doesn't stop runs already going. (I-AVA3)
 - **Workers don't decide when to commit.** (I-HHXT, I-FFT4) They don't commit eagerly,
   since the hub directs a final independent review first. When the hub decides it's time,
   it directs the worker to commit, and the worker makes the commit. (I-FFT4, I-00FX)

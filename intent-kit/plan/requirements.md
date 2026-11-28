@@ -144,6 +144,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
+- **R-Y3DA** (target) The limit on how many runs go at once is a setting the owner can
+  change on the settings page while the hub runs. It only gates new runs starting:
+  raising it lets waiting items start at once, and lowering it stops no run already
+  going. (I-AVA3)
+  *Status: not yet implemented: the limit is set only by `imgr serve --max-workers`, at startup.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
