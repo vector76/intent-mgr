@@ -124,29 +124,66 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .bot .pop .line { font-weight:600; margin-bottom:4px; }
 .bot .pop ul { margin:4px 0; padding-left:18px; }
 .bot .pop .meta { margin-top:6px; }
+/* Two halves (R-3B5K): the steward chat on the left, always there, and on the right the page chosen by
+   the tabs above it. On a window wide enough for both, each half has its own scroll bar and the page
+   itself doesn't scroll; on a narrow one they are stacked and the page scrolls as before. */
+.tabs { display:flex; gap:4px 18px; flex-wrap:wrap; padding:10px 20px 0; border-bottom:1px solid var(--line); background:var(--bg); }
+.tabs a { color:var(--muted); text-decoration:none; padding:0 2px 8px; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.tabs a:hover { color:var(--fg); }
+.tabs a.on { color:var(--fg); border-bottom-color:var(--accent); }
+#left { padding:0 20px; }
+#chatview { padding-top:8px; }
+#rightscroll { overflow-x:auto; }
+#rightscroll main { max-width:none; }
+@media (min-width: 801px) {
+  html, body { height:100%; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  body > header { position:static; flex:none; }
+  .split { flex:1 1 auto; min-height:0; display:flex; }
+  #left, #right { flex:0 0 50%; min-width:0; }
+  #left { overflow-y:auto; border-right:1px solid var(--line); }
+  #right { display:flex; flex-direction:column; }
+  .tabs { flex:none; }
+  #rightscroll { flex:1 1 auto; min-height:0; overflow-y:auto; scroll-padding-top:8px; }
+}
+@media (max-width: 800px) {
+  #left { border-bottom:1px solid var(--line); }
+}
 </style>
+{{template "chatstyle" .}}
 </head>
 <body>
 <header>
 <b>Intent Manager</b>
-<a href="/chat" class="{{if eq .Active "chat"}}on{{end}}">Steward</a>
-<a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
-<a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
-<a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects &amp; settings</a>
 <span class="theme" role="group" aria-label="Colour mode"><button type="button" data-theme-choice="light" aria-label="Light" title="Light"><span aria-hidden="true">☀️</span></button><button type="button" data-theme-choice="dark" aria-label="Dark" title="Dark"><span aria-hidden="true">🌙</span></button><button type="button" data-theme-choice="system" aria-label="Follow system" title="Follow system"><span aria-hidden="true">🖥️</span></button></span>
 {{template "quotaicon" .}}
 {{template "guardlock" .}}
 <span class="bot" id="bot"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Claude runs: checking" title=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="5.5"/><circle cx="12" cy="2.5" r="0.6" fill="currentColor"/><rect x="4" y="5.5" width="16" height="12" rx="3"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/><line x1="9" y1="14.5" x2="15" y2="14.5"/><line x1="2" y1="10" x2="2" y2="13"/><line x1="22" y1="10" x2="22" y2="13"/><line x1="8" y1="17.5" x2="8" y2="21"/><line x1="16" y1="17.5" x2="16" y2="21"/></svg><span class="n"></span></button><span class="pop"><span class="line">Checking whether anything is running…</span></span></span>
 </header>
+<div class="split">
+<section id="left" aria-label="Steward chat" data-chat="{{with .ChatProject}}{{.Name}}{{if $.ChatPast}}/{{$.ChatCur.ID}}{{end}}{{end}}">
+{{template "chatpane" .}}
+</section>
+<section id="right">
+<nav class="tabs" id="tabs" aria-label="Right panel">{{template "tabs" .}}</nav>
+<div id="rightscroll">
 <main id="main">
 {{if .Msg}}<div class="flash ok">{{.Msg}}</div>{{end}}
 {{if .Err}}<div class="flash err">{{.Err}}</div>{{end}}
 {{template "quotanote" .}}
 {{end}}
 
+{{define "tabs"}}<a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
+<a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
+<a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects &amp; settings</a>{{end}}
+
 {{define "bottom"}}
 </main>
-<div id="stale">Updated. <a href="">Reload</a></div>
+</div>
+</section>
+</div>
+<div id="stale">Updated. <button type="button" class="small" id="stale-reload">Show it</button></div>
+{{template "chatscript" .}}
 <script>
 // Keep --navh equal to the navigation bar's height (it wraps onto more lines in a narrow
 // window), so a link to an anchor doesn't land under the bar.
@@ -299,32 +336,221 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 })();
 </script>
 <script>
-// Live updates: when the hub says something changed, refresh the page's main part,
-// unless the owner is in the middle of typing.
+// The two halves (R-3B5K). The address names the right half's page: following a link to one of
+// those pages, from either half or the header, or sending one of its forms, fetches that page and
+// swaps in only its right half (#tabs and #main), with the address pushed so reload and the back
+// button work. Links to a chat swap in only the left half; which chat it shows is kept in a
+// cookie for reloads (web.go, chatCookie) and sent with this tab's own fetches, so each tab
+// keeps its own. The chat's scroll position, the text being typed in it and its attached images
+// are left alone by both.
+//
+// Live updates: when the hub says something changed, refresh both halves. The left half's
+// messages (#chatview) are replaced but never its form, so they go on while the owner types;
+// the right half waits while something is typed in it (I-5JSM).
 (function () {
+  var left = document.getElementById("left"), right = document.getElementById("right"), rs = document.getElementById("rightscroll");
+  if (!left || !right) return;
+  function chatSel() { return left.getAttribute("data-chat") || ""; }
+  function remember() {
+    if (chatSel()) document.cookie = "imgr_chat=" + encodeURIComponent(chatSel()) + "; path=/; max-age=31536000; samesite=strict";
+  }
+  function parse(html) { return new DOMParser().parseFromString(html, "text/html"); }
+  function headers() { var h = {"Accept": "text/html"}; if (chatSel()) h["X-Imgr-Chat"] = encodeURIComponent(chatSel()); return h; }
+  // A /chat/... address shows Inbox & work on the right; fetched for the right half (a refresh, or
+  // back to such an entry), it is asked for as "/", so this tab's chat (the header) picks the left.
+  function get(u, forRight) {
+    if (forRight && (u === "/chat" || u.indexOf("/chat/") === 0)) u = "/";
+    return fetch(u, {headers: headers(), cache: "no-store"});
+  }
+  function sync() {
+    if (window.imgrSyncArchived) window.imgrSyncArchived();
+    if (window.imgrSyncExpanded) window.imgrSyncExpanded();
+  }
+
+  // The left half.
+  function atBottom() { return left.scrollHeight - left.scrollTop - left.clientHeight < 40; }
+  function toBottom() { left.scrollTop = left.scrollHeight; }
+  // applyLeft puts the left half of a fetched page in place. A refresh of the same chat replaces
+  // only its messages, keeping the scroll position (or following new messages when at the end)
+  // and whether the list of past chats is open; moving to another chat replaces all of it, with
+  // the text being typed carried over (the attached images stay with the chat's script).
+  function applyLeft(doc, moved) {
+    var nl = doc.getElementById("left");
+    if (!nl) return;
+    var hadForm = !!document.getElementById("chatform"), hasForm = !!doc.getElementById("chatform");
+    if (!moved && nl.getAttribute("data-chat") === chatSel() && hadForm === hasForm) {
+      var v = document.getElementById("chatview"), nv = doc.getElementById("chatview");
+      if (!v || !nv) return;
+      var end = atBottom(), top = left.scrollTop;
+      var d = v.querySelector("details.chatlist"), open = d ? d.open : null;
+      v.innerHTML = nv.innerHTML;
+      d = v.querySelector("details.chatlist");
+      if (d && open !== null) d.open = open;
+      if (end) toBottom(); else left.scrollTop = top;
+    } else {
+      var t = document.getElementById("chattext"), text = t ? t.value : "";
+      left.innerHTML = nl.innerHTML;
+      left.setAttribute("data-chat", nl.getAttribute("data-chat") || "");
+      var nt = document.getElementById("chattext");
+      if (nt && text) nt.value = text;
+      remember();
+      // On /chat/... the address named the chat; the left half has moved on, and the right half
+      // (Inbox & work there) keeps the plain address.
+      if (location.pathname === "/chat" || location.pathname.indexOf("/chat/") === 0) {
+        history.replaceState(history.state, "", "/" + location.hash);
+        shown = "/";
+      }
+      toBottom();
+    }
+    if (window.imgrChatDrawn) window.imgrChatDrawn();
+    sync();
+  }
+  function leftError(text) {
+    var v = document.getElementById("chatview");
+    if (!v) return;
+    var e = document.createElement("div"); e.className = "flash err"; e.textContent = text;
+    v.insertBefore(e, v.firstChild);
+    left.scrollTop = 0;
+  }
+  function loadLeft(path) {
+    get(path).then(function (r) {
+      if (!r.ok) { leftError("That chat isn't there (HTTP " + r.status + ")."); return; }
+      return r.text().then(function (html) { applyLeft(parse(html), true); });
+    }).catch(function (e) { leftError("The hub couldn't be reached (" + e + ")."); });
+  }
+  // The chat's own script calls this with the page a sent message comes back with.
+  window.imgrLeft = {show: function (html) { applyLeft(parse(html), false); toBottom(); }};
+
+  // The right half.
+  var shown = location.pathname + location.search; // the page the right half shows
+  function isRight(p) { return p === "/" || p === "/digest" || p === "/projects" || /^\/(items|runs)\/[^\/]+$/.test(p); }
+  function isChat(p) { return p === "/chat" || p.indexOf("/chat/") === 0; }
+  function scrollRight(hash, top) {
+    var el = null;
+    if (hash && hash.length > 1) { try { el = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (e) {} }
+    if (el) el.scrollIntoView(); else rs.scrollTop = top || 0;
+  }
+  function applyRight(doc) {
+    ["tabs", "main"].forEach(function (id) {
+      var n = doc.getElementById(id), o = document.getElementById(id);
+      if (n && o) o.innerHTML = n.innerHTML;
+    });
+    sync();
+  }
+  // A page's own script (inserted HTML doesn't run it) runs each time its page is opened.
+  function runScripts(root) {
+    var ss = root.querySelectorAll("script");
+    for (var i = 0; i < ss.length; i++) {
+      var n = document.createElement("script");
+      n.text = ss[i].text;
+      ss[i].parentNode.replaceChild(n, ss[i]);
+    }
+  }
+  function rightError(text) {
+    var m = document.getElementById("main");
+    var e = document.createElement("div"); e.className = "flash err"; e.textContent = text;
+    m.insertBefore(e, m.firstChild);
+    rs.scrollTop = 0;
+  }
+  var opening = 0;
+  // how: "push" (a link or a form: a new entry in the history) or "pop" (back or forward).
+  function showRight(html, u, how, ok) {
+    var doc = parse(html);
+    if (how === "push") {
+      history.replaceState({scroll: rs.scrollTop}, "");
+      history.pushState({}, "", u.pathname + u.search + u.hash);
+    }
+    shown = u.pathname + u.search;
+    window.onRefreshed = null;
+    document.getElementById("stale").style.display = "none";
+    if (ok && doc.getElementById("main")) {
+      applyRight(doc);
+      if (doc.title) document.title = doc.title;
+      runScripts(document.getElementById("main"));
+    } else {
+      var m = document.getElementById("main");
+      m.innerHTML = "";
+      var e = document.createElement("div"); e.className = "flash err";
+      e.textContent = "There is nothing at " + u.pathname + ".";
+      m.appendChild(e);
+    }
+    scrollRight(u.hash, how === "pop" && history.state ? history.state.scroll : 0);
+  }
+  function loadRight(href, how) {
+    var u = new URL(href, location.href), n = ++opening;
+    get(u.pathname + u.search, true).then(function (r) {
+      return r.text().then(function (html) { if (n === opening) showRight(html, u, how, r.ok); });
+    }).catch(function (e) { if (n === opening) rightError("The hub couldn't be reached (" + e + ")."); });
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a || a.target || a.hasAttribute("download")) return;
+    var u = new URL(a.href, location.href);
+    if (u.origin !== location.origin) return;
+    if (isChat(u.pathname)) { e.preventDefault(); loadLeft(u.pathname); return; }
+    if (!isRight(u.pathname)) return;
+    if (u.pathname + u.search === shown && u.hash) return; // an anchor on the page shown: the browser scrolls to it
+    e.preventDefault();
+    loadRight(u.href, "push");
+  });
+  window.addEventListener("popstate", function (e) {
+    if (location.pathname + location.search === shown) { scrollRight(location.hash, e.state ? e.state.scroll : 0); return; }
+    loadRight(location.href, "pop");
+  });
+  // The UI's forms, other than the chat's own (which sends itself), are sent from here, and the
+  // page they come back with fills only their own half.
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || !f || f.id === "chatform" || (f.getAttribute("method") || "").toLowerCase() !== "post") return;
+    var side = left.contains(f) ? "left" : right.contains(f) ? "right" : "";
+    if (!side) return;
+    e.preventDefault();
+    var fd;
+    try { fd = e.submitter ? new FormData(f, e.submitter) : new FormData(f); } catch (x) { fd = new FormData(f); }
+    var body = f.enctype === "multipart/form-data" ? fd : new URLSearchParams(fd);
+    fetch(f.action, {method: "POST", body: body, headers: headers()}).then(function (r) {
+      var u = new URL(r.url, location.href);
+      return r.text().then(function (html) {
+        if (side === "right") { showRight(html, u, "push", r.ok); return; }
+        var err = u.searchParams.get("err");
+        if (!r.ok) err = err || ("the hub refused it (HTTP " + r.status + ")");
+        if (err) leftError(err); else applyLeft(parse(html), true);
+      });
+    }).catch(function (x) {
+      // Not sent again: it may have reached the hub before the connection failed.
+      var t = "The hub couldn't be reached (" + x + "); it may or may not have been done.";
+      if (side === "right") rightError(t); else leftError(t);
+    });
+  });
+
   function typing() {
     var el = document.activeElement;
     // A focused checkbox or button isn't typing (its value is "on"), so ticking "Show archived" doesn't stop the refresh.
-    if (el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "checkbox" && el.type !== "radio" && el.type !== "submit" && el.type !== "hidden")) && el.value) return true;
-    var areas = document.querySelectorAll("textarea, input[type=text], input[type=password]");
+    if (el && right.contains(el) && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "checkbox" && el.type !== "radio" && el.type !== "submit" && el.type !== "hidden")) && el.value) return true;
+    var areas = right.querySelectorAll("textarea, input[type=text], input[type=password]");
     for (var i = 0; i < areas.length; i++) if (areas[i].value) return true;
     return false;
   }
   var busy = false;
-  function refresh() {
-    if (typing()) { document.getElementById("stale").style.display = "block"; return; }
+  function refresh(force) {
     if (busy) return;
     busy = true;
-    var u = location.pathname;
-    fetch(u, {headers: {"Accept": "text/html"}}).then(function (r) { return r.text(); }).then(function (html) {
-      var doc = new DOMParser().parseFromString(html, "text/html");
-      var m = doc.getElementById("main");
-      if (m) document.getElementById("main").innerHTML = m.innerHTML;
-      if (window.imgrSyncArchived) window.imgrSyncArchived();
-      if (window.imgrSyncExpanded) window.imgrSyncExpanded();
+    var was = shown, sel = chatSel();
+    get(location.pathname, true).then(function (r) { return r.text(); }).then(function (html) {
+      var doc = parse(html);
+      if (chatSel() === sel) applyLeft(doc, false); // unless the left half moved on meanwhile
+      if (shown !== was) return; // the right half moved on meanwhile
+      if (typing() && force !== true) { document.getElementById("stale").style.display = "block"; return; }
+      document.getElementById("stale").style.display = "none";
+      applyRight(doc);
       if (window.onRefreshed) window.onRefreshed();
     }).finally(function () { busy = false; });
   }
+  document.getElementById("stale-reload").addEventListener("click", function () { refresh(true); });
+  remember();
+  toBottom();
   // Ask every two seconds whether anything changed (no held-open connection, so any number
   // of tabs can be open); skip while the tab is hidden.
   // The same answer carries what is running, for the robot in the header; the header isn't

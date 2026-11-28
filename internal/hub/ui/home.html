@@ -138,48 +138,55 @@
 // refresh replaces its main part, so what the owner has opened, chosen or typed here is kept
 // and put back after each refresh. If adding is refused, the page comes back with the error:
 // the form is reopened with what was typed (kept for this tab only, from the submit).
+// This runs again each time Inbox & work is opened in the right half (layout.html): what was
+// typed is kept across that too, and the listeners are added only the first time.
 (function () {
-  var state = {open: false, fields: {}};
+  var first = !window.imgrAddItem;
+  var A = window.imgrAddItem = window.imgrAddItem || {state: {open: false, fields: {}}};
   function form() { return document.getElementById("add-item-form"); }
   function remember() {
     var d = document.getElementById("add-item");
-    if (d) state.open = d.open;
+    if (d) A.state.open = d.open;
     var f = form();
     if (!f) return;
     for (var i = 0; i < f.elements.length; i++) {
       var el = f.elements[i];
       if (!el.name || el.type === "hidden") continue;
-      state.fields[el.name] = el.type === "checkbox" ? el.checked : el.value;
+      A.state.fields[el.name] = el.type === "checkbox" ? el.checked : el.value;
     }
   }
   function restore() {
     var d = document.getElementById("add-item");
-    if (d && state.open) d.open = true;
+    if (d && A.state.open) d.open = true;
     var f = form();
     if (!f) return;
     for (var i = 0; i < f.elements.length; i++) {
       var el = f.elements[i];
-      if (!el.name || !(el.name in state.fields)) continue;
-      if (el.type === "checkbox") el.checked = state.fields[el.name]; else el.value = state.fields[el.name];
+      if (!el.name || !(el.name in A.state.fields)) continue;
+      if (el.type === "checkbox") el.checked = A.state.fields[el.name]; else el.value = A.state.fields[el.name];
     }
   }
-  document.addEventListener("toggle", function (e) { if (e.target && e.target.id === "add-item") remember(); }, true);
-  document.addEventListener("input", function (e) { if (e.target && e.target.form === form()) remember(); }, true);
-  document.addEventListener("change", function (e) { if (e.target && e.target.form === form()) remember(); }, true);
-  document.addEventListener("submit", function (e) {
-    if (e.target !== form()) return;
-    remember();
-    try { sessionStorage.setItem("imgr-add-item", JSON.stringify(state)); } catch (x) {}
-  }, true);
+  if (first) {
+    document.addEventListener("toggle", function (e) { if (e.target && e.target.id === "add-item") remember(); }, true);
+    document.addEventListener("input", function (e) { if (e.target && form() && e.target.form === form()) remember(); }, true);
+    document.addEventListener("change", function (e) { if (e.target && form() && e.target.form === form()) remember(); }, true);
+    document.addEventListener("submit", function (e) {
+      if (!form() || e.target !== form()) return;
+      remember();
+      try { sessionStorage.setItem("imgr-add-item", JSON.stringify(A.state)); } catch (x) {}
+    }, true);
+  }
   window.onRefreshed = restore;
   // Coming back from a submit: reopen with what was typed if it was refused; forget it either way.
   var saved = null;
   try { saved = sessionStorage.getItem("imgr-add-item"); sessionStorage.removeItem("imgr-add-item"); } catch (x) {}
   if (saved && new URLSearchParams(location.search).has("err")) {
-    try { state = JSON.parse(saved); } catch (x) {}
-    state.open = true;
-    restore();
+    try { A.state = JSON.parse(saved); } catch (x) {}
+    A.state.open = true;
+  } else if (saved) {
+    A.state = {open: false, fields: {}}; // added: the form starts empty again
   }
+  restore();
 })();
 </script>
 

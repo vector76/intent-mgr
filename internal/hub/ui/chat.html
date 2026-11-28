@@ -1,5 +1,6 @@
-{{template "top" .}}
-<style>
+{{/* The steward chat: the left half of every page (R-3B5K, layout.html). #chatview is replaced by
+   each live refresh; the forms under it aren't, so what is being typed and attached stays. */}}
+{{define "chatstyle"}}<style>
 .msgimgs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px; }
 .msgimgs img { display:block; max-width:100%; max-height:320px; border-radius:6px; border:1px solid var(--line); background:var(--bg); }
 .attached { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
@@ -13,7 +14,8 @@
 .chatlist { margin:8px 0 12px; }
 .chatlist table { width:100%; border-collapse:collapse; }
 .chatlist td { padding:4px 6px; border-top:1px solid var(--line); vertical-align:top; }
-</style>
+</style>{{end}}
+{{define "chatpane"}}<div id="chatview">
 {{if not .ChatProject}}
 <h1>Steward</h1>
 <p class="meta">Add a project first, on the <a href="/projects">Projects &amp; settings</a> page. Each project has its own steward.</p>
@@ -65,7 +67,9 @@
 {{end}}
 {{if .ChatPast}}{{else if .StewardBusy}}<p class="meta">The steward is working…</p>{{else if .StewardQueued}}<p class="meta">The steward starts on this shortly…</p>{{end}}
 </div>
-{{if not .ChatPast}}
+{{end}}
+</div>
+{{if and .ChatProject (not .ChatPast)}}
 <form method="post" action="/ui/chat" class="chatbox" id="chatform" enctype="multipart/form-data"
       data-max-bytes="10485760" data-max-count="4">
   <input type="hidden" name="project" value="{{.ChatProject.Name}}">
@@ -86,7 +90,8 @@
   <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
 </form>
 {{end}}
-<script>
+{{end}}
+{{define "chatscript"}}<script>
 // Images in the chat (R-A4XN). Attached images are kept here, outside the page's main part,
 // so the live refresh (which replaces that part) doesn't lose them; the strip under the box
 // is drawn again after each refresh. Listeners sit on the document for the same reason.
@@ -163,7 +168,8 @@
       if (!r.ok) err = err || ("the hub refused it (HTTP " + r.status + ")");
       if (err) { showErr("Nothing was sent: " + err.replace(/^nothing was sent: /, "")); return; }
       t.value = ""; clear();
-      location.href = u.pathname + u.search;
+      // Only the left half shows the new message; the right half stays as it is (R-3B5K).
+      return r.text().then(function (html) { window.imgrLeft.show(html, true); });
     }).catch(function (e) {
       showErr("Nothing was sent: the hub couldn't be reached (" + e + ").");
     }).finally(function () { sending = false; });
@@ -174,9 +180,8 @@
   document.addEventListener("keydown", function (e) {
     if (e.target && e.target.id === "chattext" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
   });
-  window.scrollTo(0, document.body.scrollHeight);
-  window.onRefreshed = function () { draw(); window.scrollTo(0, document.body.scrollHeight); };
+  // The left half calls this after it is redrawn, so the strip of attached images comes back.
+  window.imgrChatDrawn = draw;
 })();
 </script>
 {{end}}
-{{template "bottom" .}}

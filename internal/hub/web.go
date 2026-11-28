@@ -353,13 +353,34 @@ func formText(r *http.Request, k string) string {
 	return strings.TrimRight(strings.ReplaceAll(r.FormValue(k), "\r\n", "\n"), "\n")
 }
 
-func (h *Hub) uiPage(name string) http.HandlerFunc {
+// The page is in two halves (R-3B5K): the steward chat on the left, always there, and on the
+// right the page the address names (Inbox & work, Decided for you, Projects & settings, a work
+// item or a run). Every page carries both, so a reload or a bookmark brings back the same right
+// panel; the page's script swaps only the right half when the owner follows a link in it, and
+// only the left half when the owner moves between chats (layout.html).
+//
+// Which chat the left half shows: the address, on /chat/... (with Inbox & work on the right);
+// otherwise the X-Imgr-Chat header, which the page's own refreshes send so each browser tab
+// keeps its chat; otherwise the chatCookie, the last chat chosen in this browser; otherwise the
+// first project's current chat. Each names a project, or a project and a past chat
+// ("notes/C-3"), URI-encoded.
+const chatCookie = "imgr_chat"
+
+func (h *Hub) uiPage(route string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		if c := r.PathValue("chat"); c != "" {
-			id += "/" + c
+		name, id := route, r.PathValue("id")
+		chatSel, strict := "", false
+		if name == "chat" {
+			chatSel, strict, name, id = id, true, "home", ""
+			if c := r.PathValue("chat"); c != "" {
+				chatSel += "/" + c
+			}
+		} else if v := r.Header.Get("X-Imgr-Chat"); v != "" {
+			chatSel, _ = url.PathUnescape(v)
+		} else if c, err := r.Cookie(chatCookie); err == nil {
+			chatSel, _ = url.PathUnescape(c.Value)
 		}
-		p, ok := h.buildPage(name, id)
+		p, ok := h.buildSplitPage(name, id, chatSel, strict)
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -375,7 +396,18 @@ func (h *Hub) uiPage(name string) http.HandlerFunc {
 	}
 }
 
+// buildPage is the page name names, with the first project's current chat on the left.
 func (h *Hub) buildPage(name, id string) (*page, bool) {
+	if name == "chat" {
+		return h.buildSplitPage("home", "", id, true)
+	}
+	return h.buildSplitPage(name, id, "", false)
+}
+
+// buildSplitPage is the page name names on the right, with the chat chatSel names on the left
+// (see chatCookie). When strict, a chatSel naming nothing that exists is not found; otherwise
+// the left falls back to the first project's current chat.
+func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
@@ -417,6 +449,15 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	}
 	for _, c := range h.deadlocks() {
 		p.Deadlocks = append(p.Deadlocks, h.cycleText(c))
+	}
+	if !h.fillChat(p, chatSel) {
+		if strict {
+			return nil, false
+		}
+		// A remembered chat that is gone: its project's current chat, else the first project's.
+		if proj, _, past := strings.Cut(chatSel, "/"); !past || !h.fillChat(p, proj) {
+			h.fillChat(p, "")
+		}
 	}
 	switch name {
 	case "home":
@@ -492,51 +533,6 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 			}
 			p.CommitTasks[pr.Name] = g
 		}
-	case "chat":
-		p.Title = "Steward"
-		var pr *Project
-		id, chatID, _ := strings.Cut(id, "/")
-		if id != "" {
-			pr = h.st.project(id)
-			if pr == nil {
-				return nil, false
-			}
-		} else if len(h.st.Projects) > 0 {
-			pr = h.st.Projects[0]
-		}
-		if pr != nil {
-			pc := *pr
-			p.ChatProject, p.Title = &pc, "Steward of "+pr.Name
-			var cur *StewardChat
-			if s := h.st.steward(pr.ID); s != nil {
-				p.StewardBusy, p.StewardQueued = s.State == "running", len(s.Inbox)
-				cur = h.st.stewardChat(s.Chat)
-			}
-			shown := cur
-			if chatID != "" {
-				c := h.st.stewardChat(chatID)
-				if c == nil || c.Project != pr.ID {
-					return nil, false
-				}
-				shown, p.ChatPast = c, cur == nil || c.ID != cur.ID
-			}
-			if shown != nil {
-				sc := *shown
-				p.ChatCur = &sc
-				for _, m := range h.chatMessages(shown.ID) {
-					p.ChatMsgs = append(p.ChatMsgs, *m)
-				}
-			}
-			p.ChatTotal = len(p.ChatMsgs)
-			if !p.ChatPast && len(p.ChatMsgs) > 200 { // a past chat opened shows all of it
-				p.ChatMsgs = p.ChatMsgs[len(p.ChatMsgs)-200:]
-			}
-			p.ChatShown = len(p.ChatMsgs)
-			p.ChatList = h.chatSummaries(pr)
-			if p.ChatPast {
-				p.Title = shown.ID + ", a past chat with the steward of " + pr.Name
-			}
-		}
 	case "item":
 		it := h.st.item(id)
 		if it == nil {
@@ -582,6 +578,55 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		p.RunLines = readRunLog(dataPath(h.cfg.Dir, "runs", rc.Log))
 	}
 	return p, true
+}
+
+// fillChat fills the left half: the steward chat sel names (see chatCookie), or the first
+// project's current chat when sel is empty. It is false when sel names a project or a chat
+// that isn't there. The caller holds h.mu.
+func (h *Hub) fillChat(p *page, sel string) bool {
+	p.ChatProject, p.ChatCur, p.ChatPast, p.ChatMsgs, p.ChatList = nil, nil, false, nil, nil
+	p.StewardBusy, p.StewardQueued, p.ChatShown, p.ChatTotal = false, 0, 0, 0
+	var pr *Project
+	id, chatID, _ := strings.Cut(sel, "/")
+	if id != "" {
+		pr = h.st.project(id)
+		if pr == nil {
+			return false
+		}
+	} else if len(h.st.Projects) > 0 {
+		pr = h.st.Projects[0]
+	}
+	if pr != nil {
+		pc := *pr
+		p.ChatProject = &pc
+		var cur *StewardChat
+		if s := h.st.steward(pr.ID); s != nil {
+			p.StewardBusy, p.StewardQueued = s.State == "running", len(s.Inbox)
+			cur = h.st.stewardChat(s.Chat)
+		}
+		shown := cur
+		if chatID != "" {
+			c := h.st.stewardChat(chatID)
+			if c == nil || c.Project != pr.ID {
+				return false
+			}
+			shown, p.ChatPast = c, cur == nil || c.ID != cur.ID
+		}
+		if shown != nil {
+			sc := *shown
+			p.ChatCur = &sc
+			for _, m := range h.chatMessages(shown.ID) {
+				p.ChatMsgs = append(p.ChatMsgs, *m)
+			}
+		}
+		p.ChatTotal = len(p.ChatMsgs)
+		if !p.ChatPast && len(p.ChatMsgs) > 200 { // a past chat opened shows all of it
+			p.ChatMsgs = p.ChatMsgs[len(p.ChatMsgs)-200:]
+		}
+		p.ChatShown = len(p.ChatMsgs)
+		p.ChatList = h.chatSummaries(pr)
+	}
+	return true
 }
 
 // uiVersion tells a page whether anything changed since it last looked, and what is running

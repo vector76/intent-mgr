@@ -15,13 +15,15 @@
 </div>
 <script>
 (function () {
-  // While the run is live, fetch its new lines every two seconds.
-  var timer = setInterval(function () {
+  // While the run is live, fetch its new lines every two seconds. This runs again each time a run
+  // is opened in the right half (layout.html), so one timer at most: the last run opened's.
+  if (window.imgrRunTimer) clearInterval(window.imgrRunTimer);
+  var timer = window.imgrRunTimer = setInterval(function () {
     var info = document.getElementById("runinfo");
     if (!info || !info.dataset.live) { clearInterval(timer); return; }
     if (document.hidden) return;
     fetch("/ui/runs/" + info.dataset.run + "/lines?from=" + info.dataset.next, {cache: "no-store"})
-      .then(function (r) { return r.json(); }).then(function (d) { add(d.lines || []); info.dataset.next = d.next; if (d.ended) info.dataset.live = ""; })
+      .then(function (r) { return r.json(); }).then(function (d) { if (document.getElementById("runinfo") !== info) return; add(d.lines || []); info.dataset.next = d.next; if (d.ended) info.dataset.live = ""; })
       .catch(function () {});
   }, 2000);
   function add(lines) {
