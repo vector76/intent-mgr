@@ -21,6 +21,15 @@ func (h *Hub) model() string {
 	return h.cfg.Model
 }
 
+// maxWorkers is how many worker runs may go at once: the owner's setting, or the one imgr
+// serve was given (R-Y3DA). It only gates runs starting. Callers hold h.mu.
+func (h *Hub) maxWorkers() int {
+	if h.st.Settings.MaxWorkers > 0 {
+		return h.st.Settings.MaxWorkers
+	}
+	return h.cfg.MaxWorkers
+}
+
 // retainDays is how long ended items are kept. Callers hold h.mu.
 func (h *Hub) retainDays() int {
 	if h.st.Settings.RetainDays > 0 {
@@ -33,6 +42,13 @@ func (h *Hub) retainDays() int {
 // Only the owner reaches it: the API route is owner-only and the UI's form checks the
 // owner's token (R-T91M).
 func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw string) (string, error) {
+	return h.changeSettings(model, retain, stewardModel, steward, guardSw, "")
+}
+
+// changeSettings is ChangeSettings with the limit on worker runs at once too: a whole number
+// of 1 or more, or "default" for the one imgr serve was given (R-Y3DA).
+func (h *Hub) changeSettings(model, retain, stewardModel, steward, guardSw, maxw string) (string, error) {
+	maxw = strings.ToLower(strings.TrimSpace(maxw))
 	model, retain = strings.TrimSpace(model), strings.TrimSpace(retain)
 	stewardModel, steward = strings.TrimSpace(stewardModel), strings.ToLower(strings.TrimSpace(steward))
 	guardSw = strings.ToLower(strings.TrimSpace(guardSw))
@@ -49,6 +65,14 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw strin
 			return "", refuse(400, "retain days must be a whole number of days from 1 to 36500, not %q", retain)
 		}
 		days = n
+	}
+	var limit int
+	if maxw != "" && maxw != "default" {
+		n, err := strconv.Atoi(maxw)
+		if err != nil || n < 1 {
+			return "", refuse(400, "the limit on runs at once must be a whole number of 1 or more, not %q", maxw)
+		}
+		limit = n
 	}
 	for _, m := range []string{model, stewardModel} {
 		if strings.ContainsAny(m, " \t\r\n\"'") {
@@ -75,6 +99,12 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw strin
 	default:
 		h.st.Settings.StewardModel, changed = stewardModel, true
 	}
+	if maxw != "" && h.st.Settings.MaxWorkers != limit {
+		// Raising it starts waiting items at once; lowering it stops nothing already going.
+		h.st.Settings.MaxWorkers, changed = limit, true
+		h.st.log("", fmt.Sprintf("the owner set the limit on worker runs at once to %d", h.maxWorkers()))
+		defer h.poke()
+	}
 	if steward != "" {
 		h.st.Settings.StewardOff, changed = steward == "off", true
 	}
@@ -89,15 +119,20 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw strin
 	if h.st.Settings.Model != "" {
 		src = "set with imgr settings; 'default' goes back to " + h.cfg.Model
 	}
+	limitSrc := "the one imgr serve was given"
+	if h.st.Settings.MaxWorkers > 0 {
+		limitSrc = fmt.Sprintf("set with imgr settings; 'default' goes back to %d", h.cfg.MaxWorkers)
+	}
 	head := "Settings:"
 	if changed {
 		head = "Settings changed:"
 	}
 	return fmt.Sprintf("%s\n  worker model: %s (%s). It applies to runs that start from now on; it must support auto mode.\n"+
+		"  worker runs at once: %d (%s). Lowering it stops no run already going.\n"+
 		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.\n"+
 		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.\n"+
 		"  %s\n  %s",
-		head, h.model(), src, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText(), h.quotaStateText()), nil
+		head, h.model(), src, h.maxWorkers(), limitSrc, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText(), h.quotaStateText()), nil
 }
 
 func onOff(b bool) string {

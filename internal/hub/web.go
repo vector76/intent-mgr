@@ -111,6 +111,8 @@ type page struct {
 	DefaultModel    string
 	DigestCount     int
 	ServeModel      string
+	MaxWorkers      int // worker runs at once now (R-Y3DA)
+	ServeMaxWorkers int // the limit imgr serve was given
 	RetainDays      int
 	GuardOff        bool                        // every page says so (I-DYV8)
 	GuardSince      string                      // when it was last switched
@@ -169,7 +171,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 		return h.AddProject(r.FormValue("path"), r.FormValue("name"))
 	})
 	post("/ui/settings", func(r *http.Request) (string, error) {
-		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"), "")
+		return h.changeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"), "", r.FormValue("max_workers"))
 	})
 	post("/ui/projects/{id}/commit-per-item", func(r *http.Request) (string, error) {
 		return h.SetCommitPerItem(r.PathValue("id"), r.FormValue("commit_per_item"))
@@ -377,6 +379,7 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
+		MaxWorkers: h.maxWorkers(), ServeMaxWorkers: h.cfg.MaxWorkers,
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
 		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
 		Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL}

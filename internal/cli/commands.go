@@ -181,6 +181,7 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/settings",
 		Flags: []Flag{
 			{Name: "model", Arg: "MODEL", Desc: "the model new worker runs use (one that supports auto mode); 'default' for the one imgr serve was given"},
+			{Name: "max-workers", Arg: "N", Key: "max_workers", Desc: "how many worker runs may go at once (1 or more); 'default' for the number imgr serve was given. Raising it starts waiting items at once; lowering it stops no run already going"},
 			{Name: "retain-days", Arg: "DAYS", Key: "retain_days", Desc: "how many days after it ends a work item is deleted from the hub"},
 			{Name: "steward-model", Arg: "MODEL", Key: "steward_model", Desc: "the steward's model (one that supports auto mode); 'default' for opus"},
 			{Name: "steward", Arg: "on|off", Desc: "whether workers' questions and follow-ups go to the steward (your chat messages always do)"},

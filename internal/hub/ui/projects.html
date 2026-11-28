@@ -32,6 +32,8 @@
   <input type="hidden" name="back" value="/projects">
   <label>Worker model, for runs that start from now on (now {{.DefaultModel}}; "default" goes back to {{.ServeModel}}). It must support auto mode.</label>
   <input type="text" name="model" placeholder="{{.DefaultModel}}">
+  <label>Worker runs at once, a whole number of 1 or more (now {{.MaxWorkers}}; "default" goes back to {{.ServeMaxWorkers}}). Raising it starts waiting items at once; lowering it stops no run already going.</label>
+  <input type="text" name="max_workers" placeholder="{{.MaxWorkers}}">
   <label>Days after it ends that a work item is deleted from the hub (now {{.RetainDays}}). Items with decisions still to confirm are kept.</label>
   <input type="text" name="retain_days" placeholder="{{.RetainDays}}">
   <label>The steward's model (now {{.StewardModel}}; "default" goes back to opus). It must support auto mode.</label>

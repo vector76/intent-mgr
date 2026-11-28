@@ -162,12 +162,13 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) { return h.AddProject(c.str("path"), c.str("name")) }},
 	{"POST", "/v1/settings", "Show the hub's settings, or change them.", "owner",
 		[]Field{f("model", "string", "worker model; 'default' for the one imgr serve was given", false),
+			f("max_workers", "string", "how many worker runs may go at once (1 or more); 'default' for the number imgr serve was given", false),
 			f("retain_days", "string", "days after it ends that a work item is deleted from the hub", false),
 			f("steward_model", "string", "the steward's model; 'default' for opus", false),
 			f("steward", "string", "on or off: whether workers' questions and follow-ups go to the steward", false),
 			f("guard", "string", "on or off: the command guard, for every project and running agent", false)},
 		func(h *Hub, c *call) (string, error) {
-			return h.ChangeSettings(c.str("model"), c.str("retain_days"), c.str("steward_model"), c.str("steward"), c.str("guard"))
+			return h.changeSettings(c.str("model"), c.str("retain_days"), c.str("steward_model"), c.str("steward"), c.str("guard"), c.str("max_workers"))
 		}},
 	{"POST", "/v1/projects/{id}/settings", "Show a project's settings, or change them.", "owner",
 		[]Field{f("commit_per_item", "string", "on or off: whether each work item is committed when it is done (on by default)", false)},

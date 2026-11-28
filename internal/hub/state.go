@@ -225,6 +225,7 @@ type Settings struct {
 	StewardModel string `json:",omitempty"` // the steward's model; empty for the default
 	StewardOff   bool   `json:",omitempty"` // workers' questions and follow-ups aren't sent to the steward
 	GuardOff     bool   `json:",omitempty"` // the command guard lets every command through (R-5YFH); on by default
+	MaxWorkers   int    `json:",omitempty"` // worker runs at once (R-Y3DA); 0 for the one imgr serve was given
 	// The quota-pace throttle (quota.go, R-S53C): off by default; QuotaURL is the usage
 	// dashboard's address, empty for DefaultQuotaURL.
 	QuotaThrottle bool   `json:",omitempty"`

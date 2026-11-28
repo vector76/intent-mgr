@@ -78,13 +78,13 @@ func (h *Hub) schedule() {
 	}
 	held := h.quotaHolds()
 	for _, it := range h.st.Items {
-		if held || h.workerRuns() >= h.cfg.MaxWorkers {
+		if held || h.workerRuns() >= h.maxWorkers() {
 			break
 		}
 		if it.Status != StReady {
 			continue
 		}
-		if err := h.launch(it); err != nil {
+		if err := launchRun(h, it); err != nil {
 			it.Status, it.HoldReason = StHeld, "the run could not start: "+err.Error()
 			h.st.log(it.ID, "run could not start: "+err.Error())
 			h.changed()
@@ -92,6 +92,9 @@ func (h *Hub) schedule() {
 	}
 	h.scheduleStewards()
 }
+
+// launchRun is how the scheduler starts a run; tests replace it to stand in for claude.
+var launchRun = (*Hub).launch
 
 // workerRuns counts the live runs that hold a worker slot. Callers hold h.mu.
 func (h *Hub) workerRuns() int {

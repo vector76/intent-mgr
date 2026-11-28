@@ -78,7 +78,7 @@ func (h *Hub) activity(at time.Time) Activity {
 		}
 		return a.Running[i].Run < a.Running[j].Run
 	})
-	free := h.cfg.MaxWorkers - h.workerRuns()
+	free := h.maxWorkers() - h.workerRuns()
 	held := h.quotaHolds()
 	for _, it := range h.st.Items {
 		if it.Status != StReady {
