@@ -228,3 +228,10 @@ what workers send up, built without stopping for the owner's questions.
   from the UI; that commit lists every session that contributed to it, worked out by the
   commit task. (I-GBXE, I-JH6P)
   *Status: not yet implemented.*
+
+## Quota pace
+
+- **R-S53C** (expectation) An optional setting makes the hub hold back new runs while the
+  subscription's quota is being used ahead of a steady pace, so the owner using the same
+  subscription isn't starved. Off unless set; not a hard requirement. (I-FH1N, I-4NF9)
+  *Status: not yet implemented.*

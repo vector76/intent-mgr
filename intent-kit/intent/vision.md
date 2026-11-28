@@ -265,6 +265,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The steward can look through past chats on demand, when the owner refers to an older
   feature or chat, to see what they mean; past chats aren't loaded into its context
   automatically. (I-FEM2)
+- **Quota pace, as an option.** The hub can be set to throttle its runs when the
+  subscription's quota is being used faster than a steady pace, so the owner using the
+  same subscription isn't starved. It's an option, not a hard requirement. (I-FH1N) The
+  owner's usage dashboard already tracks the quota and offers a pace signal a process can
+  use to throttle itself (I-4NF9).
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 
