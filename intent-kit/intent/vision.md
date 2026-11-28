@@ -145,6 +145,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   not through a mechanical mechanism such as a hook. (I-MW5P, I-GH7J)
   A work item waiting for a file another worker holds shows as blocked, not running, so
   a deadlock, or a guard-stopped item holding a file that's needed, can be seen. (I-79DD)
+  To prevent deadlock, each work item first estimates which files it will touch, before
+  doing anything and before reserving any file. It then has two levels of claim: files it
+  expects to claim and files it has actually claimed. If its expected files overlap another
+  running item's, or any current reservation, it waits for those items to complete. This
+  serializes work to some degree, and that is intended. (I-76GF)
 - **A destructive-command guard, re-implemented from Jeffrey Emanuel's DCG.** As much of
   DCG as possible is re-implemented and integrated into the tool, with no hybrid of a
   separate Rust program and no outside dependency. (I-GH7J) A poor version of pattern
@@ -271,6 +276,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
+- **Expected files: the cases the estimate misses.** What an item does when it finds it
+  needs a file outside its estimate that another item expects or holds; whether a held or
+  parked item's expected files still make others wait; and whether "complete" means the
+  other item has ended or only released the overlapping files. Open (I-76GF).
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).

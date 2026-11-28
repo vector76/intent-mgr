@@ -76,6 +76,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   deadlock or a held item sitting on a needed file can be seen. (I-79DD)
   *Status: not yet implemented: the hub doesn't know when a worker is waiting for a
   file, and the item shows as running.*
+- **R-TSNS** (hard) Before doing anything, and before reserving any file, a work item
+  records an estimate of the files it expects to touch. If those overlap another running
+  item's expected or reserved files, or any current reservation, it waits for those items
+  to complete before starting. (I-76GF)
+  *Status: not yet implemented: items reserve files as they go, with no estimate.*
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
   web UI on the same API: add a work item and approve its acceptance checks, read the
   inbox, answer, review the digest of provisional decisions, follow a run, and read the
