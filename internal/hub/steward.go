@@ -348,9 +348,11 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	if len(tags) == 0 {
 		tags = []string{"chat"}
 	}
-	intentID, cerr := h.captureIntentMulti(root, session, slug, words, stamps,
+	// written and checked, but not committed: commit-docs commits it with the documents it
+	// changes, in one commit, or the hub does when the turn ends (R-B11Z)
+	intentID, path, cerr := h.writeIntent(root, session, slug, words, stamps,
 		fmt.Sprintf("hub, chat with the steward of %s, message(s) %s", p.Name, strings.Join(mids, ", ")),
-		"the steward's words that these words answer, quoted from the same chat.", strings.Join(questions, "\n\n"), tags)
+		"the steward's words that these words answer, quoted from the same chat.", strings.Join(questions, "\n\n"), tags, true)
 	if cerr != nil {
 		return "", refuse(500, "not recorded: %v", cerr)
 	}
@@ -361,11 +363,20 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 			m.IntentID = intentID
 		}
 	}
+	if path != "" {
+		if s := h.st.stewardByName(steward); s != nil {
+			s.Waiting = append(s.Waiting, path)
+		}
+	}
 	h.changed()
 	if intentID == "hub-only" {
 		return "Kept in the hub only: this project has no intent-kit.", nil
 	}
-	return fmt.Sprintf("Recorded %s as %s, the owner's words exactly. Now bring the vision and requirements up to date and commit them with imgr commit-docs.", strings.Join(mids, ", "), intentID), nil
+	if path == "" {
+		return fmt.Sprintf("Recorded %s as %s, the owner's words exactly, and committed it. Now bring the vision and requirements up to date and commit them with imgr commit-docs.", strings.Join(mids, ", "), intentID), nil
+	}
+	return fmt.Sprintf("Recorded %s as %s, the owner's words exactly. Now bring the vision and requirements up to date and commit them with imgr commit-docs: "+
+		"%s goes in the same commit. If you don't commit this turn, the hub commits %s on its own when your turn ends.", strings.Join(mids, ", "), intentID, intentID, intentID), nil
 }
 
 // ProposeItem adds a work item the steward proposes; only the owner approves its checks.
@@ -517,17 +528,15 @@ func (h *Hub) FlagItem(steward, id, reason string) (string, error) {
 	return it.ID + " flagged; the owner sees it on the item.", nil
 }
 
-// CommitDocs commits the current-view documents through the kit (entry.py docs).
+// CommitDocs commits the current-view documents through the kit (entry.py docs), with the
+// intent entries the steward captured and hasn't committed yet, in one commit (R-B11Z). Only
+// those entries go in, never other uncommitted files in the log.
 func (h *Hub) CommitDocs(steward, message string) (string, error) {
 	if strings.TrimSpace(message) == "" {
 		return "", refuse(400, "give a commit message")
 	}
 	h.mu.Lock()
-	s, p, err := h.stewardCaller(steward)
-	session := ""
-	if s != nil {
-		session = s.SessionID
-	}
+	_, p, err := h.stewardCaller(steward)
 	h.mu.Unlock()
 	if err != nil {
 		return "", err
@@ -536,11 +545,36 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 		return "", refuse(409, "this project has no intent-kit")
 	}
 	kitMu.Lock()
-	out, cerr := h.kitTool(p.Path, session, 2*time.Minute, "intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200))
-	kitMu.Unlock()
+	defer kitMu.Unlock()
+	h.mu.Lock()
+	s, _, err := h.stewardCaller(steward)
+	if err != nil {
+		h.mu.Unlock()
+		return "", err
+	}
+	session, waiting := s.SessionID, append([]string(nil), s.Waiting...)
+	h.mu.Unlock()
+	args := []string{"intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200)}
+	for _, e := range waiting {
+		args = append(args, "--entry", e)
+	}
+	if len(waiting) == 0 {
+		args = append(args, "--no-entries") // not an entry someone else left uncommitted in the log
+	}
+	out, cerr := h.kitTool(p.Path, session, 2*time.Minute, args...)
+	if cerr != nil && len(waiting) == 0 && strings.Contains(string(out), "unrecognized arguments: --no-entries") {
+		// an older kit, whose docs never takes entries
+		out, cerr = h.kitTool(p.Path, session, 2*time.Minute, args[:len(args)-1]...)
+	}
 	text := strings.TrimSpace(string(out))
 	if cerr != nil {
 		return "", refuse(500, "not committed: %s", lastLines(text+" "+cerr.Error(), 6))
+	}
+	if len(waiting) > 0 {
+		h.mu.Lock()
+		s.Waiting = withoutPaths(s.Waiting, waiting)
+		h.changed()
+		h.mu.Unlock()
 	}
 	return lastLines(text, 4), nil
 }

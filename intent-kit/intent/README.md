@@ -116,3 +116,11 @@ stays intact.
 
 After adding entries, update `vision.md` (and `intent-kit/plan/requirements.md`, if affected) so it
 shows the new current view, and commit it with `python intent-kit/tools/entry.py docs -m "..."`.
+
+To land an entry and the documents updated from it in one commit, capture with `--no-commit`
+(either tool): the entry is written and checked, and its identifier drawn and reported, but
+it isn't committed. The next `entry.py docs -m "..."` commits it with the documents, naming
+it first (`Add I-K7QM; Vision and R-...: ...`). `--entry PATH` limits that to the entries
+named, `--entries-only` commits waiting entries without the documents, and `--no-entries`
+commits the documents alone. Don't leave an entry
+uncommitted: commit it before you stop.

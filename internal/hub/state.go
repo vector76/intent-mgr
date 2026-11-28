@@ -206,6 +206,7 @@ type Steward struct {
 	Chat                                              string   `json:",omitempty"` // the current chat (chats.go); SessionID and Runs are its session's
 	Inbox                                             []string `json:",omitempty"` // what its next turn carries
 	Batch                                             []string `json:",omitempty"` // the owner's messages its running turn answers
+	Waiting                                           []string `json:",omitempty"` // intent entries it captured, not yet committed (repo-relative paths, R-B11Z)
 }
 
 // ChatMessage is one message in a project's chat: from the owner, the steward or the hub.

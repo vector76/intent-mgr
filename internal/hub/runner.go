@@ -387,11 +387,17 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	logf.Close()
 
 	h.mu.Lock()
-	session := ""
+	session, steward := "", ""
 	if r := h.st.run(runID); r != nil {
 		session = h.sessionOf(r.Worker)
+		if h.st.stewardByName(r.Worker) != nil {
+			steward = r.Worker
+		}
 	}
 	h.mu.Unlock()
+	if steward != "" {
+		h.commitWaitingEntries(steward) // what it captured and didn't commit with commit-docs (R-B11Z)
+	}
 	sweep := h.sweepRecord(root, session)
 
 	h.mu.Lock()

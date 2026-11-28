@@ -52,7 +52,8 @@ edit.
 The entry gets a new random identifier (I-K7QM) and is committed on the branch you're in
 (intent-kit/tools/entry.py), so it lands on main with the rest of that work, and is dropped
 with it if the branch never lands. Then update intent/vision.md and run
-`python intent-kit/tools/entry.py docs -m "..."`.
+`python intent-kit/tools/entry.py docs -m "..."`. With --no-commit the entry is written and
+checked but not committed, and that `docs` run commits it with the documents, in one commit.
 
 Who wrote a message. A transcript's "user" records aren't all the person's, and the tool
 errs toward listing: a message it hides can't be captured, while one it lists can be
@@ -499,6 +500,9 @@ def main():
                          "never a paraphrase. Needs --edit-note")
     ap.add_argument("--edit-note", default="", metavar="TEXT",
                     help="what was edited and why, in a few words; recorded in the entry as edits:")
+    ap.add_argument("--no-commit", action="store_true",
+                    help="write and check the entry but don't commit it: the next "
+                         "`entry.py docs` commits it with the documents, in one commit")
     from entry import add_secret_options
     add_secret_options(ap)
     a = ap.parse_args()
@@ -620,7 +624,7 @@ def main():
         return "\n".join(front) + body + "\n"
 
     from entry import add_entry
-    add_entry("intent", a.slug, render, f"Capture {{ID}}: {a.slug}", a.secrets)
+    add_entry("intent", a.slug, render, f"Capture {{ID}}: {a.slug}", a.secrets, commit=not a.no_commit)
 
 
 if __name__ == "__main__":

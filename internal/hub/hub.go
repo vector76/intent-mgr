@@ -175,9 +175,23 @@ func (h *Hub) Start() (*http.Server, error) {
 	h.url = "http://" + ln.Addr().String()
 	srv := &http.Server{Handler: h.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
-	h.wg.Add(2)
+	h.wg.Add(3)
 	go h.scheduler()
 	go h.quotaPoller()
+	go func() { // entries a steward captured before the hub stopped mid-turn (R-B11Z)
+		defer h.wg.Done()
+		h.mu.Lock()
+		var names []string
+		for _, s := range h.st.Stewards {
+			if len(s.Waiting) > 0 {
+				names = append(names, s.Name)
+			}
+		}
+		h.mu.Unlock()
+		for _, n := range names {
+			h.commitWaitingEntries(n)
+		}
+	}()
 	return srv, nil
 }
 

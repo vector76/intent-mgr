@@ -37,10 +37,20 @@ func (h *Hub) captureIntent(root, session, slug, words, at, source, contextNote,
 }
 
 // captureIntentMulti records several messages as one entry, separated as the kit's
-// extractor separates them.
+// extractor separates them, and commits it.
 func (h *Hub) captureIntentMulti(root, session, slug string, words, stamps []string, source, contextNote, context string, tags []string) (string, error) {
+	id, _, err := h.writeIntent(root, session, slug, words, stamps, source, contextNote, context, tags, false)
+	return id, err
+}
+
+// writeIntent writes the entry through the kit (entry.py intent), which draws its
+// identifier and checks it. With noCommit it is left uncommitted (entry.py intent
+// --no-commit) and its repo-relative path is returned, for commit-docs or the end of the
+// steward's turn to commit (R-B11Z); path is "" when it was committed at once, as it is
+// with a kit that has no --no-commit.
+func (h *Hub) writeIntent(root, session, slug string, words, stamps []string, source, contextNote, context string, tags []string, noCommit bool) (id, path string, err error) {
 	if !hasKit(root) {
-		return "hub-only", nil
+		return "hub-only", "", nil
 	}
 	var b strings.Builder
 	b.WriteString("---\nid: {ID}\n")
@@ -65,21 +75,29 @@ func (h *Hub) captureIntentMulti(root, session, slug string, words, stamps []str
 	}
 	draft, err := os.CreateTemp(dataPath(h.cfg.Dir), "intent-*.md")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer os.Remove(draft.Name())
 	if _, err := draft.WriteString(b.String()); err != nil {
 		draft.Close()
-		return "", err
+		return "", "", err
 	}
 	draft.Close()
 
 	kitMu.Lock()
 	defer kitMu.Unlock()
+	args := []string{filepath.Join("intent-kit", "tools", "entry.py"), "intent", "--slug", slug, "--file", draft.Name()}
+	if noCommit {
+		args = append(args, "--no-commit")
+	}
 	var out []byte
 	for attempt := 0; attempt < 3; attempt++ {
-		out, err = h.kitTool(root, session, 2*time.Minute, filepath.Join("intent-kit", "tools", "entry.py"),
-			"intent", "--slug", slug, "--file", draft.Name())
+		out, err = h.kitTool(root, session, 2*time.Minute, args...)
+		if noCommit && err != nil && strings.Contains(string(out), "unrecognized arguments: --no-commit") {
+			args, noCommit = args[:len(args)-1], false // an older kit: it commits the entry at once, as before
+			attempt--
+			continue
+		}
 		if err == nil || !strings.Contains(string(out), "index.lock") {
 			break
 		}
@@ -90,13 +108,86 @@ func (h *Hub) captureIntentMulti(root, session, slug string, words, stamps []str
 		if text == "" {
 			text = err.Error()
 		}
-		return "", errors.New("intent-kit refused the entry: " + lastLines(text, 6))
+		return "", "", errors.New("intent-kit refused the entry: " + lastLines(text, 6))
 	}
-	id := intentIDRe.FindString(text)
+	id = intentIDRe.FindString(text)
 	if id == "" {
-		return "", errors.New("intent-kit gave no entry identifier: " + lastLines(text, 4))
+		return "", "", errors.New("intent-kit gave no entry identifier: " + lastLines(text, 4))
 	}
-	return id, nil
+	if m := wroteEntryRe.FindStringSubmatch(text); noCommit && m != nil {
+		path = m[1]
+	}
+	return id, path, nil
+}
+
+// wroteEntryRe finds the entry entry.py intent --no-commit wrote and left uncommitted.
+var wroteEntryRe = regexp.MustCompile(`\bwrote (\S+\.md) \(I-[0-9A-Z]{4}\), not committed`)
+
+// commitWaitingEntries commits the intent entries the steward captured and hasn't yet
+// committed with commit-docs, alone (entry.py docs --entries-only), so the owner's words are
+// never left uncommitted after its turn (R-B11Z). Only those entries go in the commit,
+// never other uncommitted files in the checkout. If the commit fails, they stay waiting
+// and the chat says so; the next commit-docs or turn end tries again.
+func (h *Hub) commitWaitingEntries(steward string) {
+	kitMu.Lock()
+	defer kitMu.Unlock()
+	h.mu.Lock()
+	s := h.st.stewardByName(steward)
+	var p *Project
+	if s != nil {
+		p = h.st.project(s.Project)
+	}
+	if s == nil || p == nil || len(s.Waiting) == 0 {
+		h.mu.Unlock()
+		return
+	}
+	waiting, session, root := append([]string(nil), s.Waiting...), s.SessionID, p.Path
+	h.mu.Unlock()
+
+	args := []string{"intent-kit/tools/entry.py", "docs", "--entries-only"}
+	for _, e := range waiting {
+		args = append(args, "--entry", e)
+	}
+	out, err := h.kitTool(root, session, 2*time.Minute, args...)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err != nil {
+		h.addChat(s.Project, "hub", fmt.Sprintf("The owner's words in %s are written but could not be committed: %s. "+
+			"The hub tries again at the next imgr commit-docs or the end of the steward's next turn.",
+			strings.Join(entryIDs(waiting), ", "), lastLines(strings.TrimSpace(string(out))+" "+err.Error(), 4)), "")
+		h.changed()
+		return
+	}
+	s.Waiting = withoutPaths(s.Waiting, waiting)
+	h.changed()
+}
+
+// entryIDs are the identifiers in entries' file names.
+func entryIDs(paths []string) []string {
+	var ids []string
+	for _, p := range paths {
+		if id := intentIDRe.FindString(filepath.Base(p)); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func withoutPaths(list, drop []string) []string {
+	var out []string
+	for _, x := range list {
+		keep := true
+		for _, d := range drop {
+			if x == d {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // sweepRecord copies the project's session transcripts, the worker's included, into the

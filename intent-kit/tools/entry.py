@@ -4,9 +4,9 @@ on the branch you're working on.
 
   python intent-kit/tools/entry.py decision   --slug short-name --file draft.md [-m "subject"]
   python intent-kit/tools/entry.py lesson     --slug short-name --file draft.md [-m "subject"]
-  python intent-kit/tools/entry.py intent     --slug short-name --file draft.md [-m "subject"]
+  python intent-kit/tools/entry.py intent     --slug short-name --file draft.md [-m "subject"] [--no-commit]
   python intent-kit/tools/entry.py research | concept | experiment ...   (when those layers are on)
-  python intent-kit/tools/entry.py docs -m "what changed"
+  python intent-kit/tools/entry.py docs -m "what changed" [--entry PATH ... | --entries-only | --no-entries]
   python intent-kit/tools/entry.py id R       a new identifier, for a requirement written by hand
 
 A change is its intent, its spec and its code together, so everything here stays on the
@@ -42,6 +42,15 @@ agreed to it) and a lesson `found_by:` (who found the problem) in its front matt
 
 `docs` commits the current-view documents (intent/vision.md, everything under plan/,
 CLAUDE.md, config.json and METHOD-RULES.md), and nothing else, on this branch.
+
+One commit for an intent entry and the documents updated from it: `intent --no-commit`
+(and extract_human_messages.py --no-commit) writes and checks the entry, draws and reports
+its identifier, and leaves it uncommitted. The next `docs` commits every new, uncommitted
+intent entry with the documents, naming the entries first ("Add I-K7QM; Vision and R-...:
+..."). `--entry PATH` (repeatable) limits that to the entries named, so no one else's
+uncommitted file goes in, `--entries-only` commits the waiting entries without the
+documents (no -m needed), and `--no-entries` commits the documents alone. Without
+--no-commit an entry is committed at once, as before.
 
 Managed by intent-kit.
 """
@@ -126,9 +135,11 @@ def entry_path(kind: str, eid: str, slug: str) -> str:
     return f"{folder}/{eid}-{slug}/README.md" if is_dir else f"{folder}/{eid}-{slug}.md"
 
 
-def add_entry(kind: str, slug: str, render, subject: str | None = None, secrets: str = "stop") -> str:
+def add_entry(kind: str, slug: str, render, subject: str | None = None, secrets: str = "stop",
+              commit: bool = True) -> str:
     """render(id) -> file text. Commits the new entry on this branch; returns its repo-relative path.
-    secrets: what to do with likely secrets in it ("stop", "redact" or "keep")."""
+    secrets: what to do with likely secrets in it ("stop", "redact" or "keep"). commit=False
+    writes and checks it but leaves it uncommitted, for `docs` to commit with the documents."""
     if kind not in kinds():
         fail(f"unknown kind {kind!r} (layers not enabled in {CONFIG_NAME}?)")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
@@ -142,6 +153,9 @@ def add_entry(kind: str, slug: str, render, subject: str | None = None, secrets:
         fail(f"{rel} already exists")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(text, encoding="utf-8", newline="\n")
+    if not commit:
+        print(f"{TOOL}: wrote {rel} ({eid}), not committed: `entry.py docs` commits it with the documents")
+        return rel
     msg = with_trailer((subject or f"Add {eid}: {slug}").replace("{ID}", eid))
     r = g_retry("add", "--", rel)
     if r.returncode == 0:
@@ -159,30 +173,97 @@ def doc_pathspecs(cwd) -> list[str]:
     return [d for d in DOCS if (Path(cwd) / d).exists() or g("ls-files", "--", d, cwd=cwd).stdout.strip()]
 
 
-def commit_docs(subject: str | None, secrets: str = "stop"):
-    specs = doc_pathspecs(REPO)
+def entry_id(rel: str) -> str:
+    """The identifier an intent entry's file name gives it, or ""."""
+    prefix = kinds()["intent"][1]
+    m = re.match(rf"({prefix}-[0-9A-Z]{{4}})-[a-z0-9][a-z0-9-]*\.md$", Path(rel).name)
+    return m.group(1) if m else ""
+
+
+def waiting_entries(named: list[str] | None) -> list[str]:
+    """The new intent entries not yet committed (written with --no-commit), repo-relative:
+    the ones named (any already committed are skipped), or else every one in the log."""
+    folder = kinds()["intent"][0]
+    if named is None:
+        lines = g("status", "--porcelain", "-uall", "--", folder).stdout.splitlines()
+        named = [ln[3:].strip().strip('"') for ln in lines if ln[:2] in ("??", "A ")]
+    out = []
+    for n in named:
+        p = Path(n)
+        if p.is_absolute():
+            try:
+                p = p.resolve().relative_to(REPO)
+            except ValueError:
+                fail(f"{n} isn't in this checkout")
+        rel = p.as_posix()
+        if not rel.startswith(folder + "/") or not entry_id(rel):
+            fail(f"{n} isn't an intent entry ({folder}/I-XXXX-slug.md)")
+        if g("cat-file", "-e", f"HEAD:{rel}", check=False).returncode == 0:
+            continue  # committed already
+        if not (REPO / rel).is_file():
+            fail(f"{rel} doesn't exist")
+        fm = front_matter((REPO / rel).read_text(encoding="utf-8"))
+        if not re.search(rf"(?m)^id:\s*{entry_id(rel)}\s*$", fm):
+            fail(f"{rel}: its front matter's id: doesn't match its file name")
+        if not re.search(r"(?m)^author:\s*\S", fm):
+            fail(f"{rel} doesn't name its author:")
+        if rel not in out:
+            out.append(rel)
+    return out
+
+
+def commit_docs(subject: str | None, secrets: str = "stop", entries: list[str] | None = None,
+                entries_only: bool = False):
+    """Commit the current-view documents, with the new intent entries still waiting to be
+    committed (those named in entries, or all of them) in the same commit. entries_only
+    commits the entries alone."""
+    specs = [] if entries_only else doc_pathspecs(REPO)
     changed = g("status", "--porcelain", "-uall", "--", *specs).stdout.strip() if specs else ""
-    if not changed:
-        print(f"{TOOL}: no document changes")
+    waiting = waiting_entries(entries)
+    if not changed and not waiting:
+        print(f"{TOOL}: " + ("no intent entries waiting" if entries_only else "no document changes"))
         return
-    if not subject:
+    if changed and not subject:
         fail("say what changed with -m")
+    if not changed:
+        specs, subject = [], None  # only entries: -m says what changed in documents that didn't
+    ids = [entry_id(e) for e in waiting]
+    if waiting and subject:
+        subject = f"Add {', '.join(ids)}; {subject}"
+    elif len(waiting) == 1:
+        subject = f"Add {ids[0]}: {Path(waiting[0]).stem[len(ids[0]) + 1:]}"
+    elif waiting:
+        subject = f"Add {', '.join(ids)}"
     branch = on_a_branch()
-    r = g_retry("add", "-A", "--", *specs)
+    paths = [*specs, *waiting]
+    for args in ([["add", "-A", "--", *specs]] if specs else []) + ([["add", "--", *waiting]] if waiting else []):
+        r = g_retry(*args)
+        if r.returncode != 0:
+            g("reset", "-q", "--", *paths, check=False)
+            fail(r.stderr.strip())
+    def added(*where):
+        return "\n".join(ln[1:] for ln in g("diff", "--cached", "-U0", "--", *where).stdout.splitlines()
+                         if ln.startswith("+") and not ln.startswith("+++"))
+    in_docs = secrets_in(added(*specs)) if secrets != "keep" and specs else []
+    in_entries = secrets_in(added(*waiting)) if secrets != "keep" and waiting else []
+    if in_docs or in_entries:
+        g("reset", "-q", "--", *paths, check=False)
+        if in_docs:
+            fail(f"the documents would gain {len(in_docs)} possible secret(s): {found_list(in_docs)}. " + SECRET_ADVICE
+                 + "If they are secrets, edit them out (and have them revoked or changed). "
+                 "If they aren't, run again with --keep-secrets.")
+        fail(f"the waiting intent entries hold {len(in_entries)} possible secret(s): {found_list(in_entries)}. "
+             + SECRET_ADVICE + "An intent entry is never edited. If the owner said to keep them when it was "
+             "captured, or they aren't secrets, run again with --keep-secrets; if they are secrets, remove the "
+             "uncommitted entry and capture it again with --redact-secrets (and have them revoked or changed).")
+    r = g_retry("commit", "-q", "-F", "-", "--", *paths, input=with_trailer(subject))  # only these, whatever else is staged
     if r.returncode != 0:
-        fail(r.stderr.strip())
-    added = "\n".join(ln[1:] for ln in g("diff", "--cached", "-U0", "--", *specs).stdout.splitlines()
-                      if ln.startswith("+") and not ln.startswith("+++"))
-    found = secrets_in(added) if secrets != "keep" else []
-    if found:
-        g("reset", "-q", "--", *specs, check=False)
-        fail(f"the documents would gain {len(found)} possible secret(s): {found_list(found)}. " + SECRET_ADVICE
-             + "If they are secrets, edit them out (and have them revoked or changed). "
-             "If they aren't, run again with --keep-secrets.")
-    r = g_retry("commit", "-q", "-F", "-", "--", *specs, input=with_trailer(subject))
-    if r.returncode != 0:
+        if waiting:
+            g("reset", "-q", "--", *waiting, check=False)
         fail(f"commit on {branch}:\n{r.stderr.strip() or r.stdout.strip()}")
-    print(f"{TOOL}: committed the documents on {branch}{where_it_lands(branch)}")
+    sha = g("rev-parse", "--short=9", "HEAD").stdout.strip()
+    what = " and ".join(x for x in (", ".join(ids), "the documents" if specs else "") if x)
+    print(f"{TOOL}: committed {what} on {branch} ({sha}){where_it_lands(branch)}")
 
 
 def add_secret_options(ap):
@@ -235,12 +316,28 @@ def main():
     ap.add_argument("--slug")
     ap.add_argument("--file", help="draft with {ID} where the identifier goes")
     ap.add_argument("-m", "--message", help="commit subject; {ID} is filled in")
+    ap.add_argument("--no-commit", action="store_true",
+                    help="intent: write and check the entry, but leave it for `docs` to commit with the documents")
+    ap.add_argument("--entry", action="append", metavar="PATH",
+                    help="docs: commit only these waiting intent entries (default: every one waiting)")
+    ap.add_argument("--entries-only", action="store_true",
+                    help="docs: commit the waiting intent entries, not the documents")
+    ap.add_argument("--no-entries", action="store_true",
+                    help="docs: commit the documents only, leaving any waiting intent entries out")
     add_secret_options(ap)
     a = ap.parse_args()
     if a.kind == "docs":
         if a.secrets == "redact":
             fail("--redact-secrets is for entries; edit a secret out of a document yourself")
-        return commit_docs(a.message, a.secrets)
+        if a.no_commit:
+            fail("--no-commit is for intent entries")
+        if a.no_entries and (a.entry or a.entries_only):
+            fail("--no-entries leaves the entries out; --entry and --entries-only put them in")
+        return commit_docs(a.message, a.secrets, [] if a.no_entries else a.entry, a.entries_only)
+    if a.entry or a.entries_only or a.no_entries:
+        fail("--entry, --entries-only and --no-entries are for docs")
+    if a.no_commit and a.kind != "intent":
+        fail("--no-commit is for intent entries")
     if not (a.slug and a.file):
         fail("an entry needs --slug and --file")
     draft = Path(a.file).read_text(encoding="utf-8")
@@ -248,7 +345,7 @@ def main():
         fail("the draft has no {ID} placeholder")
     draft = with_attribution(a.kind, draft)
     add_entry(a.kind, a.slug, lambda eid: draft.replace("{ID}", eid), a.message or f"Add {{ID}}: {a.slug}",
-              a.secrets)
+              a.secrets, commit=not a.no_commit)
 
 
 if __name__ == "__main__":

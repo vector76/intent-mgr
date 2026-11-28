@@ -120,7 +120,9 @@ var Commands = []Command{
 			{Name: "tags", Arg: "TAGS", List: true, Desc: "tags, comma-separated"},
 		},
 		Notes: "The hub writes the entry from the owner's stored words; you never retype them.\n" +
-			"Capture only messages that state, refine or change what is wanted."},
+			"Capture only messages that state, refine or change what is wanted.\n" +
+			"The entry isn't committed yet: your next commit-docs commits it with the documents, in one commit.\n" +
+			"If you don't run commit-docs this turn, the hub commits the entry on its own when your turn ends."},
 	{Name: "propose-item", Role: "steward", Summary: "Propose a work item; the owner approves its acceptance checks before work starts.",
 		Method: "POST", Path: "/v1/items/propose", Positional: "[GOAL]", TextField: "goal",
 		Flags: []Flag{
@@ -141,7 +143,9 @@ var Commands = []Command{
 	{Name: "flag-item", Role: "steward", Summary: "Flag a work item that new intent touches, saying how.",
 		Method: "POST", Path: "/v1/items/{id}/flag", Positional: "ITEM [REASON]", IDParam: true, TextField: "reason"},
 	{Name: "commit-docs", Role: "steward", Summary: "Commit the vision, requirements and decisions you changed (through intent-kit).",
-		Method: "POST", Path: "/v1/commit-docs", Positional: "[MESSAGE]", TextField: "message"},
+		Method: "POST", Path: "/v1/commit-docs", Positional: "[MESSAGE]", TextField: "message",
+		Notes: "The intent entries you captured and haven't committed go in the same commit, named first\n" +
+			"(\"Add I-K7QM; Vision and R-...: ...\"). Say only what changed in the documents."},
 
 	// --- for the owner -----------------------------------------------------------------
 	{Name: "chat", Role: "owner", Summary: "Talk to a project's steward; waits for its reply.",
