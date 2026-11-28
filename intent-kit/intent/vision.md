@@ -298,19 +298,21 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   feature or chat, to see what they mean; past chats aren't loaded into its context
   automatically. (I-FEM2)
 - **Quota pace, as an option.** The hub can be set to throttle its runs when the
-  subscription's quota is being used faster than a steady pace, so the owner using the
+  subscription's quota is being used beyond the owner's allowance, so the owner using the
   same subscription isn't starved. It's an option, not a hard requirement. (I-FH1N) The
-  owner's usage dashboard already tracks the quota and offers a pace signal a process can
-  use to throttle itself (I-4NF9). The hub asks the dashboard rather than tracking the
-  quota itself, and follows the dashboard's own verdict, its slack release: when the
-  dashboard allows slack release, the hub isn't throttled. (I-EHCG) Ahead of pace, new worker runs and an item's code-review turn wait; runs
-  already going finish, and the steward's turns are never held back. Commits always go
-  through whatever the pace, because they're cheap and should be fairly eager. (I-7EDS)
-  A worker's resume after the owner answers its question goes through too, as if the task
-  were simply continuing: tasks aren't stopped mid-work for the quota, and a bit of
-  overrun is expected. (I-YF83) If the dashboard isn't running, nothing is
-  throttled. An icon at the upper right, perhaps 🪫, shows when throttling is in effect.
-  (I-BR2R)
+  owner's usage dashboard already tracks the quota and offers a signal a process can use
+  to throttle itself (I-4NF9). The hub asks the dashboard rather than tracking the quota
+  itself, and follows the dashboard's own verdict, its slack release: "yes" means not
+  throttled, "no" means new runs are held back. (I-EHCG, I-QGG7) What counts is the
+  allowance the dashboard shows as its green zone, which the owner configures and which
+  may allow a nonlinear amount of use, not the linear pace of its dashed line. (I-QGG7)
+  While throttled, new worker runs and an item's code-review turn wait; runs already
+  going finish, and the steward's turns are never held back. Commits always go through,
+  because they're cheap and should be fairly eager. (I-7EDS) A worker's resume after the
+  owner answers its question goes through too, as if the task were simply continuing:
+  tasks aren't stopped mid-work for the quota, and a bit of overrun is expected. (I-YF83)
+  If the dashboard isn't running, nothing is throttled. An icon at the upper right,
+  perhaps 🪫, shows when throttling is in effect. (I-BR2R)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 
