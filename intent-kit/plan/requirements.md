@@ -83,7 +83,8 @@ what workers send up, built without stopping for the owner's questions.
 - **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC, I-HHXT)
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
   binary, with no separate program, and is installed as a PreToolUse hook on the hub's
-  workers. (I-DYV8, I-GH7J, I-EFZ4, I-5DAC)
+  workers. Its rules and code stay under DCG's licence, rider included. (I-DYV8, I-GH7J,
+  I-EFZ4, I-5DAC, I-NDC3, I-9VVC)
 - **R-ANHM** (hard) The guard fails closed: a command it can't analyze, or an error of its
   own, blocks the command. (I-DYV8, I-5DAC)
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
