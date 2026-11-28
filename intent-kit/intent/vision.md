@@ -173,7 +173,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
-  continues on its work item. (I-Z63A)
+  continues on its work item. (I-Z63A) Whether the agent stops depends on the choice: one
+  that others will build on, or that destroys data, stops it until the owner answers;
+  small internal choices are decided provisionally, for the owner to confirm later.
+  (I-4XFH)
 - **Reviewing behavior, not code.** In the best case the owner only reviews behavior:
   reading a short summary report of how well the implementation went, and using it to
   decide whether to push or hand off to more scrutiny. (I-NY4J)
@@ -215,8 +218,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
   dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
-  design 4.7). The owner has not yet chosen whether a choice others will build on stops
-  the worker or is decided provisionally and confirmed later.
+  design 4.7).
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
 - **A guest session's identity.** How an outside Claude Code session gets a stable
