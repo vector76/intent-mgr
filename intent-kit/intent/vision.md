@@ -116,7 +116,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   call the hub's operations directly rather than through the REST API. (I-HHXT)
   The web UI has a light mode and a dark mode, and a switch that overrides the operating
   system's setting, so either mode can be viewed whatever the system is set to. (I-7XDT,
-  I-1PDX)
+  I-1PDX) The switch shows icons, ☀️ for light, 🌙 for dark and 🖥️ for following the
+  system, in keeping with the other icons at the upper right. (I-Z5K4)
   The navigation stays within reach on every page, as a sidebar or a bar fixed at the
   top, so moving between the steward chat and the inbox and work items doesn't mean
   scrolling back up a long chat. (I-QHX4)

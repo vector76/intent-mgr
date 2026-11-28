@@ -95,9 +95,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   *Status: partly built: the UI follows a run live, while `imgr run` shows it once.*
 - **R-FQ25** (target) The web UI has a light mode and a dark mode, and every part of it
   is readable in both. A switch in the UI chooses light, dark or the operating system's
-  setting, overriding the system, and the browser remembers the choice. (I-7XDT, I-1PDX)
-  *Status: partly built: the UI follows the operating system's setting, but some status
-  labels keep their light-mode colours in dark mode, and there is no switch.*
+  setting, overriding the system, and the browser remembers the choice. The switch's
+  choices are icons: ☀️ light, 🌙 dark, 🖥️ follow the system. (I-7XDT, I-1PDX, I-Z5K4)
+  *Status: partly built: the switch exists but its choices are the words Light, Dark and Follow system.*
 - **R-N8PX** (target) Every page of the web UI shows whether any Claude run (a worker's or
   the steward's) is going on, so the owner can tell whether the hub is safe to stop and
   restart. (I-HCAP)
