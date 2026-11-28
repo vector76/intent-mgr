@@ -230,6 +230,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   intent entries. It proposes work items and their acceptance checks. (I-5DAC)
   The owner can paste images into the chat's text box, and they reach the steward.
   (I-GY1Z)
+  The owner can start a fresh chat with the steward, to save the steward's context. Past
+  chats go to a list where they can be read and resumed. (I-GVWH)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 
