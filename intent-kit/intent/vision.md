@@ -138,7 +138,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   DCG as possible is re-implemented and integrated into the tool, with no hybrid of a
   separate Rust program and no outside dependency. (I-GH7J) A poor version of pattern
   matching is not wanted: a guard that implies safety that isn't there can make the whole
-  system less safe. (I-DYV8) DCG's license is treated as MIT. (I-EFZ4) N-0TBB describes
+  system less safe. (I-DYV8) DCG's license is treated as MIT. (I-EFZ4) Its rider is read as
+  aimed at AI labs building DCG's ideas into their own products, not at a third party using
+  Claude Code for their own tool. (I-NDC3) N-0TBB describes
   DCG.
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
