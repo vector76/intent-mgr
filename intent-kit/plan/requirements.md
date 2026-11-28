@@ -79,7 +79,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-TSNS** (hard) Before doing anything, and before reserving any file, a work item
   records an estimate of the files it expects to touch. If those overlap another running
   item's expected or reserved files, or any current reservation, it waits for those items
-  to complete before starting. (I-76GF)
+  to complete before starting; the first approved goes first. "Complete" means ended
+  (done, stopped or failed), and a held or parked item's expected files still count. A file
+  found later outside the estimate is added if no one else expects or holds it; otherwise
+  the item waits only if that makes no cycle, and is held for the owner if it would.
+  (I-76GF, I-CRHT)
   *Status: not yet implemented: items reserve files as they go, with no estimate.*
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
   web UI on the same API: add a work item and approve its acceptance checks, read the
