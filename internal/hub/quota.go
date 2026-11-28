@@ -22,7 +22,7 @@ import (
 // verdict, nothing is held.
 
 // DefaultQuotaURL is the dashboard's address when the owner hasn't set one.
-const DefaultQuotaURL = "http://127.0.0.1:27899"
+const DefaultQuotaURL = "http://127.0.0.1:27812"
 
 // quotaPoll is how often the hub asks the dashboard, unless Config.QuotaPoll says otherwise.
 const quotaPoll = 20 * time.Second

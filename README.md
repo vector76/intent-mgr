@@ -38,9 +38,10 @@ One binary, `imgr`, is both the hub and its command-line client.
   The guard's rules and code are under DCG's licence, rider included
   (`internal/guard/dcg/LICENSE` and `NOTICE.md`), not this repository's.
 - **The quota-pace throttle** (off unless you turn it on, under *Projects & settings*):
-  while the usage dashboard (cc_usage_dashboard, `GET /slack`, by default at
-  `http://127.0.0.1:27899`) reports the 5-hour session or the weekly window ahead of a
-  steady pace, work items that would start wait, and start on their own once neither is.
+  the hub follows the usage dashboard's slack-release verdict (cc_usage_dashboard,
+  `release_recommended` from its `GET /slack`, by default at `http://127.0.0.1:27812`).
+  While the dashboard doesn't recommend slack release, work items that would start wait,
+  and start on their own once it does.
   Runs already going carry on and the steward is never held back; if the dashboard can't
   be reached, nothing is held back. A 🪫 in the header shows while it holds runs back.
 

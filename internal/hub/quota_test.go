@@ -152,10 +152,10 @@ func TestQuotaSettingsPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.st.Settings.QuotaThrottle || h.quotaURL() != "http://127.0.0.1:27899" {
+	if h.st.Settings.QuotaThrottle || h.quotaURL() != "http://127.0.0.1:27812" {
 		t.Fatalf("defaults: %+v %s", h.st.Settings, h.quotaURL())
 	}
-	if out, _ := h.ChangeSettings("", "", "", "", ""); !strings.Contains(out, "quota-pace throttle: off (usage dashboard at http://127.0.0.1:27899)") {
+	if out, _ := h.ChangeSettings("", "", "", "", ""); !strings.Contains(out, "quota-pace throttle: off (usage dashboard at http://127.0.0.1:27812)") {
 		t.Errorf("settings text: %s", out)
 	}
 	if _, err := h.ChangeQuota("sometimes", ""); err == nil {
@@ -186,7 +186,7 @@ func TestQuotaSettingsPersist(t *testing.T) {
 func TestQuotaSettingsPage(t *testing.T) {
 	th := newQuotaHub(t, "noreport")
 	page := th.quotaPage("/projects")
-	if !strings.Contains(page, `action="/ui/quota"`) || !strings.Contains(page, "now http://127.0.0.1:27899") ||
+	if !strings.Contains(page, `action="/ui/quota"`) || !strings.Contains(page, "now http://127.0.0.1:27812") ||
 		!strings.Contains(page, `<option value="">off (unchanged)</option>`) {
 		t.Fatalf("the settings page lacks the throttle's form or its defaults")
 	}
