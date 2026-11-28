@@ -116,6 +116,12 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-57QK** (expectation) The hub listens on localhost only and needs no login. (I-PKWE,
   founding design 4.10 and section 7)
   *Status: built.*
+- **R-G1CD** (hard) The owner's authority reaches the browser through a link the hub
+  prints when it starts; opening it sets a cookie, and no password or token is typed.
+  The hub writes the owner's token to no file, so an agent on the machine can't read it
+  and act as the owner. Agents reading the browser's cookie store, console output or the
+  hub process are out of scope. (I-FEZJ, I-1RZ7)
+  *Status: not yet implemented: the owner's token is written to hub.json in the data folder, and the UI's forms take no token.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely: a work item that has
   ended is deleted from it, with its runs, questions, decisions and history, a set time
   after it ends, unless decisions made in it still wait for the owner to confirm them

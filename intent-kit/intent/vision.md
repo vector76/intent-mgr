@@ -230,6 +230,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## The owner's part
 
+- **The owner's authority.** The browser gets it from a link the hub prints when it
+  starts, held as a cookie, with no extra password or token to type (I-FEZJ). The hub
+  writes the owner's token to no file, so an agent on the machine can't pick it up and
+  act as the owner. That is protection enough: the hub doesn't guard against agents
+  reading the browser's cookie store, captured console output or the hub process, and
+  doesn't run agents as another user or add command-guard rules for it. (I-1RZ7)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
@@ -313,12 +319,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **Keeping the owner's authority from the agents.** The browser gets the owner's
-  authority from a link the hub prints when it starts, with no extra password or token
-  to type (I-FEZJ). Agents run as the same user on the same machine, so whatever the hub
-  stores where the owner's client can read it, an agent can read too: today the owner's
-  token sits in the hub's data folder. How far the hub should go to keep it from them
-  (not writing it to disk, the command guard, running agents as another user) is open.
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).
