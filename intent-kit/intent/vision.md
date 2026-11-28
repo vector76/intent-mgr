@@ -170,7 +170,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   item. (I-5DAC, I-9VVC) N-0TBB describes DCG. A switch on the settings page turns the
   guard on or off for every project, taking effect immediately if possible. (I-GEAK)
   Every page shows the guard's state as a padlock at the upper right, next to the robot:
-  locked on green when the guard is on, unlocked on red when it is off. (I-R2F1)
+  locked on green when the guard is on, unlocked on dark red when it is off, the same dark
+  red in the light and dark themes. (I-R2F1, I-J843)
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
   the project level, and that is this tool's posture. (I-XHX9, I-GH7J)
