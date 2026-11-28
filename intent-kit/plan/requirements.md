@@ -58,3 +58,34 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   after it ends. The time is the owner's to set; the default is a provisional choice (D-5J0K). (I-HHXT)
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
+
+## Milestone 2: the steward chat and the command guard
+
+Scope agreed in I-5DAC: the steward chat, the command guard, and the steward handling
+what workers send up, built without stopping for the owner's questions.
+
+- **R-V2RN** (hard) The owner talks to one steward per project, in a chat in the UI and
+  with `imgr chat`. (I-5DAC, I-ANND)
+- **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
+  intent entry made from chat is written by the hub from those stored words, never
+  retyped by the steward; the steward only chooses which messages state, refine or
+  change intent, and which of its own words they answer. (I-5DAC, I-VE32)
+- **R-5PVE** (target) The steward keeps the vision, requirements and decisions current
+  and commits them through the kit's tools. It never edits an intent entry. (I-5DAC)
+- **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
+  owner approves the checks. (I-5DAC, I-NY4J)
+- **R-PW58** (target) The steward handles what workers send up: a proposed follow-up
+  becomes a proposed work item or is set aside with a reason; a question that repeats
+  another is merged with it so one answer reaches both workers; a question can carry the
+  steward's restatement in the owner's terms beside the worker's own words; and each
+  answer the owner gives is passed to the steward to bring the projections up to date.
+  (I-5DAC, I-Z63A)
+- **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC, I-HHXT)
+- **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
+  binary, with no separate program, and is installed as a PreToolUse hook on the hub's
+  workers. (I-DYV8, I-GH7J, I-EFZ4, I-5DAC)
+- **R-ANHM** (hard) The guard fails closed: a command it can't analyze, or an error of its
+  own, blocks the command. (I-DYV8, I-5DAC)
+- **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
+  to do instead, the item is held for the owner when the run ends, and nothing is
+  retried on its own. (I-H7N9, I-5DAC)
