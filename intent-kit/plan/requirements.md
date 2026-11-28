@@ -116,6 +116,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-57QK** (expectation) The hub listens on localhost only and needs no login. (I-PKWE,
   founding design 4.10 and section 7)
   *Status: built.*
+- **R-SK68** (target) UI pages update live while the owner is typing: an update shows
+  without waiting for the owner to finish, and leaves the text being typed, the cursor
+  and attached images as they were. If the number of open tabs would degrade the UI,
+  the UI warns the owner to close some rather than degrading silently. (I-5JSM)
+  *Status: partly built: while any text box holds text the page doesn't update and shows "Updated. Reload", and reloading loses the draft and its images.*
 - **R-G1CD** (hard) The owner's authority reaches the browser through a link the hub
   prints when it starts; opening it sets a cookie, and no password or token is typed.
   The hub writes the owner's token to no file, so an agent on the machine can't read it

@@ -120,6 +120,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The navigation stays within reach on every page, as a sidebar or a bar fixed at the
   top, so moving between the steward chat and the inbox and work items doesn't mean
   scrolling back up a long chat. (I-QHX4)
+  Pages update live without interrupting the owner: an update doesn't wait for the owner
+  to stop typing, and doesn't disturb what they're typing or the images they've
+  attached. The owner doesn't expect many tabs to be open, so a held-open connection per
+  tab may be fine; if too many tabs would degrade the UI, a warning to close some is
+  better than poor behaviour with no visible reason. (I-5JSM)
   An indicator in the UI, perhaps a robot icon at the upper right, shows whether any
   Claude run is going on, and so whether the hub is safe to stop and restart. (I-HCAP)
   The form for adding a work item, on the inbox and work page, is collapsible and
