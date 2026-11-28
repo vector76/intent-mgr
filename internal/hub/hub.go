@@ -412,6 +412,13 @@ func (h *Hub) StopItem(id string) (string, error) {
 	if it.Ended() {
 		return "", refuse(409, "%s has already ended (%s)", it.ID, it.Status)
 	}
+	if it.Status == StProposed {
+		// It never started: stopping it drops it (R-YHG0); the steward hears, since it may
+		// have proposed it.
+		h.dropItem(it, "dropped by the owner")
+		h.notifySteward(it.Project, fmt.Sprintf("The owner dropped work item %s (%s) before approving its checks. No worker starts for it.", it.ID, it.Title), true)
+		return fmt.Sprintf("%s dropped. No worker starts for it.", it.ID), nil
+	}
 	for _, p := range h.procs {
 		if p.item == it.ID {
 			p.stopped = true

@@ -39,6 +39,7 @@ type call struct {
 
 func (c *call) str(k string) string { s, _ := c.body[k].(string); return s }
 func (c *call) flag(k string) bool  { b, _ := c.body[k].(bool); return b }
+func (c *call) has(k string) bool   { _, ok := c.body[k]; return ok }
 func (c *call) list(k string) []string {
 	var out []string
 	for _, v := range anyList(c.body[k]) {
@@ -114,6 +115,27 @@ var Routes = []Route{
 			return h.ProposeItem(c.worker, NewItem{Title: c.str("title"), Goal: c.str("goal"), Checks: c.str("checks"),
 				Model: c.str("model"), Cites: c.list("cites")}, c.str("followup"))
 		}},
+	{"POST", "/v1/items/{id}/revise", "Change a proposed item's title, goal or checks, before the owner approves them.", "steward",
+		[]Field{f("title", "string", "the new title", false), f("goal", "string", "the new goal (empty or left out: unchanged)", false),
+			f("checks", "string", "the new acceptance checks", false)},
+		func(h *Hub, c *call) (string, error) {
+			var rev Revision
+			if c.has("title") {
+				v := c.str("title")
+				rev.Title = &v
+			}
+			if v := c.str("goal"); v != "" {
+				rev.Goal = &v
+			}
+			if c.has("checks") {
+				v := c.str("checks")
+				rev.Checks = &v
+			}
+			return h.ReviseItem(c.worker, c.id, rev)
+		}},
+	{"POST", "/v1/items/{id}/drop", "Drop a proposed item, with a reason; no worker starts for it.", "steward",
+		[]Field{f("reason", "string", "why it is dropped", true)},
+		func(h *Hub, c *call) (string, error) { return h.DropItem(c.worker, c.id, c.str("reason")) }},
 	{"POST", "/v1/followups/{id}/set-aside", "Set a proposed follow-up aside, with a reason.", "steward",
 		[]Field{f("reason", "string", "why", true)},
 		func(h *Hub, c *call) (string, error) { return h.SetAside(c.worker, c.id, c.str("reason")) }},

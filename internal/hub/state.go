@@ -24,6 +24,7 @@ const (
 	StDone     = "done"
 	StFailed   = "failed"
 	StStopped  = "stopped" // the owner stopped it
+	StDropped  = "dropped" // dropped while proposed, before its checks were approved (revise.go)
 )
 
 // Worker states.
@@ -108,7 +109,7 @@ type Item struct {
 func (it *Item) isCommitTask() bool { return it.CommitTask || len(it.CommitFor) > 0 }
 
 func (it *Item) Ended() bool {
-	return it.Status == StDone || it.Status == StFailed || it.Status == StStopped
+	return it.Status == StDone || it.Status == StFailed || it.Status == StStopped || it.Status == StDropped
 }
 
 type Worker struct {

@@ -133,6 +133,21 @@ var Commands = []Command{
 			{Name: "model", Arg: "MODEL", Desc: "model for the worker (default: the hub's)"},
 			{Name: "from-followup", Arg: "ID", Key: "followup", Desc: "the follow-up it comes from (FU-n)"},
 		}},
+	{Name: "revise-item", Role: "steward", Summary: "Change a proposed work item's title, goal or checks, before the owner approves them.",
+		Method: "POST", Path: "/v1/items/{id}/revise", Positional: "ITEM [GOAL]", IDParam: true, TextField: "goal",
+		Flags: []Flag{
+			{Name: "title", Arg: "TITLE", NoText: true, Desc: "the new short title"},
+			{Name: "checks", Arg: "TEXT", NoText: true, Desc: "the new acceptance checks, as observable behavior"},
+			{Name: "checks-file", Arg: "PATH", Key: "checks", FromFile: true, NoText: true, Desc: "the new acceptance checks from a file"},
+		},
+		Notes: "The new goal is given as propose-item takes it: as the argument, with --file PATH, or on\n" +
+			"standard input (imgr revise-item ITEM -). Leave it out to keep the goal; what you leave out stays\n" +
+			"as it is. The item's history records each revision and what changed. Refused once the owner\n" +
+			"has approved the checks, or for an item that isn't proposed."},
+	{Name: "drop-item", Role: "steward", Summary: "Drop a proposed work item, saying why; no worker ever starts for it.",
+		Method: "POST", Path: "/v1/items/{id}/drop", Positional: "ITEM [REASON]", IDParam: true, TextField: "reason",
+		Notes: "The reason goes in the item's history. Only an item that is still proposed can be dropped;\n" +
+			"a dropped item has ended, and the owner can archive it."},
 	{Name: "set-aside", Role: "steward", Summary: "Set a proposed follow-up aside, saying why.",
 		Method: "POST", Path: "/v1/followups/{id}/set-aside", Positional: "FOLLOWUP [REASON]", IDParam: true, TextField: "reason"},
 	{Name: "merge-question", Role: "steward", Summary: "Merge a question into one it repeats; the owner's one answer reaches both workers.",
@@ -231,10 +246,12 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/items/{id}/model", Positional: "ITEM MODEL", IDParam: true, OneField: "model",
 		Notes: "Use a model that supports auto mode; 'default' goes back to the hub's model."},
 	{Name: "stop", Role: "owner", Summary: "Stop a work item for good; its worker ends and its reservations are released.",
-		Method: "POST", Path: "/v1/items/{id}/stop", Positional: "ITEM", IDParam: true},
+		Method: "POST", Path: "/v1/items/{id}/stop", Positional: "ITEM", IDParam: true,
+		Notes: "An item that is still proposed (its checks not yet approved) is dropped instead: it ends as\n" +
+			"dropped, and no worker ever starts for it."},
 	{Name: "archive", Role: "owner", Summary: "Archive ended work items, so the lists leave them out.",
 		Method: "POST", Path: "/v1/archive", Positional: "[ITEM...]", ListField: "items",
-		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped or failed)"}},
+		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped, failed or dropped)"}},
 		Notes: "Only an item that has ended can be archived. Nothing else about it changes: its report, history,\n" +
 			"runs and decisions stay, and 'imgr show ITEM' still shows it. 'imgr items --archived' lists archived\n" +
 			"items; 'imgr unarchive ITEM' lists one again. Archived items are still deleted from the hub when the\n" +
