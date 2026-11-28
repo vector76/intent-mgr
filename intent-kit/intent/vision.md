@@ -311,6 +311,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   because they're cheap and should be fairly eager. (I-7EDS) A worker's resume after the
   owner answers its question goes through too, as if the task were simply continuing:
   tasks aren't stopped mid-work for the quota, and a bit of overrun is expected. (I-YF83)
+  So does a worker's resume after the owner replies to its held item. (I-HZW0)
   If the dashboard isn't running, nothing is throttled. An icon at the upper right,
   perhaps 🪫, shows when throttling is in effect. (I-BR2R)
 - **Work items can be moderately large** if each is a natural chunk of work, even though

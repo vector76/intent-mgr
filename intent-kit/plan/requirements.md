@@ -278,10 +278,11 @@ what workers send up, built without stopping for the owner's questions.
   tracking or from the linear pace: true means not throttled, false means throttled.
   (I-EHCG, I-QGG7) While throttled, an item's code-review turn waits like a new run.
   Commits (an item's commit turn and a commit task) are never held back, and neither is
-  a worker's resume after the owner answers its question. Runs already going are not
-  stopped, the steward's turns are never held back, and if the dashboard can't be
-  reached nothing is throttled. Every page shows the throttle's state with an icon at
-  the upper right, perhaps 🪫. (I-FH1N, I-4NF9, I-BR2R, I-7EDS, I-YF83)
+  a worker's resume after the owner answers its question or replies to its held item.
+  Runs already going are not stopped, the steward's turns are never held back, and if
+  the dashboard can't be reached nothing is throttled. Every page shows the throttle's
+  state with an icon at the upper right, perhaps 🪫. (I-FH1N, I-4NF9, I-BR2R, I-7EDS,
+  I-YF83, I-HZW0)
   *Status: partly built: the setting, the icon and holding back new runs work, but the
   hub throttles whenever a window's linear slack is negative instead of following
   release_recommended, and it holds back commits and resumes after an answer too.*
