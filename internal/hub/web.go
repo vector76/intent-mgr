@@ -63,6 +63,7 @@ type page struct {
 	RunLines        []LogLine
 	Reservations    []Reservation
 	DefaultModel    string
+	DigestCount     int
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
@@ -149,6 +150,11 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 			ui.ProjectName = pr.Name
 		}
 		return ui
+	}
+	for _, d := range h.st.Decisions {
+		if d.Status == "unconfirmed" {
+			p.DigestCount++
+		}
 	}
 	for _, r := range h.st.Reservations {
 		p.Reservations = append(p.Reservations, *r)

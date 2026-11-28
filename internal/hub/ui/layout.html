@@ -53,7 +53,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <header>
 <b>Intent Manager</b>
 <a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
-<a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .Digest}} ({{len .Digest}}){{end}}</a>
+<a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects</a>
 </header>
 <main id="main">
