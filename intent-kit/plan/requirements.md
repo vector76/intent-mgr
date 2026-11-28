@@ -272,7 +272,9 @@ what workers send up, built without stopping for the owner's questions.
 - **R-S53C** (expectation) An optional setting makes the hub hold back new runs while the
   subscription's quota is being used ahead of a steady pace, so the owner using the same
   subscription isn't starved. Off unless set; not a hard requirement. The pace comes from
-  the owner's usage dashboard, not from the hub's own tracking. An item's code-review
+  the owner's usage dashboard, not from the hub's own tracking: the hub follows the
+  dashboard's slack-release verdict (`release_recommended` from its GET /slack), and
+  isn't throttled while the dashboard allows slack release. (I-EHCG) An item's code-review
   turn waits like a new run. Commits (an item's commit turn and a commit task) are never
   held back, and neither is a worker's resume after the owner answers its question.
   Runs already going are

@@ -302,7 +302,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   same subscription isn't starved. It's an option, not a hard requirement. (I-FH1N) The
   owner's usage dashboard already tracks the quota and offers a pace signal a process can
   use to throttle itself (I-4NF9). The hub asks the dashboard rather than tracking the
-  quota itself. Ahead of pace, new worker runs and an item's code-review turn wait; runs
+  quota itself, and follows the dashboard's own verdict, its slack release: when the
+  dashboard allows slack release, the hub isn't throttled. (I-EHCG) Ahead of pace, new worker runs and an item's code-review turn wait; runs
   already going finish, and the steward's turns are never held back. Commits always go
   through whatever the pace, because they're cheap and should be fairly eager. (I-7EDS)
   A worker's resume after the owner answers its question goes through too, as if the task
