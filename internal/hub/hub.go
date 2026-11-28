@@ -710,7 +710,7 @@ func (h *Hub) InboxText() string {
 			fmt.Fprintf(&b, "%s (%s) waits for its acceptance checks to be approved: imgr approve %s\n\n", it.ID, it.Title, it.ID)
 		}
 		if it.Status == StWaiting {
-			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when they have.\n\n", it.ID, it.Title, h.startWaitText(it))
+			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when they have. %s\n\n", it.ID, it.Title, h.startWaitText(it), notBlockingText)
 		}
 	}
 	for _, it := range h.st.Items {
@@ -802,8 +802,13 @@ func (h *Hub) ReservationsText() string {
 		if it.Ended() {
 			continue
 		}
+		// An item waiting to start claims nothing (I-F97Q): its files block no item that has started.
+		note := ""
+		if it.waitsToStart() {
+			note = "; not blocking any started item until it starts"
+		}
 		for _, e := range it.Expected {
-			ls = append(ls, line{e.Key, "expected", fmt.Sprintf("%s  expected  by %s (%s, worker %s) since %s", e.Path, it.ID, statusLabel(it.Status), it.Worker, e.At)})
+			ls = append(ls, line{e.Key, "expected", fmt.Sprintf("%s  expected  by %s (%s, worker %s) since %s%s", e.Path, it.ID, statusLabel(it.Status), it.Worker, e.At, note)})
 		}
 	}
 	if len(ls) == 0 {

@@ -17,6 +17,12 @@ import (
 // later outside the estimate is added if no one else expects or holds it; otherwise the item
 // waits for it as blocked (wait.go) if that makes no cycle of waits, and is held for the
 // owner if it would. Expected files are dropped when the item ends, like reservations.
+//
+// An item still waiting to start claims nothing (I-F97Q): its expected files don't count
+// against an item that has started, so a running item can add one of them and go on. When
+// what the waiting item waits for ends, its estimate is checked again before it starts
+// (wakeStarters), and it waits for any started item that has claimed or expects its files
+// meanwhile. Among items waiting to start, the one approved first still goes first.
 
 func (it *Item) expects(key string) bool {
 	for _, e := range it.Expected {
@@ -49,11 +55,17 @@ func (h *Hub) itemHolds(o *Item, key string) bool {
 	return false
 }
 
-// expecters are the other unended items of it's project that expect key. Callers hold h.mu.
+// claims says whether the item's expected files count against others: it hasn't ended and
+// it has started. An item waiting to start claims nothing (I-F97Q); a held or parked item
+// that has started still claims its files.
+func (it *Item) claims() bool { return !it.Ended() && !it.waitsToStart() }
+
+// expecters are the other items of it's project that expect key and claim it: unended
+// and not waiting to start. Callers hold h.mu.
 func (h *Hub) expecters(it *Item, key string) []*Item {
 	var out []*Item
 	for _, o := range h.st.Items {
-		if o != it && !o.Ended() && o.Project == it.Project && o.expects(key) {
+		if o != it && o.claims() && o.Project == it.Project && o.expects(key) {
 			out = append(out, o)
 		}
 	}
@@ -81,7 +93,8 @@ func (h *Hub) approvedBefore(a, b *Item) bool {
 // startOverlaps is what an item's estimate overlaps: other unended items that expect or
 // hold one of its files, and reservations held outside any unended item. An item that is
 // itself waiting to start counts only if it was approved first, so the first approved goes
-// first. Callers hold h.mu.
+// first; it can't be the other way round, since a started item never waits on an item
+// waiting to start (expecters). Callers hold h.mu.
 func (h *Hub) startOverlaps(it *Item) []*StartWait {
 	var out []*StartWait
 	add := func(item, holder string, e *Expected) {
@@ -182,6 +195,7 @@ func (h *Hub) expectMore(w *Worker, it *Item, root string, paths []string) strin
 		} else {
 			it.Expected = append(it.Expected, &Expected{Key: key, Path: disp, At: now()})
 			h.st.log(it.ID, w.Name+" added "+disp+" to its estimate")
+			h.claimedFromStarters(it, key, disp)
 			fmt.Fprintf(&b, "%s: added to your estimate; reserve it before you change it\n", disp)
 			continue
 		}
@@ -221,6 +235,17 @@ func (h *Hub) expectMore(w *Worker, it *Item, root string, paths []string) strin
 		"added to your estimate, and you are started again. If part of the work doesn't need it and isn't done, do it first, "+
 		"then end your turn.", strings.Join(needs, "; "), it.ID)
 	return b.String()
+}
+
+// claimedFromStarters logs, on each item waiting to start that expects key, that it (which
+// has started) claimed it: the waiting item checks again before it starts. Callers hold h.mu.
+func (h *Hub) claimedFromStarters(it *Item, key, disp string) {
+	for _, o := range h.st.Items {
+		if o != it && o.Project == it.Project && !o.Ended() && o.waitsToStart() && o.expects(key) { // claims() is false
+			h.st.log(o.ID, fmt.Sprintf("%s claimed %s, which this item expects; it waits to start, so it claims nothing yet, "+
+				"and checks again before it starts", it.ID, disp))
+		}
+	}
 }
 
 // needText names a file an item needs and who has it. Callers hold h.mu.
@@ -332,6 +357,10 @@ func (h *Hub) startWaitText(it *Item) string {
 	return "waits for " + strings.Join(parts, "; ")
 }
 
+// notBlockingText says that a waiting-to-start item's expected files block no item that has
+// started (I-F97Q). They can still keep a later-approved item waiting to start (startOverlaps).
+const notBlockingText = "While it waits to start, its expected files don't block any item that has started; before it starts it checks them again."
+
 // statusLabel is how a status reads in the views.
 func statusLabel(s string) string {
 	if s == StWaiting {
@@ -369,6 +398,9 @@ func (h *Hub) filesText(it *Item) string {
 	}
 	if it.Status == StWaiting {
 		fmt.Fprintf(&b, "Waiting to start: %s. It starts on its own when they have.\n", h.startWaitText(it))
+	}
+	if it.waitsToStart() && len(it.Expected) > 0 {
+		b.WriteString(notBlockingText + "\n")
 	}
 	return b.String()
 }

@@ -26,7 +26,7 @@
   <div class="text">It {{.StartWait}}.</div>
   <div class="meta">Its expected files overlap that work. It starts on its own, in the same session, when that work has ended.</div></div>{{end}}
 {{if or .Expected .Reserved}}<h2>Files</h2><div class="card">
-  <div class="meta">Expected (its estimate)</div>
+  <div class="meta">Expected (its estimate){{if .NotBlocking}}: not blocking any started item until it starts{{end}}</div>
   <div class="mono">{{range $i, $e := .Expected}}{{if $i}}, {{end}}{{$e.Path}}{{else}}(none){{end}}</div>
   <div class="meta">Reserved</div>
   <div class="mono">{{range $i, $r := .Reserved}}{{if $i}}, {{end}}{{$r.Path}}{{else}}(none){{end}}</div>

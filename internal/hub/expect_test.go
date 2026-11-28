@@ -271,3 +271,95 @@ func TestOverlapEndToEnd(t *testing.T) {
 		t.Errorf("second's runs: %v (it should resume its own session, then get the review turn)", kinds)
 	}
 }
+
+// Items waiting to start claim nothing (I-F97Q), the acceptance checks of W-V79T.
+
+// 1 and 6. A running item needs a file outside its estimate that an item waiting to start
+// (waiting on it) expects: it gets the file and goes on, with no hold and no deadlock. The
+// waiting item's expected files show as blocking no one.
+func TestWaitingToStartClaimsNothing(t *testing.T) {
+	h := expectHub(t, "W-AAAA", "W-BBBB")
+	ok(t)(h.expectReserve("w-aaaa", []string{"x.go"}, ""))
+	ok(t)(h.Expect("w-bbbb", []string{"x.go", "y.go"}))
+	h.runEnds(t, "W-BBBB")
+	out := ok(t)(h.Expect("w-aaaa", []string{"y.go"}))
+	mustHave(t, "A's expect", out, "y.go: added to your estimate")
+	ok(t)(h.Reserve("w-aaaa", []string{"y.go"}, ""))
+	a := h.st.item("W-AAAA")
+	h.mu.Lock()
+	cycles := h.deadlocks()
+	h.mu.Unlock()
+	if a.Status != StRunning || a.NeedsHold != "" || len(a.Waits) != 0 || len(cycles) != 0 {
+		t.Fatalf("A was held or made to wait: %s %q %v %v", a.Status, a.NeedsHold, a.Waits, cycles)
+	}
+	if r := h.runEnds(t, "W-AAAA"); r.Outcome == "needs a file" || r.Outcome == "blocked" {
+		t.Fatalf("A's run: %s", r.Outcome)
+	}
+	mustHave(t, "imgr reservations", h.ReservationsText(),
+		"y.go  expected  by W-BBBB (waiting to start, worker w-bbbb)", "not blocking any started item until it starts")
+	for _, l := range strings.Split(h.ReservationsText(), "\n") {
+		if strings.Contains(l, "W-AAAA") && strings.Contains(l, "not blocking") {
+			t.Errorf("a running item's file is shown as not blocking: %s", l)
+		}
+	}
+	mustHave(t, "the inbox", h.InboxText(), "W-BBBB (item W-BBBB) is waiting to start", notBlockingText)
+	mustHave(t, "imgr show", ok(t)(h.ItemText("W-BBBB")), notBlockingText)
+	rec := httptest.NewRecorder()
+	h.uiPage("home")(rec, httptest.NewRequest("GET", "/", nil))
+	mustHave(t, "the inbox page", rec.Body.String(), "is waiting to start", "don&#39;t block any item that has started")
+	if strings.Contains(ok(t)(h.ItemText("W-AAAA")), notBlockingText) {
+		t.Error("a running item is said not to block")
+	}
+}
+
+// 2. B waits on C; A, running, claims a file B expects. When C ends B doesn't start: it
+// waits on A, naming the file, and starts on its own once A has ended.
+func TestWaitingRechecksClaimsWhenFree(t *testing.T) {
+	h := expectHub(t, "W-AAAA", "W-BBBB", "W-CCCC")
+	ok(t)(h.Expect("w-cccc", []string{"c.go"}))
+	ok(t)(h.Expect("w-aaaa", []string{"a.go"}))
+	ok(t)(h.Expect("w-bbbb", []string{"c.go", "y.go"}))
+	h.runEnds(t, "W-BBBB")
+	mustHave(t, "A's expect", ok(t)(h.Expect("w-aaaa", []string{"y.go"})), "y.go: added to your estimate")
+	h.mu.Lock()
+	h.endItem(h.st.item("W-CCCC"), StDone)
+	h.mu.Unlock()
+	b := h.st.item("W-BBBB")
+	if b.Status != StWaiting || b.GoAhead || len(b.StartWaits) != 1 || b.StartWaits[0].Item != "W-AAAA" {
+		t.Fatalf("B should wait on A: %s %+v", b.Status, b.StartWaits)
+	}
+	mustHave(t, "imgr show", ok(t)(h.ItemText("W-BBBB")), "W-AAAA (item W-AAAA, running) to end (y.go)")
+	h.mu.Lock()
+	h.endItem(h.st.item("W-AAAA"), StDone)
+	h.mu.Unlock()
+	if b.Status != StReady || !b.GoAhead || !strings.Contains(b.Pending, "What you waited for has ended: W-AAAA") {
+		t.Fatalf("B didn't start once A ended: %s %q", b.Status, b.Pending)
+	}
+}
+
+// 4. A held or parked item that has started still claims its files against a running item.
+func TestStartedHeldOrParkedStillClaims(t *testing.T) {
+	for _, st := range []string{StHeld, StParked} {
+		h := expectHub(t, "W-AAAA", "W-BBBB")
+		ok(t)(h.Expect("w-aaaa", []string{"x.go"}))
+		ok(t)(h.Expect("w-bbbb", []string{"b.go"}))
+		h.st.item("W-AAAA").Status = st
+		mustHave(t, st, ok(t)(h.Expect("w-bbbb", []string{"x.go"})), "x.go, expected by W-AAAA", "you wait for it")
+		if strings.Contains(h.ReservationsText(), "not blocking") {
+			t.Errorf("%s: a started item's files are shown as not blocking", st)
+		}
+	}
+}
+
+// A waiting item can't take files with imgr wait: that would be a claim.
+func TestWaitingToStartCantWait(t *testing.T) {
+	h := expectHub(t, "W-AAAA", "W-BBBB")
+	ok(t)(h.expectReserve("w-aaaa", []string{"x.go"}, ""))
+	ok(t)(h.Expect("w-bbbb", []string{"x.go"}))
+	if _, err := h.Wait("w-bbbb", []string{"free.go"}, ""); err == nil || !strings.Contains(err.Error(), "can't wait for files yet") {
+		t.Errorf("a waiting item waited: %v", err)
+	}
+	if h.holds("free.go", "w-bbbb") {
+		t.Error("a waiting item got a reservation")
+	}
+}

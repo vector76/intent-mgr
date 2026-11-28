@@ -54,6 +54,7 @@ type uiItem struct {
 	NeedsOwner  bool          // a file it waits for is held by an item that waits for the owner
 	Reserved    []Reservation // the files its worker has reserved
 	StartWait   string        // what it waits for before it starts, when it is waiting to start (expect.go)
+	NotBlocking string        // that its expected files block no one while it waits to start (I-F97Q)
 	IsEnded     bool          // done, stopped, failed or otherwise ended: it can be archived (R-QQZ1)
 	CommitText  string        // where its commit stands (commit.go)
 	QuotaWait   string        // why it waits to start while quota use is ahead of pace (quota.go)
@@ -361,6 +362,9 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 			CommitText: strings.TrimSpace(h.commitText(it))}
 		if it.Status == StWaiting {
 			ui.StartWait = h.startWaitText(it)
+		}
+		if it.waitsToStart() && len(it.Expected) > 0 {
+			ui.NotBlocking = notBlockingText
 		}
 		ui.QuotaWait = h.quotaWaitText(it)
 		if c := h.deadlockOf(it.ID); c != nil {

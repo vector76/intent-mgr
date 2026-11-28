@@ -54,6 +54,7 @@
 <div class="card">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
   <div class="text">It {{.StartWait}}. It starts on its own when that work has ended.</div>
+  {{if .NotBlocking}}<div class="meta">{{.NotBlocking}}</div>{{end}}
 </div>
 {{end}}
 

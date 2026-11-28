@@ -25,6 +25,12 @@ func (h *Hub) Wait(worker string, paths []string, reason string) (string, error)
 	if err != nil {
 		return "", err
 	}
+	// An item waiting to start claims nothing (expect.go, I-F97Q), so it can't wait for
+	// files either: being given one would be a claim.
+	if it.waitsToStart() {
+		return "", refuse(409, "work item %s %s, so it can't wait for files yet. End your turn now, without a report; "+
+			"you are started again when they have ended", it.ID, h.startWaitText(it))
+	}
 	root := h.st.project(it.Project).Path
 	var b strings.Builder
 	waiting := 0
@@ -187,6 +193,7 @@ func (h *Hub) wakeWaiters() {
 		}
 		if p.it.GoAhead && !p.it.expects(p.x.Key) {
 			p.it.Expected = append(p.it.Expected, &Expected{Key: p.x.Key, Path: p.x.Path, At: now()})
+			h.claimedFromStarters(p.it, p.x.Key, p.x.Path)
 		}
 		p.x.Released = now()
 		h.st.log(p.it.ID, p.x.Path+" released by "+p.x.Holder+"; reserved for "+p.it.Worker)
