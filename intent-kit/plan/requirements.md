@@ -233,5 +233,9 @@ what workers send up, built without stopping for the owner's questions.
 
 - **R-S53C** (expectation) An optional setting makes the hub hold back new runs while the
   subscription's quota is being used ahead of a steady pace, so the owner using the same
-  subscription isn't starved. Off unless set; not a hard requirement. (I-FH1N, I-4NF9)
+  subscription isn't starved. Off unless set; not a hard requirement. The pace comes from
+  the owner's usage dashboard, not from the hub's own tracking. Runs already going are
+  not stopped, the steward's turns are never held back, and if the dashboard can't be
+  reached nothing is throttled. Every page shows the throttle's state with an icon at
+  the upper right, perhaps 🪫. (I-FH1N, I-4NF9, I-BR2R)
   *Status: not yet implemented.*
