@@ -295,11 +295,12 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 		return "", refuse(400, "--slug must be short, lower-case words joined by dashes")
 	}
 	h.mu.Lock()
-	_, p, err := h.stewardCaller(steward)
+	s, p, err := h.stewardCaller(steward)
 	if err != nil {
 		h.mu.Unlock()
 		return "", err
 	}
+	session := s.SessionID
 	var words, stamps []string
 	var msgs []*ChatMessage
 	for _, id := range ids {
@@ -347,7 +348,7 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	if len(tags) == 0 {
 		tags = []string{"chat"}
 	}
-	intentID, cerr := h.captureIntentMulti(root, slug, words, stamps,
+	intentID, cerr := h.captureIntentMulti(root, session, slug, words, stamps,
 		fmt.Sprintf("hub, chat with the steward of %s, message(s) %s", p.Name, strings.Join(mids, ", ")),
 		"the steward's words that these words answer, quoted from the same chat.", strings.Join(questions, "\n\n"), tags)
 	if cerr != nil {
@@ -522,7 +523,11 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 		return "", refuse(400, "give a commit message")
 	}
 	h.mu.Lock()
-	_, p, err := h.stewardCaller(steward)
+	s, p, err := h.stewardCaller(steward)
+	session := ""
+	if s != nil {
+		session = s.SessionID
+	}
 	h.mu.Unlock()
 	if err != nil {
 		return "", err
@@ -531,7 +536,7 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 		return "", refuse(409, "this project has no intent-kit")
 	}
 	kitMu.Lock()
-	out, cerr := h.kitTool(p.Path, 2*time.Minute, "intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200))
+	out, cerr := h.kitTool(p.Path, session, 2*time.Minute, "intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200))
 	kitMu.Unlock()
 	text := strings.TrimSpace(string(out))
 	if cerr != nil {

@@ -326,11 +326,12 @@ func (h *Hub) Answer(id, text string) (string, error) {
 	}
 	q.Answer, q.AnsweredAt = text, now()
 	root := h.st.project(it.Project).Path
+	session := h.sessionOf(it.Worker)
 	qc := *q
 	h.changed()
 	h.mu.Unlock()
 
-	intentID, cerr := h.captureIntent(root, "answer-"+strings.ToLower(qc.ID), text, qc.AnsweredAt,
+	intentID, cerr := h.captureIntent(root, session, "answer-"+strings.ToLower(qc.ID), text, qc.AnsweredAt,
 		fmt.Sprintf("hub, answer to %s on work item %s", qc.ID, qc.Item),
 		"the worker's question these words answer, as the hub received it.", qc.Text, []string{"answer"})
 
@@ -424,10 +425,11 @@ func (h *Hub) Reply(id, text string) (string, error) {
 	}
 	reason := it.HoldReason
 	root := h.st.project(it.Project).Path
+	session := h.sessionOf(it.Worker)
 	h.mu.Unlock()
 
 	at := now()
-	intentID, cerr := h.captureIntent(root, "reply-"+strings.ToLower(it.ID), text, at,
+	intentID, cerr := h.captureIntent(root, session, "reply-"+strings.ToLower(it.ID), text, at,
 		fmt.Sprintf("hub, reply about held work item %s", id),
 		"why the work item was held, as the hub put it to the owner.", reason, []string{"reply"})
 	if cerr != nil {
@@ -475,11 +477,12 @@ func (h *Hub) Overturn(id, text string) (string, error) {
 	}
 	it := h.st.item(d.Item)
 	root := h.st.project(it.Project).Path
+	session := h.sessionOf(it.Worker)
 	dc := *d
 	h.mu.Unlock()
 
 	at := now()
-	intentID, cerr := h.captureIntent(root, "overturn-"+strings.ToLower(dc.ID), text, at,
+	intentID, cerr := h.captureIntent(root, session, "overturn-"+strings.ToLower(dc.ID), text, at,
 		fmt.Sprintf("hub, overturning decision %s on work item %s", dc.ID, dc.Item),
 		"the decision a worker made on the owner's behalf, which these words overturn.", dc.Text, []string{"overturn"})
 	if cerr != nil {

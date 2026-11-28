@@ -386,7 +386,13 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	writeLog(map[string]any{"_hub": "exit", "code": exit, "stderr": errTail})
 	logf.Close()
 
-	sweep := h.sweepRecord(root)
+	h.mu.Lock()
+	session := ""
+	if r := h.st.run(runID); r != nil {
+		session = h.sessionOf(r.Worker)
+	}
+	h.mu.Unlock()
+	sweep := h.sweepRecord(root, session)
 
 	h.mu.Lock()
 	defer h.mu.Unlock()

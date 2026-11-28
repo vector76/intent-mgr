@@ -30,14 +30,15 @@ var intentIDRe = regexp.MustCompile(`\bI-[0-9A-Z]{4}\b`)
 
 // captureIntent records the owner's words verbatim as an intent entry through the project's
 // intent-kit (entry.py intent), with the text they answer quoted as not intent. It returns
-// the entry's identifier, or "hub-only" for a project without intent-kit.
-func (h *Hub) captureIntent(root, slug, words, at, source, contextNote, context string, tags []string) (string, error) {
-	return h.captureIntentMulti(root, slug, []string{words}, []string{at}, source, contextNote, context, tags)
+// the entry's identifier, or "hub-only" for a project without intent-kit. session is the
+// agent the hub captures it for, whose session the commit's trailer names (see kitTool).
+func (h *Hub) captureIntent(root, session, slug, words, at, source, contextNote, context string, tags []string) (string, error) {
+	return h.captureIntentMulti(root, session, slug, []string{words}, []string{at}, source, contextNote, context, tags)
 }
 
 // captureIntentMulti records several messages as one entry, separated as the kit's
 // extractor separates them.
-func (h *Hub) captureIntentMulti(root, slug string, words, stamps []string, source, contextNote, context string, tags []string) (string, error) {
+func (h *Hub) captureIntentMulti(root, session, slug string, words, stamps []string, source, contextNote, context string, tags []string) (string, error) {
 	if !hasKit(root) {
 		return "hub-only", nil
 	}
@@ -77,7 +78,7 @@ func (h *Hub) captureIntentMulti(root, slug string, words, stamps []string, sour
 	defer kitMu.Unlock()
 	var out []byte
 	for attempt := 0; attempt < 3; attempt++ {
-		out, err = h.kitTool(root, 2*time.Minute, filepath.Join("intent-kit", "tools", "entry.py"),
+		out, err = h.kitTool(root, session, 2*time.Minute, filepath.Join("intent-kit", "tools", "entry.py"),
 			"intent", "--slug", slug, "--file", draft.Name())
 		if err == nil || !strings.Contains(string(out), "index.lock") {
 			break
@@ -99,28 +100,56 @@ func (h *Hub) captureIntentMulti(root, slug string, words, stamps []string, sour
 }
 
 // sweepRecord copies the project's session transcripts, the worker's included, into the
-// private record and commits it (the hooks don't copy a run the hub killed).
-func (h *Hub) sweepRecord(root string) string {
+// private record and commits it (the hooks don't copy a run the hub killed). session is the
+// run's.
+func (h *Hub) sweepRecord(root, session string) string {
 	tool := filepath.Join("intent-kit", "tools", "capture_session.py")
 	if _, err := os.Stat(filepath.Join(root, tool)); err != nil {
 		return "not recorded: the project has no intent-kit"
 	}
 	kitMu.Lock()
 	defer kitMu.Unlock()
-	out, err := h.kitTool(root, 3*time.Minute, tool, "--all", "--commit")
+	out, err := h.kitTool(root, session, 3*time.Minute, tool, "--all", "--commit")
 	if err != nil {
 		return "record sweep failed: " + lastLines(strings.TrimSpace(string(out))+" "+err.Error(), 3)
 	}
 	return "swept into the record"
 }
 
-func (h *Hub) kitTool(root string, timeout time.Duration, args ...string) ([]byte, error) {
+// kitTool runs one of the kit's tools for an agent. session is that agent's Claude session
+// (the steward's, or the worker's whose item it is for): it goes to the tool as
+// CLAUDE_CODE_SESSION_ID, so the kit's prepare-commit-msg hook names it in the commit's
+// Session trailer instead of falling back to intent-kit/.state/current-session, which holds
+// whichever session in the checkout started last. With no session ("") the variable is
+// left unset.
+func (h *Hub) kitTool(root, session string, timeout time.Duration, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, h.cfg.Python, args...)
 	cmd.Dir = root
-	cmd.Env = append(childEnv(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
+	cmd.Env = kitEnv(session)
 	return cmd.CombinedOutput()
+}
+
+// kitEnv is the environment of a kit tool run for the given session ("" for none).
+func kitEnv(session string) []string {
+	env := append(childEnv(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
+	if session != "" {
+		env = append(env, "CLAUDE_CODE_SESSION_ID="+session)
+	}
+	return env
+}
+
+// sessionOf is the Claude session of the worker or steward with this name, or "".
+// Callers hold h.mu.
+func (h *Hub) sessionOf(name string) string {
+	if w := h.st.worker(name); w != nil {
+		return w.SessionID
+	}
+	if s := h.st.stewardByName(name); s != nil {
+		return s.SessionID
+	}
+	return ""
 }
 
 func lastLines(s string, n int) string {

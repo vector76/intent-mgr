@@ -3,6 +3,7 @@ package hub
 import (
 	"fmt"
 	"os/exec"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -124,6 +125,17 @@ func repoPrefix(root string) string {
 	return strings.TrimSpace(out)
 }
 
+// kitEntryRe is the subject entry.py gives an entry it adds ("Add I-K7QM: slug").
+var kitEntryRe = regexp.MustCompile(`^Add [A-Z]-[0-9A-Z]{4}: `)
+
+// isKitEntry says whether c is an entry the kit's entry.py committed, as the hub does for
+// a worker when it records the owner's answer, reply or overturn: it carries the worker's
+// session (kitTool) but isn't the worker's own commit.
+func isKitEntry(c gitCommit) bool {
+	first, _, _ := strings.Cut(c.Message, "\n")
+	return kitEntryRe.MatchString(first)
+}
+
 func hasSession(c gitCommit, sid string) bool {
 	for _, s := range c.Sessions {
 		if strings.EqualFold(s, sid) {
@@ -230,8 +242,14 @@ func (h *Hub) sendCommit(r *Run, it *Item, w *Worker) {
 	it.ReviewStatus, it.ReviewReport = it.ReportStatus, it.Report
 	it.CommitBase = gitHead(p.Path)
 	// A worker commits only when told (check 2 of W-9VZZ): one that did earlier is on record.
-	if out, err := git(p.Path, "log", "-n", "1", "--format=%h", "--fixed-strings", "--grep=Session: "+w.SessionID); err == nil && strings.TrimSpace(out) != "" {
-		h.st.log(it.ID, fmt.Sprintf("%s committed before the hub asked (%s)", w.Name, strings.TrimSpace(out)))
+	// The kit entries the hub made for it carry its session too; they aren't its commits.
+	if out, err := git(p.Path, "log", "--format=%h%x1f%s", "--fixed-strings", "--grep=Session: "+w.SessionID); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			if hash, subj, ok := strings.Cut(line, "\x1f"); ok && !isKitEntry(gitCommit{Message: subj}) {
+				h.st.log(it.ID, fmt.Sprintf("%s committed before the hub asked (%s)", w.Name, hash))
+				break
+			}
+		}
 	}
 	it.CommitDue = true
 	it.Pending = wrapHub(h.commitTurn(it, w))
@@ -294,8 +312,12 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 	// The item's commits are those with one of its workers' sessions in their trailer: a
 	// commit that only mentions the item's ID may be another item's.
 	sessions := h.itemSessions(it)
+	// A kit entry the hub made for the worker isn't one of them.
 	var mine []gitCommit
 	for _, c := range all {
+		if isKitEntry(c) {
+			continue
+		}
 		for _, sid := range sessions {
 			if hasSession(c, sid) {
 				mine = append(mine, c)
@@ -329,12 +351,39 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 		h.finishCommit(r, it, "done, nothing to commit")
 		return
 	}
+	// Of those, the item's own are the ones whose message names it. Others with the session
+	// are stray, not the item's: a kit commit the hub made for the worker (an answer
+	// recorded as intent), or one the session's trailer reached by mistake. They don't hold
+	// the item.
+	var named, stray []gitCommit
+	for _, c := range mine {
+		if strings.Contains(c.Message, it.ID) {
+			named = append(named, c)
+		} else {
+			stray = append(stray, c)
+		}
+	}
+	if len(named) == 0 {
+		var hs []string
+		for _, c := range mine {
+			hs = append(hs, c.short())
+		}
+		hold("commit check failed", fmt.Sprintf("no commit names %s: the commit(s) with this worker's session (%s) don't (%s). "+
+			"Its files stay reserved. Reply to say how to go on (the worker can fix the commit), or stop the item.",
+			it.ID, w.SessionID, strings.Join(hs, ", ")))
+		return
+	}
+	if len(stray) > 0 {
+		var hs []string
+		for _, c := range stray {
+			hs = append(hs, c.short())
+		}
+		h.st.log(it.ID, fmt.Sprintf("commit(s) %s carry the worker's session but don't name %s; not taken as the item's", strings.Join(hs, ", "), it.ID))
+	}
+	mine = named
 	others := h.othersReserved(it)
 	var problems []string
 	for _, c := range mine {
-		if !strings.Contains(c.Message, it.ID) {
-			problems = append(problems, fmt.Sprintf("commit %s's message doesn't name %s", c.short(), it.ID))
-		}
 		if cl := h.clashes(p.Path, c, others); len(cl) > 0 {
 			problems = append(problems, fmt.Sprintf("commit %s holds files other work items have reserved: %s", c.short(), strings.Join(cl, ", ")))
 		}
@@ -702,7 +751,8 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 	var c *gitCommit
 	n := 0
 	for i := range all {
-		if hasSession(all[i], w.SessionID) {
+		// A kit entry the hub made for the task (the owner's reply to it, held) isn't its commit.
+		if hasSession(all[i], w.SessionID) && !isKitEntry(all[i]) {
 			if c == nil {
 				c = &all[i]
 			}

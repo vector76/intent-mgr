@@ -259,6 +259,56 @@ func TestCommitChecks(t *testing.T) {
 	}
 }
 
+// A stray commit with the worker's session that doesn't name the item (one the session's
+// trailer reached by mistake) doesn't hold it when another commit does name it; with only
+// the stray commit, the item is held.
+func TestCommitCheckIgnoresStrayCommit(t *testing.T) {
+	f := newCommitFixture(t)
+	a, wa := f.item("proj", "a.txt")
+	f.item("proj", "b.txt")
+	f.end(a, wa, "done", "Reviewed.")
+	f.sendTurn(a, wa)
+	// The stray commit touches a file another item holds: it isn't the item's, so that
+	// isn't held against it either.
+	writeFile(t, f.root, "b.txt", "b2\n")
+	runGit(t, f.root, "add", "--", "b.txt")
+	runGit(t, f.root, "commit", "-q", "-m", "Tidy b.txt", "--trailer", "Session: "+wa.SessionID)
+	stray := strings.TrimSpace(runGit(t, f.root, "rev-parse", "HEAD"))
+	f.end(a, wa, "done", "Nothing yet.")
+	if a.Status != StHeld || !strings.Contains(a.HoldReason, "no commit names "+a.ID) {
+		t.Fatalf("only a stray commit: %s: %s", a.Status, a.HoldReason)
+	}
+
+	writeFile(t, f.root, "a.txt", "a2\n")
+	runGit(t, f.root, "add", "--", "a.txt")
+	runGit(t, f.root, "commit", "-q", "-m", a.ID+": its change", "--trailer", "Session: "+wa.SessionID)
+	head := strings.TrimSpace(runGit(t, f.root, "rev-parse", "HEAD"))
+	f.end(a, wa, "done", "Committed.")
+	if a.Status != StDone {
+		t.Fatalf("with the item's commit beside a stray one: %s: %s", a.Status, a.HoldReason)
+	}
+	if a.Commit != head || strings.Contains(a.Commit, stray) {
+		t.Errorf("item's commit %q, want only %q", a.Commit, head)
+	}
+}
+
+// A kit entry the hub made for the worker (the owner's reply, with the worker's session)
+// isn't the item's commit: with nothing else committed and nothing left to commit, the
+// item ends as having nothing to commit.
+func TestCommitCheckSkipsKitEntry(t *testing.T) {
+	f := newCommitFixture(t)
+	a, wa := f.item("proj", "a.txt")
+	f.end(a, wa, "done", "Reviewed.")
+	f.sendTurn(a, wa)
+	writeFile(t, f.root, "entry.md", "words\n")
+	runGit(t, f.root, "add", "--", "entry.md")
+	runGit(t, f.root, "commit", "-q", "-m", "Add I-ZZZZ: reply-"+strings.ToLower(a.ID), "--trailer", "Session: "+wa.SessionID)
+	f.end(a, wa, "done", "Nothing of mine to commit.")
+	if a.Status != StDone || a.Commit != "" {
+		t.Fatalf("%s, commit %q: %s", a.Status, a.Commit, a.HoldReason)
+	}
+}
+
 // Check 6: commit per item is on by default, and turning it off for one project leaves
 // another's alone; the settings page shows each.
 func TestCommitPerItemPerProject(t *testing.T) {
