@@ -149,6 +149,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   raising it lets waiting items start at once, and lowering it stops no run already
   going. (I-AVA3)
   *Status: not yet implemented: the limit is set only by `imgr serve --max-workers`, at startup.*
+- **R-3B5K** (target) The UI shows the steward chat on the left, always visible, and on
+  the right a panel that switches between Inbox & work, Decided for you, and Projects &
+  settings. The halves are about evenly split and scroll independently. (I-G0WG)
+  *Status: not yet implemented: each is a separate tab.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*

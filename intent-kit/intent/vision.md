@@ -121,6 +121,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The navigation stays within reach on every page, as a sidebar or a bar fixed at the
   top, so moving between the steward chat and the inbox and work items doesn't mean
   scrolling back up a long chat. (I-QHX4)
+  The steward chat and the rest of the UI sit side by side, because the owner keeps
+  needing the inbox while talking to the steward: the steward is always visible on the
+  left, and the right side switches between Inbox & work, Decided for you, and Projects
+  & settings. The two halves are about evenly split and each scrolls on its own.
+  (I-G0WG)
   Pages update live without interrupting the owner: an update doesn't wait for the owner
   to stop typing, and doesn't disturb what they're typing or the images they've
   attached. The owner doesn't expect many tabs to be open, so a held-open connection per
