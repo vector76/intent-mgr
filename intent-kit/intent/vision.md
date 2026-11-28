@@ -201,12 +201,25 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   generated into this repository say a change is its intent, spec and code landed
   together, that entries travel with their branch, and that an abandoned branch takes its
   intent with it. The owner has moved away from that for their own work (I-Z63A, I-W4BT).
-  The kit hasn't changed.
-- **What a push looks like in history.** The owner is conflicted (I-W4BT, I-V6FZ).
-  A squash keeps the history simple, but many commits in one push may not be a big deal.
-  A tag, or a branch merged back, could mark the checkpoint where everything is
-  consistent; a merge commit would contravene the owner's preference for linear history.
-  A squash would also have to keep the link from commits to the sessions that made them.
+  The kit hasn't changed. The owner finds the kit's rules contradictory as they stand
+  (under Backplane, for instance, intent goes straight to main while other work stays in
+  a worktree) and expects to change the rule after more discussion of collaboration
+  (I-VVZK).
+- **What a push looks like in history.** This is an option of the tool, not one rule
+  imposed on everyone who uses it: a branch merged back, a tag that moves forward, linear,
+  squash, or something else (I-VVZK). Which one this project uses is still open, and the
+  owner is conflicted (I-W4BT, I-V6FZ). A squash keeps the history simple, but many
+  commits in one push may not be a big deal. A tag, or a branch merged back, could mark
+  the checkpoint where everything is consistent; a merge commit would contravene the
+  owner's preference for linear history. A squash would also have to keep the link from
+  commits to the sessions that made them.
+- **How people work concurrently.** Two cases need working out (I-VVZK): several people
+  on separate computers, each with their own work tracking, landing as pull requests; and
+  one person running several features at once. For the second, whether branches are
+  recommended, or the workers share one working folder and coordinate through
+  reservations, running in parallel or one after another depending on whether they touch
+  the same files. The owner leans toward recommending a way of working without worktrees,
+  because of how intent is handled, but called that a separate conversation.
 - **Where experiment findings go.** The owner placed the experiments outside the intent
   and design work, "or maybe it goes into lessons" (I-PKWE). The experiments layer is on
   here, so the default is one experiment entry each, with a lesson where one is learned.
@@ -214,7 +227,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   code changes made directly in Claude Code not being accepted (I-4NF9). Stopping such
   sessions can be advisory, not a hard block (I-DYV8). What the advice consists of is
   open. Until the tool exists, this project itself is built in plain Claude Code.
-- **First milestone.** Deferred by the owner (I-PKWE).
+- **First milestone.** Not yet defined. It should be a fairly large chunk of work, already
+  defined well enough to build autonomously without stopping to ask the owner questions
+  along the way (I-VVZK, earlier deferred in I-PKWE).
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
   dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
@@ -223,7 +238,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
 - **A guest session's identity.** How an outside Claude Code session gets a stable
   identity for its reservations, and how long they last without activity, is open
-  (I-A25N settles only that they expire).
+  (I-A25N settles only that they expire). The owner isn't yet sure why an outside session
+  needs an identity at all (I-VVZK).
 - **Linux.** The owner was willing to run in a Linux container or drive a remote server
   (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
   Linux runners matter is open.
