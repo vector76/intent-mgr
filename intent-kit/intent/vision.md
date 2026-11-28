@@ -214,7 +214,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   Committing per item is an option the owner can turn off, so that several items are
   grouped and committed by hand from the UI. A commit that spans several items and
   sessions lists every session that contributed to it, worked out by the commit task.
-  (I-GBXE)
+  (I-GBXE) Committing per item is on by default and set per project. (I-JH6P)
+  The commit makes its own judgement about changes outside the item's reservations
+  rather than asking the owner, who isn't in a position to judge: where the context is
+  there, it can commit just the part of a file the item changed. (I-JH6P)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
   adopted early. (I-XG5R, I-XD7S, I-QT54)
 

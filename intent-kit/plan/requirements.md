@@ -197,3 +197,18 @@ what workers send up, built without stopping for the owner's questions.
   recorded as intent, from the command line or a button in the UI. (I-8FYT, I-D0CZ)
   *Status: not yet implemented: the only way to resume a held item is a reply, which is
   always recorded as intent.*
+
+## Committing work
+
+- **R-766K** (target) When a work item is done, its changes are committed, at about the
+  time its reservations are released, one commit per item. Which changes are the item's
+  is judged without asking the owner: the item's reservations first, and for changes
+  outside them, the context of the item's work, committing only the part of a file the
+  item changed where that context allows. The commit is linked to the item's worker
+  session. (I-GBXE, I-JH6P)
+  *Status: not yet implemented: nothing commits a worker's changes.*
+- **R-8HK1** (target) Committing per item is a per-project setting, on by default. With it
+  off, done items wait as done but not committed, and the owner commits them together
+  from the UI; that commit lists every session that contributed to it, worked out by the
+  commit task. (I-GBXE, I-JH6P)
+  *Status: not yet implemented.*
