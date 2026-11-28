@@ -30,8 +30,11 @@ type proc struct {
 	item    string
 	once    sync.Once
 	stopped bool // the owner stopped the item
-	timeout atomic.Bool
-	notAuto string // the permission mode the run reported, when it wasn't auto
+	// commitTurn: the run carries a work item's commit turn (R-BBA1); it starts without a
+	// free worker slot and takes none, so it never keeps another item waiting.
+	commitTurn bool
+	timeout    atomic.Bool
+	notAuto    string // the permission mode the run reported, when it wasn't auto
 }
 
 func (p *proc) kill() {
@@ -69,6 +72,8 @@ func (h *Hub) scheduler() {
 // schedule starts runs for ready items while slots are free. While the quota-pace throttle
 // holds runs back (quota.go), only the runs it lets through start (quotaPasses: commits, and
 // resumes with the owner's answer or reply); the stewards' turns start all the same.
+// A work item's commit turn starts even when every slot is taken (R-BBA1): the limit
+// holds back every other run, ready items behind it included.
 func (h *Hub) schedule() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -79,10 +84,10 @@ func (h *Hub) schedule() {
 	}
 	held := h.quotaHolds()
 	for _, it := range h.st.Items {
-		if h.workerRuns() >= h.maxWorkers() {
-			break
-		}
 		if it.Status != StReady || held && !quotaPasses(it) {
+			continue
+		}
+		if !h.commitTurnReady(it) && h.workerRuns() >= h.maxWorkers() {
 			continue
 		}
 		if err := launchRun(h, it); err != nil {
@@ -97,11 +102,23 @@ func (h *Hub) schedule() {
 // launchRun is how the scheduler starts a run; tests replace it to stand in for claude.
 var launchRun = (*Hub).launch
 
-// workerRuns counts the live runs that hold a worker slot. Callers hold h.mu.
+// commitTurnReady says whether starting the ready item would send its commit turn to its
+// worker (a resume, as launch makes it). That run doesn't wait for a worker slot (R-BBA1);
+// the hand-started commit task, a fresh start, does. Callers hold h.mu.
+func (h *Hub) commitTurnReady(it *Item) bool {
+	if !it.CommitDue || it.isCommitTask() || it.Pending == "" {
+		return false
+	}
+	w := h.st.worker(it.Worker)
+	return w != nil && w.State != WEnded
+}
+
+// workerRuns counts the live runs that hold a worker slot: not stewards' turns, nor work
+// items' commit turns (R-BBA1). Callers hold h.mu.
 func (h *Hub) workerRuns() int {
 	n := 0
 	for _, p := range h.procs {
-		if p.item != "" {
+		if p.item != "" && !p.commitTurn {
 			n++
 		}
 	}
@@ -116,6 +133,8 @@ func (h *Hub) launch(it *Item) error {
 	if model == "" {
 		model = h.model()
 	}
+	// The same test the scheduler used to let it start without a free slot (R-BBA1).
+	commitTurn := h.commitTurnReady(it)
 	w := h.st.worker(it.Worker)
 	kind, message := "resume", it.Pending
 	if w == nil || w.State == WEnded || it.Pending == "" {
@@ -135,9 +154,11 @@ func (h *Hub) launch(it *Item) error {
 		}
 	}
 	run := &Run{ID: h.st.next("run"), Worker: w.Name, Item: it.ID, Project: p.ID, Kind: kind, Model: model, StartedAt: now()}
-	if _, err := h.startProcess(p, run, w.SessionID, kind == "resume", h.agentEnv(w.Token, w.Name, "worker"), message, nil, it.ID, h.settle); err != nil {
+	pr, err := h.startProcess(p, run, w.SessionID, kind == "resume", h.agentEnv(w.Token, w.Name, "worker"), message, nil, it.ID, h.settle)
+	if err != nil {
 		return err
 	}
+	pr.commitTurn = commitTurn // set while h.mu is held, before anything counts the slots
 	w.State, w.Runs = WRunning, w.Runs+1
 	it.Status, it.Pending, it.HoldReason, it.AnswerDue = StRunning, "", "", false
 	it.ReportStatus, it.Report = "", ""

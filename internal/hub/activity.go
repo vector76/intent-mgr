@@ -85,6 +85,9 @@ func (h *Hub) activity(at time.Time) Activity {
 		}
 		if h.quotaWaits(it) {
 			a.Throttled++
+		} else if h.commitTurnReady(it) {
+			// A commit turn needs no free slot (R-BBA1).
+			a.Soon = append(a.Soon, fmt.Sprintf("commit turn for %s: %s", it.ID, it.Title))
 		} else if free > 0 {
 			a.Soon = append(a.Soon, fmt.Sprintf("worker for %s: %s", it.ID, it.Title))
 			free--

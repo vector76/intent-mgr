@@ -831,7 +831,7 @@ func (h *Hub) commitText(it *Item) string {
 			fmt.Fprintf(&b, "Done but not committed (commit per item is off for %s): imgr commit-done %s\n", p.Name, p.Name)
 		}
 	case it.CommitDue:
-		b.WriteString("The commit turn goes to the worker when a slot is free.\n")
+		b.WriteString("The commit turn goes to the worker now; it doesn't wait for a free worker slot.\n")
 	case it.CommitRun != "" && !it.Ended():
 		fmt.Fprintf(&b, "Commit turn sent in %s.\n", it.CommitRun)
 	}
