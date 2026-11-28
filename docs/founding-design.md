@@ -795,8 +795,9 @@ Each has a default the project can start with. [open]
 *Built: requirements R-2JT9 to R-57QK; the code is in `cmd/` and `internal/`, the README
 says how to run it, and `scripts/e2e.py` passed with a real Haiku worker (it asked, was
 answered, resumed and finished). Choices made without asking, including a JSON state
-file instead of SQLite and plain JavaScript instead of htmx, are in decision D-1PB8 for
-the owner to confirm.*
+file instead of SQLite and plain JavaScript instead of htmx, were confirmed by the owner
+(I-HHXT) in decision D-5J0K, which also adds retention of ended items and a worker
+model setting.*
 
 The owner wants a fairly large chunk of work, defined well enough to build autonomously
 without stopping for questions. [owner: I-VVZK] It is limited to what the experiments
