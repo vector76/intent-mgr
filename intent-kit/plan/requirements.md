@@ -46,8 +46,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   finds. The hub sends the prompt as a further turn in the same session when the worker
   first reports done, and the item ends only on the worker's report after that turn.
   (I-25ZF, I-BBGK)
-  *Status: not yet implemented: workers report done after checking against the acceptance
-  checks only.*
+  *Status: partly built: the review turn is sent, but the worker isn't told to report
+  again after it, so an item can end up held with "no report" (W-H3TW).*
 - **R-8C50** (hard) A worker's blocking question returns at once; the worker stops, the
   item is parked, and when the owner answers, the same session is resumed with the
   answer. (I-Z63A, I-GH7J; E-GNFJ, E-S6F4)
@@ -160,6 +160,10 @@ what workers send up, built without stopping for the owner's questions.
 - **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
   owner approves the checks. (I-5DAC, I-NY4J)
   *Status: partly built: the API is owner-only, but the UI's approve form takes no token, so an agent on the machine could approve checks.*
+- **R-8T7F** (target) The inbox may show a shortened question or hold reason at first,
+  so long ones don't flood the page, but the owner can expand each to its full text,
+  with Markdown rendered, before answering. (I-GEZ7)
+  *Status: not yet implemented: the inbox cuts long text off with no way to see the rest.*
 - **R-PW58** (target) The steward handles what workers send up: a proposed follow-up
   becomes a proposed work item or is set aside with a reason; a question that repeats
   another is merged with it so one answer reaches both workers; a question can carry the

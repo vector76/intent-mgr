@@ -124,6 +124,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   Claude run is going on, and so whether the hub is safe to stop and restart. (I-HCAP)
   The form for adding a work item, on the inbox and work page, is collapsible and
   collapsed by default, since it is seldom used. (I-8WMW)
+  The inbox can show a question shortened at first, but the owner can always expand it
+  to the full text, with Markdown rendered, to answer it. (I-GEZ7)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)
