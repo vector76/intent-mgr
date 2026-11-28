@@ -97,7 +97,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   is readable in both. A switch in the UI chooses light, dark or the operating system's
   setting, overriding the system, and the browser remembers the choice. The switch's
   choices are icons: ☀️ light, 🌙 dark, 🖥️ follow the system. (I-7XDT, I-1PDX, I-Z5K4)
-  *Status: partly built: the switch exists but its choices are the words Light, Dark and Follow system.*
+  *Status: partly built: the switch exists but its choices are the words Light, Dark and Follow system; an earlier audit found some status labels keeping their light-mode colours in dark mode, not rechecked since.*
 - **R-N8PX** (target) Every page of the web UI shows whether any Claude run (a worker's or
   the steward's) is going on, so the owner can tell whether the hub is safe to stop and
   restart. (I-HCAP)
