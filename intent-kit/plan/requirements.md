@@ -95,6 +95,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   setting, overriding the system, and the browser remembers the choice. (I-7XDT, I-1PDX)
   *Status: partly built: the UI follows the operating system's setting, but some status
   labels keep their light-mode colours in dark mode, and there is no switch.*
+- **R-N8PX** (target) Every page of the web UI shows whether any Claude run (a worker's or
+  the steward's) is going on, so the owner can tell whether the hub is safe to stop and
+  restart. (I-HCAP)
+  *Status: not yet implemented: runs show only on each item's page and the chat.*
 - **R-BRE9** (target) The web UI's navigation stays on screen however far a page is
   scrolled, so the owner can move between the steward chat, the inbox and work items and
   the other pages without scrolling back to the top. (I-QHX4)
