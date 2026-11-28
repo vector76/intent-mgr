@@ -92,9 +92,11 @@ tr.archived { display:none; }
 :root[data-show-archived] .no-archived-shown { display:none; }
 label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .theme { margin-left:auto; display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; align-self:center; }
-.theme button { border:0; border-radius:0; padding:2px 10px; font-size:13px; background:transparent; color:var(--muted); }
+/* Icons ☀️ 🌙 🖥️ (R-FQ25), each the padlock's size: 28px wide, 26px high with the group's border. */
+.theme button { display:inline-flex; align-items:center; justify-content:center; width:28px; height:24px; border:0; border-radius:0; padding:0; font-size:14px; line-height:1; background:transparent; color:var(--muted); opacity:.55; }
+.theme button:hover { opacity:.85; }
 .theme button + button { border-left:1px solid var(--line); }
-.theme button[aria-pressed=true] { background:var(--line); color:var(--fg); }
+.theme button[aria-pressed=true] { background:var(--line); color:var(--fg); opacity:1; }
 /* The padlock beside the robot: whether the command guard is on (R-5YFH). */
 .lock { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; margin-right:-12px; }
 .lock:hover { text-decoration:none; filter:brightness(1.1); }
@@ -127,7 +129,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
 <a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects &amp; settings</a>
-<span class="theme" role="group" aria-label="Colour mode"><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button><button type="button" data-theme-choice="system">Follow system</button></span>
+<span class="theme" role="group" aria-label="Colour mode"><button type="button" data-theme-choice="light" aria-label="Light" title="Light"><span aria-hidden="true">☀️</span></button><button type="button" data-theme-choice="dark" aria-label="Dark" title="Dark"><span aria-hidden="true">🌙</span></button><button type="button" data-theme-choice="system" aria-label="Follow system" title="Follow system"><span aria-hidden="true">🖥️</span></button></span>
 {{template "guardlock" .}}
 <span class="bot" id="bot"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Claude runs: checking" title=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="5.5"/><circle cx="12" cy="2.5" r="0.6" fill="currentColor"/><rect x="4" y="5.5" width="16" height="12" rx="3"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/><line x1="9" y1="14.5" x2="15" y2="14.5"/><line x1="2" y1="10" x2="2" y2="13"/><line x1="22" y1="10" x2="22" y2="13"/><line x1="8" y1="17.5" x2="8" y2="21"/><line x1="16" y1="17.5" x2="16" y2="21"/></svg><span class="n"></span></button><span class="pop"><span class="line">Checking whether anything is running…</span></span></span>
 </header>
