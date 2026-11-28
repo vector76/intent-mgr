@@ -64,6 +64,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   parked or interrupted, and released when its item ends. (I-MW5P, I-8BN4, I-A25N,
   I-GH7J)
   *Status: built.*
+- **R-G9EB** (target) A work item waiting for a file reserved by another worker shows as
+  blocked, not running, with the file, who holds it and that holder's own state, so a
+  deadlock or a held item sitting on a needed file can be seen. (I-79DD)
+  *Status: not yet implemented: the hub doesn't know when a worker is waiting for a
+  file, and the item shows as running.*
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
   web UI on the same API: add a work item and approve its acceptance checks, read the
   inbox, answer, review the digest of provisional decisions, follow a run, and read the

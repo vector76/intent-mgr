@@ -143,6 +143,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   answer goes back. (I-H7N9, from E-E79Q)
 - **File reservations are advisory.** They operate through the cooperation of the agents,
   not through a mechanical mechanism such as a hook. (I-MW5P, I-GH7J)
+  A work item waiting for a file another worker holds shows as blocked, not running, so
+  a deadlock, or a guard-stopped item holding a file that's needed, can be seen. (I-79DD)
 - **A destructive-command guard, re-implemented from Jeffrey Emanuel's DCG.** As much of
   DCG as possible is re-implemented and integrated into the tool, with no hybrid of a
   separate Rust program and no outside dependency. (I-GH7J) A poor version of pattern
