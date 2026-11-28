@@ -169,6 +169,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   packs as fit. When the guard can't parse a command it blocks it and holds the work
   item. (I-5DAC, I-9VVC) N-0TBB describes DCG. A switch on the settings page turns the
   guard on or off for every project, taking effect immediately if possible. (I-GEAK)
+  Every page shows the guard's state as a padlock at the upper right, next to the robot:
+  locked on green when the guard is on, unlocked on red when it is off. (I-R2F1)
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
   the project level, and that is this tool's posture. (I-XHX9, I-GH7J)

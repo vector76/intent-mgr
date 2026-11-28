@@ -185,8 +185,10 @@ what workers send up, built without stopping for the owner's questions.
   *Status: partly built: no run starts without the guard, but what Claude Code does when the hook times out or can't start isn't verified.*
 - **R-5YFH** (target) A switch on the UI's settings page turns the command guard on or off
   for the whole hub, every project and every running agent, taking effect at once where
-  possible. (I-GEAK)
-  *Status: not yet implemented: the guard is always on, and no run starts without it.*
+  possible. (I-GEAK) Every page shows the guard's state as a padlock icon at the upper
+  right, next to the robot (R-N8PX): locked 🔒 on a green background when the guard is on,
+  unlocked 🔓 on a red background when it is off. (I-R2F1)
+  *Status: built but not yet committed; when the guard is off, a red banner reading "The command guard is off..." shows instead of a padlock.*
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
