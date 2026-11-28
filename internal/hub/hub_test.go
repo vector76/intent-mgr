@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -59,12 +60,19 @@ func fakeClaude(mode string) int {
 		Message struct{ Content string } `json:"message"`
 	}
 	json.Unmarshal(in.Bytes(), &msg)
+	steward := os.Getenv("IMGR_ROLE") == "steward"
 	if dir := os.Getenv("FAKECLAUDE_OUT"); dir != "" {
 		kind := "start"
 		if resume {
 			kind = "resume"
 		}
+		if steward {
+			kind = "steward-" + kind
+		}
 		os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%d.txt", kind, time.Now().UnixNano())), []byte(msg.Message.Content), 0o600)
+	}
+	if steward {
+		return fakeSteward(session, msg.Message.Content, in)
 	}
 	perm := "auto"
 	if mode == "notauto" {
@@ -107,6 +115,9 @@ func fakeClaude(mode string) int {
 
 const entryStub = `import sys, pathlib
 a = sys.argv[1:]
+if a[0] == "docs":
+    print("entry: committed the documents on main")
+    sys.exit(0)
 src = pathlib.Path(a[a.index("--file") + 1]).read_text(encoding="utf-8")
 slug = a[a.index("--slug") + 1]
 log = pathlib.Path("intent-kit/intent/log")
@@ -531,7 +542,7 @@ func TestPurgeEndedItems(t *testing.T) {
 		t.Error("the purged run's log is still there")
 	}
 	// a shorter retention takes the recent one too
-	if _, err := h.ChangeSettings("", "5"); err != nil {
+	if _, err := h.ChangeSettings("", "5", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if n := h.purgeEnded(time.Now()); n != 1 {
@@ -604,5 +615,183 @@ func TestUIPolling(t *testing.T) {
 		if strings.Contains(string(body), "EventSource") || strings.Contains(string(body), "template error") {
 			t.Errorf("%s still holds a stream open or failed to render", p)
 		}
+	}
+}
+
+// fakeSteward answers a steward turn: it captures owner messages that ask for it, proposes
+// a work item when asked, restates a worker's question, and replies.
+func fakeSteward(session, content string, in *bufio.Scanner) int {
+	emit(map[string]any{"type": "system", "subtype": "init", "permissionMode": "auto", "session_id": session, "model": "fake", "claude_code_version": "0.0.0"})
+	var said []string
+	for _, m := range regexp.MustCompile(`Message (M-\d+) from the owner:\n([^\n]*)`).FindAllStringSubmatch(content, -1) {
+		id, text := m[1], m[2]
+		switch {
+		case strings.Contains(text, "please capture"):
+			said = append(said, client("capture", id, "--slug", "chat-test", "--question", "What should the export look like?"))
+		case strings.Contains(text, "propose it"):
+			said = append(said, client("propose-item", "--title", "Export as JSON Lines", "--cites", "R-AB12", "--checks", "export writes .jsonl", "Add the export."))
+			said = append(said, client("commit-docs", "Vision: export format"))
+		}
+	}
+	if q := regexp.MustCompile(`asked the owner (Q-\d+)`).FindStringSubmatch(content); q != nil {
+		said = append(said, client("restate", q[1], "Which file format should exports use?"))
+	}
+	reply := "What should the export look like?"
+	if len(said) > 0 {
+		reply = "Done: " + strings.Join(said, " | ")
+	}
+	emit(map[string]any{"type": "result", "subtype": "success", "result": reply, "session_id": session})
+	for in.Scan() {
+	}
+	return 0
+}
+
+func (th *testHub) waitReply(id string) string {
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		code, text := th.call("GET", "/v1/chat/"+id+"/reply", nil, "")
+		if code == 200 {
+			return text
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	th.t.Fatalf("no reply to %s", id)
+	return ""
+}
+
+func TestStewardChat(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	root := makeProject(t, true)
+	th.must("POST", "/v1/projects", map[string]any{"path": root, "name": "notes"})
+
+	sent := th.must("POST", "/v1/chat", map[string]any{"project": "notes", "text": "I want an export."})
+	m1 := strings.Fields(sent)[0]
+	if code, _ := th.call("GET", "/v1/chat/"+m1+"/reply", nil, ""); code != 200 && code != 202 {
+		t.Fatalf("reply status %d", code)
+	}
+	if r := th.waitReply(m1); !strings.Contains(r, "What should the export look like?") {
+		t.Fatalf("first reply: %s", r)
+	}
+	starts := th.messages("steward-start")
+	if len(starts) != 1 || !strings.Contains(starts[0], "<goal-packet>") || !strings.Contains(starts[0], "--- imgr capture ---") ||
+		strings.Contains(starts[0], "--- imgr answer ---") || !strings.Contains(starts[0], "Message "+m1+" from the owner:\nI want an export.") {
+		t.Fatalf("steward's first turn: %q", starts)
+	}
+
+	words := "JSON Lines, please capture this.\nWith five fields."
+	m2 := strings.Fields(th.must("POST", "/v1/chat", map[string]any{"project": "notes", "text": words}))[0]
+	r := th.waitReply(m2)
+	if !strings.Contains(r, "Recorded "+m2+" as I-T001") {
+		t.Fatalf("capture reply: %s", r)
+	}
+	if res := th.messages("steward-resume"); len(res) != 1 || !strings.HasPrefix(res[0], "<hub-message>") {
+		t.Fatalf("second turn should resume: %q", res)
+	}
+	entry, _ := os.ReadFile(filepath.Join(root, "intent-kit/intent/log/I-T001-chat-test.md"))
+	for _, want := range []string{"captured_from: hub, chat with the steward of notes, message(s) " + m2, "-->\n" + words + "\n",
+		"> What should the export look like?"} {
+		if !strings.Contains(string(entry), want) {
+			t.Errorf("entry lacks %q:\n%s", want, entry)
+		}
+	}
+	// a capture can't take words the steward never said, or a message twice
+	th.mu.Lock()
+	stw := th.st.Stewards[0].Name
+	th.mu.Unlock()
+	if _, err := th.Capture(stw, []string{m2}, nil, "again", nil); err == nil {
+		t.Error("captured the same message twice")
+	}
+	if _, err := th.Capture(stw, []string{m1}, []string{"words never said"}, "bad", nil); err == nil {
+		t.Error("accepted a question the steward never said")
+	}
+
+	m3 := strings.Fields(th.must("POST", "/v1/chat", map[string]any{"project": "notes", "text": "Good, propose it."}))[0]
+	if r := th.waitReply(m3); !strings.Contains(r, "proposed. The owner approves") || !strings.Contains(r, "committed the documents") {
+		t.Fatalf("propose reply: %s", r)
+	}
+	th.mu.Lock()
+	var proposed *Item
+	for _, it := range th.st.Items {
+		if it.ProposedBy == "steward" {
+			proposed = it
+		}
+	}
+	th.mu.Unlock()
+	if proposed == nil || proposed.Status != StProposed {
+		t.Fatalf("no proposed item: %+v", proposed)
+	}
+	log := th.must("GET", "/v1/projects/notes/chat", nil)
+	if !strings.Contains(log, m2+" owner") || !strings.Contains(log, "[recorded as I-T001]") {
+		t.Errorf("chat log:\n%s", log)
+	}
+}
+
+func TestStewardSeesWorkersQuestions(t *testing.T) {
+	th := newTestHub(t, "ask")
+	root := makeProject(t, true)
+	id := th.addItem(root)
+	th.waitStatus(id, StParked)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		th.mu.Lock()
+		q := *th.st.question("Q-1")
+		th.mu.Unlock()
+		if q.Restated != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the steward never restated Q-1")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if inbox := th.must("GET", "/v1/inbox", nil); !strings.Contains(inbox, "The steward's restatement:") || !strings.Contains(inbox, "Which file format should exports use?") {
+		t.Errorf("inbox:\n%s", inbox)
+	}
+	// turning the steward off keeps workers' questions away from it
+	th.must("POST", "/v1/settings", map[string]any{"steward": "off"})
+	th.mu.Lock()
+	th.notifySteward(th.st.Items[0].Project, "x", false)
+	n := len(th.st.Stewards[0].Inbox)
+	th.mu.Unlock()
+	if n != 0 {
+		t.Errorf("steward off, but its inbox has %d", n)
+	}
+}
+
+func TestMergedQuestionsShareAnAnswer(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	root := makeProject(t, false)
+	th.must("POST", "/v1/projects", map[string]any{"path": root, "name": "p"})
+	th.mu.Lock()
+	p := th.st.Projects[0]
+	s := th.stewardFor(p)
+	th.st.Settings.StewardOff = true
+	for i, w := range []string{"amber-heron", "brisk-otter"} {
+		id := fmt.Sprintf("W-000%d", i)
+		th.st.Items = append(th.st.Items, &Item{ID: id, Project: p.ID, Status: StParked, Worker: w, Title: "t"})
+		th.st.Workers = append(th.st.Workers, &Worker{Name: w, Item: id, State: WParked, SessionID: uuid(), Runs: 1})
+		th.st.Questions = append(th.st.Questions, &Question{ID: fmt.Sprintf("Q-%d", i+1), Item: id, Worker: w, Text: "Which format?"})
+	}
+	th.mu.Unlock()
+	if _, err := th.MergeQuestion(s.Name, "Q-2", "Q-1"); err != nil {
+		t.Fatal(err)
+	}
+	if code, msg := th.call("POST", "/v1/questions/Q-2/answer", map[string]any{"answer": "x"}, ""); code != 409 || !strings.Contains(msg, "merged into Q-1") {
+		t.Errorf("answering the merged one: %d %s", code, msg)
+	}
+	out := th.must("POST", "/v1/questions/Q-1/answer", map[string]any{"answer": "JSON Lines."})
+	if !strings.Contains(out, "It also answers Q-2") {
+		t.Fatalf("answer: %s", out)
+	}
+	th.waitStatus("W-0000", StHeld, StDone)
+	th.waitStatus("W-0001", StHeld, StDone)
+	n := 0
+	for _, m := range th.messages("resume") {
+		if strings.Contains(m, "Answer: JSON Lines.") {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("%d workers got the answer", n)
 	}
 }

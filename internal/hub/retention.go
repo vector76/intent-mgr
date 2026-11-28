@@ -30,8 +30,12 @@ func (h *Hub) retainDays() int {
 }
 
 // ChangeSettings changes what is given and shows the settings. Empty means unchanged.
-func (h *Hub) ChangeSettings(model, retain string) (string, error) {
+func (h *Hub) ChangeSettings(model, retain, stewardModel, steward string) (string, error) {
 	model, retain = strings.TrimSpace(model), strings.TrimSpace(retain)
+	stewardModel, steward = strings.TrimSpace(stewardModel), strings.ToLower(strings.TrimSpace(steward))
+	if steward != "" && steward != "on" && steward != "off" {
+		return "", refuse(400, "--steward is on or off, not %q", steward)
+	}
 	var days int
 	if retain != "" {
 		n, err := strconv.Atoi(retain)
@@ -40,8 +44,10 @@ func (h *Hub) ChangeSettings(model, retain string) (string, error) {
 		}
 		days = n
 	}
-	if strings.ContainsAny(model, " \t\r\n\"'") {
-		return "", refuse(400, "%q isn't a model name", model)
+	for _, m := range []string{model, stewardModel} {
+		if strings.ContainsAny(m, " \t\r\n\"'") {
+			return "", refuse(400, "%q isn't a model name", m)
+		}
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -56,6 +62,16 @@ func (h *Hub) ChangeSettings(model, retain string) (string, error) {
 	if days > 0 {
 		h.st.Settings.RetainDays, changed = days, true
 	}
+	switch stewardModel {
+	case "":
+	case "default":
+		h.st.Settings.StewardModel, changed = "", true
+	default:
+		h.st.Settings.StewardModel, changed = stewardModel, true
+	}
+	if steward != "" {
+		h.st.Settings.StewardOff, changed = steward == "off", true
+	}
 	if changed {
 		h.changed()
 	}
@@ -68,8 +84,16 @@ func (h *Hub) ChangeSettings(model, retain string) (string, error) {
 		head = "Settings changed:"
 	}
 	return fmt.Sprintf("%s\n  worker model: %s (%s). It applies to runs that start from now on; it must support auto mode.\n"+
-		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.",
-		head, h.model(), src, h.retainDays()), nil
+		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.\n"+
+		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.",
+		head, h.model(), src, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff)), nil
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
 }
 
 // purgeEnded deletes work items that ended more than the retention period before now,

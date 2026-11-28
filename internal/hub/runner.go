@@ -76,8 +76,8 @@ func (h *Hub) schedule() {
 	default:
 	}
 	for _, it := range h.st.Items {
-		if len(h.procs) >= h.cfg.MaxWorkers {
-			return
+		if h.workerRuns() >= h.cfg.MaxWorkers {
+			break
 		}
 		if it.Status != StReady {
 			continue
@@ -88,6 +88,18 @@ func (h *Hub) schedule() {
 			h.changed()
 		}
 	}
+	h.scheduleStewards()
+}
+
+// workerRuns counts the live runs that hold a worker slot. Callers hold h.mu.
+func (h *Hub) workerRuns() int {
+	n := 0
+	for _, p := range h.procs {
+		if p.item != "" {
+			n++
+		}
+	}
+	return n
 }
 
 // launch starts a run for a ready item: a resume of its worker's session when a message
@@ -111,52 +123,65 @@ func (h *Hub) launch(it *Item) error {
 		it.Worker = w.Name
 		kind, message = "start", Packet(p, it, w.Name)
 	}
-	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--model", model}
-	args = append(args, workerArgs...)
-	if kind == "start" {
-		args = append(args, "--session-id", w.SessionID)
-	} else {
-		args = append(args, "--resume", w.SessionID)
-	}
-	run := &Run{ID: h.st.next("run"), Worker: w.Name, Item: it.ID, Kind: kind, Model: model, StartedAt: now()}
-	run.Log = run.ID + ".jsonl"
-	logf, err := os.Create(dataPath(h.cfg.Dir, "runs", run.Log))
-	if err != nil {
+	run := &Run{ID: h.st.next("run"), Worker: w.Name, Item: it.ID, Project: p.ID, Kind: kind, Model: model, StartedAt: now()}
+	if _, err := h.startProcess(p, run, w.SessionID, kind == "resume", h.agentEnv(w.Token, w.Name, "worker"), message, it.ID, h.settle); err != nil {
 		return err
 	}
-	cmd := exec.Command(h.cfg.Claude, args...)
-	cmd.Dir = p.Path
-	cmd.Env = h.workerEnv(w)
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		logf.Close()
-		return err
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		logf.Close()
-		return err
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		logf.Close()
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		logf.Close()
-		return err
-	}
-	pr := &proc{cmd: cmd, item: it.ID}
-	h.procs[run.ID] = pr
-	h.st.Runs = append(h.st.Runs, run)
 	w.State, w.Runs = WRunning, w.Runs+1
 	it.Status, it.Pending, it.HoldReason = StRunning, "", ""
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, fmt.Sprintf("%s: %s of worker %s (%s)", run.ID, kind, w.Name, model))
 	h.changed()
-	h.wg.Add(1)
-	go h.supervise(run.ID, pr, stdin, stdout, stderr, logf, message, p.Path)
 	return nil
+}
+
+// finishFunc settles a run once its process has ended. Callers hold h.mu.
+type finishFunc func(r *Run, pr *proc, gotResult bool, errTail []string)
+
+// startProcess starts one headless claude run in the project folder and supervises it;
+// finish is called when it ends. Callers hold h.mu.
+func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, env []string, message, item string, finish finishFunc) (*proc, error) {
+	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--model", run.Model}
+	args = append(args, workerArgs...)
+	args = append(args, h.guardArgs()...)
+	if resume {
+		args = append(args, "--resume", session)
+	} else {
+		args = append(args, "--session-id", session)
+	}
+	run.Log = run.ID + ".jsonl"
+	logf, err := os.Create(dataPath(h.cfg.Dir, "runs", run.Log))
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(h.cfg.Claude, args...)
+	cmd.Dir = p.Path
+	cmd.Env = env
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		logf.Close()
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		logf.Close()
+		return nil, err
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		logf.Close()
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		logf.Close()
+		return nil, err
+	}
+	pr := &proc{cmd: cmd, item: item}
+	h.procs[run.ID] = pr
+	h.st.Runs = append(h.st.Runs, run)
+	h.wg.Add(1)
+	go h.supervise(run.ID, pr, stdin, stdout, stderr, logf, message, p.Path, finish)
+	return pr, nil
 }
 
 // childEnv is the hub's environment without what a parent Claude Code session sets.
@@ -173,7 +198,9 @@ func childEnv() []string {
 	return out
 }
 
-func (h *Hub) workerEnv(w *Worker) []string {
+// agentEnv is a run's environment: the hub's binary first on the PATH, and the hub's
+// address, the agent's token, name and role for the client.
+func (h *Hub) agentEnv(tok, name, role string) []string {
 	env := childEnv()
 	dir := filepath.Dir(h.cfg.Imgr)
 	for i, kv := range env {
@@ -182,11 +209,11 @@ func (h *Hub) workerEnv(w *Worker) []string {
 			env[i] = k + "=" + dir + string(os.PathListSeparator) + v
 		}
 	}
-	return append(env, "IMGR_URL="+h.url, "IMGR_TOKEN="+w.Token, "IMGR_WORKER="+w.Name)
+	return append(env, "IMGR_URL="+h.url, "IMGR_TOKEN="+tok, "IMGR_WORKER="+name, "IMGR_ROLE="+role)
 }
 
 // supervise drives one run to its end, then settles its outcome.
-func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, stderr io.Reader, logf *os.File, message, root string) {
+func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, stderr io.Reader, logf *os.File, message, root string, finish finishFunc) {
 	defer h.wg.Done()
 	var logMu sync.Mutex
 	writeLog := func(v any) {
@@ -319,7 +346,7 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		r.Result, _ = result["result"].(string)
 		r.CostUSD, _ = result["total_cost_usd"].(float64)
 	}
-	h.settle(r, pr, result != nil, errTail)
+	finish(r, pr, result != nil, errTail)
 	h.changed()
 	h.poke()
 }
@@ -354,7 +381,7 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	w := h.st.worker(r.Worker)
 	open := 0
 	for _, q := range h.st.Questions {
-		if q.Item == it.ID && q.Worker == w.Name && q.Open() {
+		if q.Item == it.ID && q.Worker == w.Name && q.Waiting() {
 			open++
 		}
 	}

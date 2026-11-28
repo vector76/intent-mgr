@@ -45,7 +45,9 @@ type Item struct {
 	Pending                                 string `json:",omitempty"` // the message the next resume sends
 	Worker                                  string `json:",omitempty"` // current worker's name
 	CreatedAt, ApprovedAt, EndedAt          string
-	ReportStatus, Report                    string `json:",omitempty"`
+	ReportStatus, Report                    string   `json:",omitempty"`
+	ProposedBy                              string   `json:",omitempty"` // "steward" when the steward proposed it
+	Flags                                   []string `json:",omitempty"` // the steward's notes that new intent touches it
 }
 
 func (it *Item) Ended() bool {
@@ -64,6 +66,7 @@ type Refusal struct {
 
 type Run struct {
 	ID, Worker, Item, Kind, Model string
+	Project                       string `json:",omitempty"`
 	StartedAt, EndedAt            string
 	PermissionMode, Version       string `json:",omitempty"`
 	Outcome, Detail               string
@@ -79,10 +82,15 @@ type Question struct {
 	ID, Item, Worker, Run, Text, Recommendation, AskedAt string
 	Answer, AnsweredAt, IntentID, CaptureError           string `json:",omitempty"`
 	Delivered                                            bool   `json:",omitempty"`
+	MergedInto                                           string `json:",omitempty"` // the steward merged it into this question
+	Restated                                             string `json:",omitempty"` // the steward's restatement in the owner's terms
 }
 
-// Open reports whether the question still waits for a recorded answer.
-func (q *Question) Open() bool { return q.IntentID == "" && !q.Delivered }
+// Waiting reports whether the question still waits for a recorded answer.
+func (q *Question) Waiting() bool { return q.IntentID == "" && !q.Delivered }
+
+// Open reports whether the owner answers it: waiting, and not merged into another question.
+func (q *Question) Open() bool { return q.Waiting() && q.MergedInto == "" }
 
 // Decision is a provisional decision a worker made on the owner's behalf.
 type Decision struct {
@@ -97,6 +105,7 @@ type Note struct {
 
 type Followup struct {
 	ID, Item, Worker, Title, Body, At string
+	Status                            string `json:",omitempty"` // empty while open; what the steward did with it
 }
 
 type Reservation struct {
@@ -108,14 +117,32 @@ type Event struct {
 	At, Item, Text string
 }
 
-// State is everything the hub keeps. It is local and private, and losing it is acceptable
-// (founding design 4.3): what must last goes into the project's git record.
-// Settings are the owner's choices for this hub, changed with `imgr settings` or the UI.
-type Settings struct {
-	Model      string `json:",omitempty"` // worker model; empty for the one imgr serve was given
-	RetainDays int    `json:",omitempty"` // ended items are deleted this long after they end; 0 for the default
+// Steward is a project's standing steward: the one agent the owner talks to.
+type Steward struct {
+	Project, Name, Token, SessionID, State, CreatedAt string
+	Runs                                              int
+	Inbox                                             []string `json:",omitempty"` // what its next turn carries
+	Batch                                             []string `json:",omitempty"` // the owner's messages its running turn answers
 }
 
+// ChatMessage is one message in a project's chat: from the owner, the steward or the hub.
+type ChatMessage struct {
+	ID, Project, From, Text, At string
+	IntentID                    string `json:",omitempty"` // the entry it was captured in
+	Reply                       string `json:",omitempty"` // for an owner's message: the message that answered it
+	Run                         string `json:",omitempty"`
+}
+
+// Settings are the owner's choices for this hub, changed with `imgr settings` or the UI.
+type Settings struct {
+	Model        string `json:",omitempty"` // worker model; empty for the one imgr serve was given
+	RetainDays   int    `json:",omitempty"` // ended items are deleted this long after they end; 0 for the default
+	StewardModel string `json:",omitempty"` // the steward's model; empty for the default
+	StewardOff   bool   `json:",omitempty"` // workers' questions and follow-ups aren't sent to the steward
+}
+
+// State is everything the hub keeps. It is local and private, and losing it is acceptable
+// (founding design 4.3): what must last goes into the project's git record.
 type State struct {
 	Seq          map[string]int
 	Settings     Settings
@@ -129,6 +156,8 @@ type State struct {
 	Followups    []*Followup
 	Reservations []*Reservation
 	History      []*Event
+	Stewards     []*Steward
+	Chat         []*ChatMessage
 }
 
 func loadState(path string) (*State, error) {
@@ -242,6 +271,51 @@ func (st *State) worker(name string) *Worker {
 	for _, w := range st.Workers {
 		if strings.EqualFold(w.Name, name) {
 			return w
+		}
+	}
+	return nil
+}
+
+func (st *State) steward(project string) *Steward {
+	for _, s := range st.Stewards {
+		if s.Project == project {
+			return s
+		}
+	}
+	return nil
+}
+
+func (st *State) stewardByToken(tok string) *Steward {
+	for _, s := range st.Stewards {
+		if s.Token != "" && s.Token == tok {
+			return s
+		}
+	}
+	return nil
+}
+
+func (st *State) stewardByName(name string) *Steward {
+	for _, s := range st.Stewards {
+		if s.Name == name {
+			return s
+		}
+	}
+	return nil
+}
+
+func (st *State) chat(id string) *ChatMessage {
+	for _, m := range st.Chat {
+		if strings.EqualFold(m.ID, id) {
+			return m
+		}
+	}
+	return nil
+}
+
+func (st *State) followup(id string) *Followup {
+	for _, f := range st.Followups {
+		if strings.EqualFold(f.ID, id) {
+			return f
 		}
 	}
 	return nil

@@ -1,0 +1,525 @@
+package hub
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// The steward: one standing agent per project, the one the owner talks to (founding design
+// 4.4). It runs as a headless claude session, resumed for each turn. A turn carries what
+// has queued up since the last one: the owner's chat messages, and what workers sent up.
+// The owner's words are kept by the hub exactly; when the steward judges a message to be
+// intent, the hub writes the entry from those stored words (R-PMNJ).
+
+const defaultStewardModel = "opus"
+
+// stewardModel is the steward's model. Callers hold h.mu.
+func (h *Hub) stewardModel() string {
+	if h.st.Settings.StewardModel != "" {
+		return h.st.Settings.StewardModel
+	}
+	return defaultStewardModel
+}
+
+// stewardFor returns the project's steward, creating it on first use. Callers hold h.mu.
+func (h *Hub) stewardFor(p *Project) *Steward {
+	if s := h.st.steward(p.ID); s != nil {
+		return s
+	}
+	name := "steward-" + strings.ToLower(regexp.MustCompile(`[^A-Za-z0-9]+`).ReplaceAllString(p.Name, "-"))
+	s := &Steward{Project: p.ID, Name: strings.TrimRight(name, "-"), Token: token(), SessionID: uuid(), State: "idle", CreatedAt: now()}
+	h.st.Stewards = append(h.st.Stewards, s)
+	return s
+}
+
+// notifySteward queues something for the project's steward. Owner messages always go;
+// what workers send goes unless the owner turned that off. Callers hold h.mu.
+func (h *Hub) notifySteward(projectID, text string, fromOwner bool) {
+	if !fromOwner && h.st.Settings.StewardOff {
+		return
+	}
+	p := h.st.project(projectID)
+	if p == nil {
+		return
+	}
+	s := h.stewardFor(p)
+	s.Inbox = append(s.Inbox, text)
+	h.poke()
+}
+
+// ======================================================================================
+// The owner's side of the chat.
+// ======================================================================================
+
+// Chat takes a message from the owner to a project's steward.
+func (h *Hub) Chat(project, text string) (string, error) {
+	if strings.TrimSpace(text) == "" {
+		return "", refuse(400, "the message is empty")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.st.project(project)
+	if p == nil {
+		return "", refuse(404, "no project %s", project)
+	}
+	m := &ChatMessage{ID: h.st.next("M"), Project: p.ID, From: "owner", Text: text, At: now()}
+	h.st.Chat = append(h.st.Chat, m)
+	h.notifySteward(p.ID, fmt.Sprintf("Message %s from the owner:\n%s", m.ID, text), true)
+	h.changed()
+	return fmt.Sprintf("%s sent to the steward of %s.", m.ID, p.Name), nil
+}
+
+// ChatReply is the steward's reply to one of the owner's messages, or 202 while pending.
+func (h *Hub) ChatReply(id string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	m := h.st.chat(id)
+	if m == nil || m.From != "owner" {
+		return "", notFound("message from the owner", id)
+	}
+	if m.Reply == "" {
+		return "", refuse(202, "pending")
+	}
+	r := h.st.chat(m.Reply)
+	who := "steward"
+	if r.From != "steward" {
+		who = r.From
+	}
+	return fmt.Sprintf("%s (%s):\n%s", r.ID, who, r.Text), nil
+}
+
+// ChatLog is the end of a project's chat.
+func (h *Hub) ChatLog(project string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.st.project(project)
+	if p == nil {
+		return "", refuse(404, "no project %s", project)
+	}
+	var msgs []*ChatMessage
+	for _, m := range h.st.Chat {
+		if m.Project == p.ID {
+			msgs = append(msgs, m)
+		}
+	}
+	if len(msgs) > 30 {
+		msgs = msgs[len(msgs)-30:]
+	}
+	if len(msgs) == 0 {
+		return "No messages yet. Talk to the steward with: imgr chat --project " + p.Name + " TEXT", nil
+	}
+	var b strings.Builder
+	for _, m := range msgs {
+		tag := ""
+		if m.IntentID != "" {
+			tag = " [recorded as " + m.IntentID + "]"
+		}
+		fmt.Fprintf(&b, "%s %s, %s%s:\n%s\n\n", m.ID, m.From, m.At, tag, indent(m.Text))
+	}
+	if s := h.st.steward(p.ID); s != nil && s.State == "running" {
+		b.WriteString("(the steward is working)\n")
+	}
+	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+// ======================================================================================
+// The steward's runs.
+// ======================================================================================
+
+// scheduleStewards starts a turn for each idle steward with something queued. Steward runs
+// don't take worker slots. Callers hold h.mu.
+func (h *Hub) scheduleStewards() {
+	for _, s := range h.st.Stewards {
+		if s.State == "running" || len(s.Inbox) == 0 {
+			continue
+		}
+		if err := h.launchSteward(s); err != nil {
+			h.addChat(s.Project, "hub", "The steward could not start: "+err.Error(), "")
+			s.Inbox = nil
+		}
+	}
+}
+
+func (h *Hub) launchSteward(s *Steward) error {
+	p := h.st.project(s.Project)
+	if p == nil {
+		return fmt.Errorf("its project is gone")
+	}
+	body := wrapHub(strings.Join(s.Inbox, "\n\n---\n\n"))
+	kind, message := "resume", body
+	if s.Runs == 0 {
+		kind, message = "start", StewardPacket(p, s.Name)+"\n\n"+body
+	}
+	var batch []string
+	for _, m := range h.st.Chat {
+		if m.Project == p.ID && m.From == "owner" && m.Reply == "" && containsMsg(s.Inbox, m.ID) {
+			batch = append(batch, m.ID)
+		}
+	}
+	run := &Run{ID: h.st.next("run"), Worker: s.Name, Project: p.ID, Kind: kind, Model: h.stewardModel(), StartedAt: now()}
+	if _, err := h.startProcess(p, run, s.SessionID, s.Runs > 0, h.agentEnv(s.Token, s.Name, "steward"), message, "", h.stewardSettle); err != nil {
+		return err
+	}
+	s.State, s.Inbox, s.Batch = "running", nil, batch
+	s.Runs++
+	h.changed()
+	return nil
+}
+
+func containsMsg(inbox []string, id string) bool {
+	for _, t := range inbox {
+		if strings.HasPrefix(t, "Message "+id+" from the owner:") {
+			return true
+		}
+	}
+	return false
+}
+
+// stewardSettle turns the end of a steward run into its reply in the chat. Never retried.
+func (h *Hub) stewardSettle(r *Run, pr *proc, gotResult bool, errTail []string) {
+	s := h.st.stewardByName(r.Worker)
+	if s == nil {
+		return
+	}
+	s.State = "idle"
+	if r.PermissionMode == "" {
+		s.Runs-- // the session never started, so the next turn starts it afresh
+		if s.Runs < 0 {
+			s.Runs = 0
+		}
+	}
+	var text, from string
+	switch {
+	case pr.notAuto != "":
+		from, text = "hub", fmt.Sprintf("The steward's run reported permission mode %q, not auto, so it was stopped. "+
+			"Check that its model (%s) supports auto mode: imgr settings --steward-model MODEL.", pr.notAuto, r.Model)
+		r.Outcome = "not auto mode"
+	case pr.timeout.Load():
+		from, text = "hub", fmt.Sprintf("The steward's run went over the time limit (%s) and was ended.", h.cfg.RunTimeout)
+		r.Outcome = "timed out"
+	case !gotResult:
+		from, text = "hub", "The steward's run ended without finishing its turn: "+oneLine(strings.Join(errTail, " "), 300)
+		r.Outcome = "crashed"
+	case strings.TrimSpace(r.Result) == "":
+		from, text = "hub", "The steward finished its turn without a reply."
+		r.Outcome = "no reply"
+	default:
+		from, text = "steward", strings.TrimSpace(r.Result)
+		r.Outcome = "replied"
+	}
+	if len(r.Refusals) > 0 {
+		f := r.Refusals[0]
+		text += fmt.Sprintf("\n\n(Hub: %d of the steward's tool calls were refused this turn, first %s: %s %s.)",
+			len(r.Refusals), f.Kind, f.Tool, oneLine(f.Input, 160))
+	}
+	r.Detail = oneLine(text, 200)
+	m := h.addChat(s.Project, from, text, r.ID)
+	for _, id := range s.Batch {
+		if om := h.st.chat(id); om != nil {
+			om.Reply = m.ID
+		}
+	}
+	s.Batch = nil
+}
+
+func (h *Hub) addChat(project, from, text, run string) *ChatMessage {
+	m := &ChatMessage{ID: h.st.next("M"), Project: project, From: from, Text: text, At: now(), Run: run}
+	h.st.Chat = append(h.st.Chat, m)
+	return m
+}
+
+// ======================================================================================
+// What the steward can do through the client.
+// ======================================================================================
+
+func (h *Hub) stewardCaller(name string) (*Steward, *Project, error) {
+	s := h.st.stewardByName(name)
+	if s == nil {
+		return nil, nil, refuse(403, "unknown steward %s", name)
+	}
+	p := h.st.project(s.Project)
+	if p == nil {
+		return nil, nil, refuse(409, "the steward's project is gone")
+	}
+	return s, p, nil
+}
+
+// Capture records chat messages as one intent entry, from the owner's stored words. The
+// questions must be quoted exactly from the steward's own messages in this chat.
+func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags []string) (string, error) {
+	if len(ids) == 0 {
+		return "", refuse(400, "name the message(s) to capture")
+	}
+	if !regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,60}$`).MatchString(slug) {
+		return "", refuse(400, "--slug must be short, lower-case words joined by dashes")
+	}
+	h.mu.Lock()
+	_, p, err := h.stewardCaller(steward)
+	if err != nil {
+		h.mu.Unlock()
+		return "", err
+	}
+	var words, stamps []string
+	var msgs []*ChatMessage
+	for _, id := range ids {
+		m := h.st.chat(id)
+		if m == nil || m.Project != p.ID || m.From != "owner" {
+			h.mu.Unlock()
+			return "", refuse(404, "%s is not a message from the owner in this chat", id)
+		}
+		if m.IntentID != "" {
+			h.mu.Unlock()
+			return "", refuse(409, "%s is already recorded as %s", m.ID, m.IntentID)
+		}
+		msgs = append(msgs, m)
+		words = append(words, m.Text)
+		stamps = append(stamps, m.At)
+	}
+	for _, q := range questions {
+		found := false
+		for _, m := range h.st.Chat {
+			if m.Project == p.ID && m.From == "steward" && strings.Contains(m.Text, q) {
+				found = true
+				break
+			}
+		}
+		if !found || strings.TrimSpace(q) == "" {
+			h.mu.Unlock()
+			return "", refuse(400, "this isn't quoted exactly from your earlier replies in this chat: %q", oneLine(q, 120))
+		}
+	}
+	root := p.Path
+	var mids []string
+	for _, m := range msgs {
+		mids = append(mids, m.ID)
+	}
+	h.mu.Unlock()
+
+	if len(tags) == 0 {
+		tags = []string{"chat"}
+	}
+	intentID, cerr := h.captureIntentMulti(root, slug, words, stamps,
+		fmt.Sprintf("hub, chat with the steward of %s, message(s) %s", p.Name, strings.Join(mids, ", ")),
+		"the steward's words that these words answer, quoted from the same chat.", strings.Join(questions, "\n\n"), tags)
+	if cerr != nil {
+		return "", refuse(500, "not recorded: %v", cerr)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, id := range mids {
+		if m := h.st.chat(id); m != nil {
+			m.IntentID = intentID
+		}
+	}
+	h.changed()
+	if intentID == "hub-only" {
+		return "Kept in the hub only: this project has no intent-kit.", nil
+	}
+	return fmt.Sprintf("Recorded %s as %s, the owner's words exactly. Now bring the vision and requirements up to date and commit them with imgr commit-docs.", strings.Join(mids, ", "), intentID), nil
+}
+
+// ProposeItem adds a work item the steward proposes; only the owner approves its checks.
+func (h *Hub) ProposeItem(steward string, n NewItem, followup string) (string, error) {
+	h.mu.Lock()
+	_, p, err := h.stewardCaller(steward)
+	if err != nil {
+		h.mu.Unlock()
+		return "", err
+	}
+	var fu *Followup
+	if followup != "" {
+		fu = h.st.followup(followup)
+		if fu == nil {
+			h.mu.Unlock()
+			return "", notFound("follow-up", followup)
+		}
+		if it := h.st.item(fu.Item); it == nil || it.Project != p.ID {
+			h.mu.Unlock()
+			return "", refuse(403, "%s belongs to another project", fu.ID)
+		}
+	}
+	h.mu.Unlock()
+	n.Project, n.Approve = p.Name, false
+	msg, err := h.AddItem(n)
+	if err != nil {
+		return "", err
+	}
+	id := strings.Fields(msg)[2]
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if it := h.st.item(id); it != nil {
+		it.ProposedBy = "steward"
+		h.st.log(id, "proposed by the steward"+fromFollowup(followup))
+	}
+	if fu != nil {
+		fu.Status = "proposed as " + id
+	}
+	h.changed()
+	return fmt.Sprintf("Work item %s proposed%s. The owner approves its acceptance checks before work starts.", id, fromFollowup(followup)), nil
+}
+
+func fromFollowup(id string) string {
+	if id == "" {
+		return ""
+	}
+	return " (from follow-up " + id + ")"
+}
+
+func (h *Hub) SetAside(steward, id, reason string) (string, error) {
+	if strings.TrimSpace(reason) == "" {
+		return "", refuse(400, "say why it is set aside")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, p, err := h.stewardCaller(steward)
+	if err != nil {
+		return "", err
+	}
+	fu := h.st.followup(id)
+	if fu == nil {
+		return "", notFound("follow-up", id)
+	}
+	if it := h.st.item(fu.Item); it == nil || it.Project != p.ID {
+		return "", refuse(403, "%s belongs to another project", fu.ID)
+	}
+	fu.Status = "set aside: " + reason
+	h.changed()
+	return fu.ID + " set aside.", nil
+}
+
+// MergeQuestion makes one question wait on another's answer: the owner answers once, and
+// the answer reaches both workers.
+func (h *Hub) MergeQuestion(steward, id, into string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, p, err := h.stewardCaller(steward)
+	if err != nil {
+		return "", err
+	}
+	q, t := h.st.question(id), h.st.question(into)
+	if q == nil {
+		return "", notFound("question", id)
+	}
+	if t == nil {
+		return "", notFound("question", into)
+	}
+	for _, x := range []*Question{q, t} {
+		if it := h.st.item(x.Item); it == nil || it.Project != p.ID {
+			return "", refuse(403, "%s belongs to another project", x.ID)
+		}
+	}
+	if q.ID == t.ID || t.MergedInto != "" || !q.Open() || !t.Open() {
+		return "", refuse(409, "both questions must be open and %s must not itself be merged", t.ID)
+	}
+	q.MergedInto = t.ID
+	for _, x := range h.st.Questions {
+		if x.MergedInto == q.ID {
+			x.MergedInto = t.ID
+		}
+	}
+	h.st.log(q.Item, q.ID+" merged into "+t.ID+" by the steward")
+	h.changed()
+	return fmt.Sprintf("%s merged into %s: the owner's answer to %s reaches both workers.", q.ID, t.ID, t.ID), nil
+}
+
+func (h *Hub) Restate(steward, id, text string) (string, error) {
+	if strings.TrimSpace(text) == "" {
+		return "", refuse(400, "the restatement is empty")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, p, err := h.stewardCaller(steward)
+	if err != nil {
+		return "", err
+	}
+	q := h.st.question(id)
+	if q == nil {
+		return "", notFound("question", id)
+	}
+	if it := h.st.item(q.Item); it == nil || it.Project != p.ID {
+		return "", refuse(403, "%s belongs to another project", q.ID)
+	}
+	if !q.Open() {
+		return "", refuse(409, "%s is no longer open", q.ID)
+	}
+	q.Restated = text
+	h.changed()
+	return "Restatement added to " + q.ID + "; the owner sees it beside the worker's own words.", nil
+}
+
+func (h *Hub) FlagItem(steward, id, reason string) (string, error) {
+	if strings.TrimSpace(reason) == "" {
+		return "", refuse(400, "say what new intent touches it")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, p, err := h.stewardCaller(steward)
+	if err != nil {
+		return "", err
+	}
+	it := h.st.item(id)
+	if it == nil || it.Project != p.ID {
+		return "", notFound("work item in this project", id)
+	}
+	it.Flags = append(it.Flags, reason)
+	h.st.log(it.ID, "flagged by the steward: "+oneLine(reason, 200))
+	h.changed()
+	return it.ID + " flagged; the owner sees it on the item.", nil
+}
+
+// CommitDocs commits the current-view documents through the kit (entry.py docs).
+func (h *Hub) CommitDocs(steward, message string) (string, error) {
+	if strings.TrimSpace(message) == "" {
+		return "", refuse(400, "give a commit message")
+	}
+	h.mu.Lock()
+	_, p, err := h.stewardCaller(steward)
+	h.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	if !hasKit(p.Path) {
+		return "", refuse(409, "this project has no intent-kit")
+	}
+	kitMu.Lock()
+	out, cerr := h.kitTool(p.Path, 2*time.Minute, "intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200))
+	kitMu.Unlock()
+	text := strings.TrimSpace(string(out))
+	if cerr != nil {
+		return "", refuse(500, "not committed: %s", lastLines(text+" "+cerr.Error(), 6))
+	}
+	return lastLines(text, 4), nil
+}
+
+// ======================================================================================
+// What workers send up, as notes to the steward. Callers hold h.mu.
+// ======================================================================================
+
+func (h *Hub) tellStewardQuestion(it *Item, q *Question) {
+	rec := ""
+	if q.Recommendation != "" {
+		rec = "\nIt recommends: " + q.Recommendation
+	}
+	h.notifySteward(it.Project, fmt.Sprintf("Worker %s on %s (%s) asked the owner %s:\n%s%s\n\n"+
+		"It is in the owner's inbox. If it repeats another open question, merge it (imgr merge-question %s --into Q-n). "+
+		"If the record already settles it, or it would read better in the owner's terms, add a restatement that says so (imgr restate %s). "+
+		"Only the owner answers it.", q.Worker, it.ID, it.Title, q.ID, q.Text, rec, q.ID, q.ID), false)
+}
+
+func (h *Hub) tellStewardFollowup(it *Item, f *Followup) {
+	h.notifySteward(it.Project, fmt.Sprintf("Worker %s on %s proposed follow-up %s: %s\n%s\n\n"+
+		"Turn it into a proposed work item (imgr propose-item --from-followup %s ...) or set it aside with a reason (imgr set-aside %s).",
+		f.Worker, it.ID, f.ID, f.Title, f.Body, f.ID, f.ID), false)
+}
+
+func (h *Hub) tellStewardOwnerWords(project, what, intentID, words string) {
+	where := "recorded as " + intentID
+	if intentID == "" || intentID == "hub-only" {
+		where = "kept in the hub only"
+	}
+	h.notifySteward(project, fmt.Sprintf("The owner %s (%s):\n%s\n\n"+
+		"Bring the vision and requirements up to date if this changes them (commit with imgr commit-docs), "+
+		"and flag work items it affects (imgr flag-item). It is already recorded; don't capture it again.", what, where, words), false)
+}

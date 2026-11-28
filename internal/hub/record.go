@@ -32,19 +32,30 @@ var intentIDRe = regexp.MustCompile(`\bI-[0-9A-Z]{4}\b`)
 // intent-kit (entry.py intent), with the text they answer quoted as not intent. It returns
 // the entry's identifier, or "hub-only" for a project without intent-kit.
 func (h *Hub) captureIntent(root, slug, words, at, source, contextNote, context string, tags []string) (string, error) {
+	return h.captureIntentMulti(root, slug, []string{words}, []string{at}, source, contextNote, context, tags)
+}
+
+// captureIntentMulti records several messages as one entry, separated as the kit's
+// extractor separates them.
+func (h *Hub) captureIntentMulti(root, slug string, words, stamps []string, source, contextNote, context string, tags []string) (string, error) {
 	if !hasKit(root) {
 		return "hub-only", nil
 	}
 	var b strings.Builder
 	b.WriteString("---\nid: {ID}\n")
-	fmt.Fprintf(&b, "date: %s\n", at[:10])
+	fmt.Fprintf(&b, "date: %s\n", stamps[0][:10])
 	fmt.Fprintf(&b, "captured_from: %s\n", source)
-	fmt.Fprintf(&b, "message_timestamps: [%s]\n", at)
+	fmt.Fprintf(&b, "message_timestamps: [%s]\n", strings.Join(stamps, ", "))
 	b.WriteString("supersedes: []\n")
 	fmt.Fprintf(&b, "tags: [%s]\n", strings.Join(tags, ", "))
 	b.WriteString("---\n\n")
 	b.WriteString("<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->\n")
-	b.WriteString(strings.TrimRight(words, "\n") + "\n")
+	for i, w := range words {
+		if i > 0 {
+			b.WriteString("\n---\n\n")
+		}
+		b.WriteString(strings.TrimRight(w, "\n") + "\n")
+	}
 	if strings.TrimSpace(context) != "" {
 		b.WriteString("\n<!-- Not intent: " + contextNote + " -->\n\n")
 		for _, line := range strings.Split(strings.TrimRight(context, "\n"), "\n") {

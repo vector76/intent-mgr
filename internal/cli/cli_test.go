@@ -95,10 +95,10 @@ func TestCleanText(t *testing.T) {
 }
 
 func TestWorkerHelpHidesOwnerCommands(t *testing.T) {
-	help := AllHelp(true)
+	help := AllHelp("worker")
 	for _, c := range Commands {
 		has := strings.Contains(help, "--- imgr "+c.Name+" ---")
-		if (c.Role == "owner") == has {
+		if Allows(c.Role, "worker") != has {
 			t.Errorf("%s (%s): in worker help = %v", c.Name, c.Role, has)
 		}
 	}

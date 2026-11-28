@@ -35,17 +35,18 @@ type Config struct {
 
 // Hub is one running hub.
 type Hub struct {
-	cfg        Config
-	mu         sync.Mutex
-	st         *State
-	ownerToken string
-	url        string
-	version    int64 // goes up on every change; open pages poll it
-	wake       chan struct{}
-	procs      map[string]*proc // run ID -> live process
-	wg         sync.WaitGroup
-	quit       chan struct{}
-	statePath  string
+	cfg           Config
+	mu            sync.Mutex
+	st            *State
+	ownerToken    string
+	url           string
+	version       int64 // goes up on every change; open pages poll it
+	wake          chan struct{}
+	procs         map[string]*proc // run ID -> live process
+	wg            sync.WaitGroup
+	quit          chan struct{}
+	statePath     string
+	guardSettings string // the settings file that installs the command guard
 }
 
 type hubError struct {
@@ -105,6 +106,9 @@ func New(cfg Config) (*Hub, error) {
 		}
 	}
 	h.ownerToken = token()
+	if err := h.writeGuardSettings(); err != nil {
+		return nil, err
+	}
 	return h, h.save()
 }
 
@@ -404,7 +408,8 @@ func (h *Hub) ProjectsText() string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-func (h *Hub) ItemsText() string {
+// ItemsText lists work items: all of them, or one project's.
+func (h *Hub) ItemsText(project string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.st.Items) == 0 {
@@ -412,6 +417,9 @@ func (h *Hub) ItemsText() string {
 	}
 	var b strings.Builder
 	for _, it := range h.st.Items {
+		if project != "" && it.Project != project {
+			continue
+		}
 		extra := ""
 		if it.Worker != "" {
 			extra = "  worker " + it.Worker
@@ -518,7 +526,16 @@ func (h *Hub) InboxText() string {
 		if it == nil || it.Ended() {
 			continue
 		}
-		fmt.Fprintf(&b, "%s from %s on %s (%s), asked %s:\n%s\n", q.ID, q.Worker, it.ID, it.Title, q.AskedAt, indent(q.Text))
+		fmt.Fprintf(&b, "%s from %s on %s (%s), asked %s:\n", q.ID, q.Worker, it.ID, it.Title, q.AskedAt)
+		if q.Restated != "" {
+			fmt.Fprintf(&b, "  The steward's restatement:\n%s\n  The worker's words:\n", indent(indent(q.Restated)))
+		}
+		fmt.Fprintf(&b, "%s\n", indent(q.Text))
+		for _, x := range h.st.Questions {
+			if x.MergedInto == q.ID && x.Waiting() {
+				fmt.Fprintf(&b, "  Also asked as %s by %s on %s; one answer reaches both.\n", x.ID, x.Worker, x.Item)
+			}
+		}
 		if q.Recommendation != "" {
 			fmt.Fprintf(&b, "  Recommends: %s\n", q.Recommendation)
 		}

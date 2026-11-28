@@ -13,6 +13,7 @@ type Flag struct {
 	Bool            bool // a switch with no value
 	List            bool // comma-separated values sent as a list
 	FromFile        bool // the value is a path; the file's text is sent
+	Repeat          bool // may be given more than once; sent as a list
 }
 
 // JSONKey is the field a flag fills in the request body.
@@ -26,7 +27,7 @@ func (f Flag) JSONKey() string {
 // Command is one imgr subcommand.
 type Command struct {
 	Name, Summary string
-	Role          string // "worker", "owner" or "both": who may call it
+	Role          string // who may call it: "owner", "worker", "steward", or several, comma-separated
 	Method, Path  string // the REST call; {id} is filled from the first positional argument
 	Positional    string // shown in the usage line
 	IDParam       bool   // the first positional argument fills {id}
@@ -81,16 +82,57 @@ var Commands = []Command{
 			"Your reservations are released when your work item ends."},
 	{Name: "unreserve", Role: "worker", Summary: "Release files you reserved and no longer need.",
 		Method: "POST", Path: "/v1/reservations/release", Positional: "PATH...", ListField: "paths", ListRequired: true},
-	{Name: "reservations", Role: "both", Summary: "List who holds which files.",
+	{Name: "reservations", Role: "owner,worker,steward", Summary: "List who holds which files.",
 		Method: "GET", Path: "/v1/reservations"},
 	{Name: "claim", Role: "worker", Summary: "Claim your work item (already done for you when you were started).",
 		Method: "POST", Path: "/v1/claim"},
 	{Name: "read-intent", Role: "worker", Summary: "Show the project's requirements by ID, or its vision if no ID is given.",
 		Method: "POST", Path: "/v1/read-intent", Positional: "[ID...]", ListField: "ids"},
-	{Name: "whoami", Role: "both", Summary: "Show who the hub thinks you are.",
+	{Name: "whoami", Role: "owner,worker,steward", Summary: "Show who the hub thinks you are.",
 		Method: "GET", Path: "/v1/whoami"},
 
+	// --- for the steward ---------------------------------------------------------------
+	{Name: "capture", Role: "steward", Summary: "Record the owner's chat messages as one intent entry, from their exact words.",
+		Method: "POST", Path: "/v1/capture", Positional: "MESSAGE...", ListField: "messages", ListRequired: true,
+		Flags: []Flag{
+			{Name: "slug", Arg: "NAME", Required: true, Desc: "short name for the entry, lower-case words joined by dashes"},
+			{Name: "question", Arg: "TEXT", Key: "questions", Repeat: true, Desc: "your own earlier words these messages answer, quoted exactly; give it once per part they depend on, and only when they need it"},
+			{Name: "tags", Arg: "TAGS", List: true, Desc: "tags, comma-separated"},
+		},
+		Notes: "The hub writes the entry from the owner's stored words; you never retype them.\n" +
+			"Capture only messages that state, refine or change what is wanted."},
+	{Name: "propose-item", Role: "steward", Summary: "Propose a work item; the owner approves its acceptance checks before work starts.",
+		Method: "POST", Path: "/v1/items/propose", Positional: "[GOAL]", TextField: "goal",
+		Flags: []Flag{
+			{Name: "title", Arg: "TITLE", Required: true, Desc: "short title"},
+			{Name: "cites", Arg: "IDS", List: true, Desc: "requirement IDs it cites, comma-separated"},
+			{Name: "checks", Arg: "TEXT", Desc: "acceptance checks, as observable behavior"},
+			{Name: "checks-file", Arg: "PATH", Key: "checks", FromFile: true, Desc: "acceptance checks from a file"},
+			{Name: "model", Arg: "MODEL", Desc: "model for the worker (default: the hub's)"},
+			{Name: "from-followup", Arg: "ID", Key: "followup", Desc: "the follow-up it comes from (FU-n)"},
+		}},
+	{Name: "set-aside", Role: "steward", Summary: "Set a proposed follow-up aside, saying why.",
+		Method: "POST", Path: "/v1/followups/{id}/set-aside", Positional: "FOLLOWUP [REASON]", IDParam: true, TextField: "reason"},
+	{Name: "merge-question", Role: "steward", Summary: "Merge a question into one it repeats; the owner's one answer reaches both workers.",
+		Method: "POST", Path: "/v1/questions/{id}/merge", Positional: "QUESTION", IDParam: true,
+		Flags: []Flag{{Name: "into", Arg: "QUESTION", Required: true, Desc: "the open question it repeats"}}},
+	{Name: "restate", Role: "steward", Summary: "Add your restatement of a question in the owner's terms, shown beside the worker's words.",
+		Method: "POST", Path: "/v1/questions/{id}/restate", Positional: "QUESTION [TEXT]", IDParam: true, TextField: "text"},
+	{Name: "flag-item", Role: "steward", Summary: "Flag a work item that new intent touches, saying how.",
+		Method: "POST", Path: "/v1/items/{id}/flag", Positional: "ITEM [REASON]", IDParam: true, TextField: "reason"},
+	{Name: "commit-docs", Role: "steward", Summary: "Commit the vision, requirements and decisions you changed (through intent-kit).",
+		Method: "POST", Path: "/v1/commit-docs", Positional: "[MESSAGE]", TextField: "message"},
+
 	// --- for the owner -----------------------------------------------------------------
+	{Name: "chat", Role: "owner", Summary: "Talk to a project's steward; waits for its reply.",
+		Method: "POST", Path: "/v1/chat", Positional: "[TEXT]", TextField: "text",
+		Flags: []Flag{{Name: "project", Arg: "NAME", Required: true, Desc: "the project whose steward you talk to"}},
+		Notes: "Your words are kept exactly; the steward records the ones that are intent.\n" +
+			"The reply also shows in 'imgr chat-log PROJECT' and in the UI."},
+	{Name: "chat-log", Role: "owner", Summary: "Show the end of a project's chat with its steward.",
+		Method: "GET", Path: "/v1/projects/{id}/chat", Positional: "PROJECT", IDParam: true},
+	{Name: "chat-reply", Role: "owner", Summary: "Show the steward's reply to one of your messages, once it has come.",
+		Method: "GET", Path: "/v1/chat/{id}/reply", Positional: "MESSAGE", IDParam: true},
 	{Name: "add-project", Role: "owner", Summary: "Register a project folder with the hub.",
 		Method: "POST", Path: "/v1/projects", Positional: "PATH", OneField: "path",
 		Flags: []Flag{{Name: "name", Arg: "NAME", Desc: "short name (default: the folder's name)"}}},
@@ -99,6 +141,8 @@ var Commands = []Command{
 		Flags: []Flag{
 			{Name: "model", Arg: "MODEL", Desc: "the model new worker runs use (one that supports auto mode); 'default' for the one imgr serve was given"},
 			{Name: "retain-days", Arg: "DAYS", Key: "retain_days", Desc: "how many days after it ends a work item is deleted from the hub"},
+			{Name: "steward-model", Arg: "MODEL", Key: "steward_model", Desc: "the steward's model (one that supports auto mode); 'default' for opus"},
+			{Name: "steward", Arg: "on|off", Desc: "whether workers' questions and follow-ups go to the steward (your chat messages always do)"},
 		},
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +
@@ -115,14 +159,14 @@ var Commands = []Command{
 			{Name: "model", Arg: "MODEL", Desc: "model for the worker (default: the hub's)"},
 			{Name: "approve", Bool: true, Desc: "approve the acceptance checks now, so work can start"},
 		}},
-	{Name: "items", Role: "owner", Summary: "List the work items.", Method: "GET", Path: "/v1/items"},
-	{Name: "show", Role: "owner", Summary: "Show one work item: its checks, runs, questions, decisions and report.",
+	{Name: "items", Role: "owner,steward", Summary: "List the work items.", Method: "GET", Path: "/v1/items"},
+	{Name: "show", Role: "owner,steward", Summary: "Show one work item: its checks, runs, questions, decisions and report.",
 		Method: "GET", Path: "/v1/items/{id}", Positional: "ITEM", IDParam: true},
 	{Name: "approve", Role: "owner", Summary: "Approve a work item's acceptance checks; work starts when a slot is free.",
 		Method: "POST", Path: "/v1/items/{id}/approve", Positional: "ITEM", IDParam: true},
 	{Name: "stop", Role: "owner", Summary: "Stop a work item for good; its worker ends and its reservations are released.",
 		Method: "POST", Path: "/v1/items/{id}/stop", Positional: "ITEM", IDParam: true},
-	{Name: "inbox", Role: "owner", Summary: "Show what is waiting for you: questions and held work items.",
+	{Name: "inbox", Role: "owner,steward", Summary: "Show what is waiting for you: questions and held work items.",
 		Method: "GET", Path: "/v1/inbox"},
 	{Name: "answer", Role: "owner", Summary: "Answer a worker's question. Your words are recorded as intent, then given to the worker.",
 		Method: "POST", Path: "/v1/questions/{id}/answer", Positional: "QUESTION [ANSWER]", IDParam: true, TextField: "answer"},

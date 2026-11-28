@@ -46,6 +46,7 @@ func (h *Hub) Ask(worker, text, rec string) (string, error) {
 		Recommendation: rec, AskedAt: now()}
 	h.st.Questions = append(h.st.Questions, q)
 	h.st.log(it.ID, q.ID+" asked by "+w.Name)
+	h.tellStewardQuestion(it, q)
 	h.changed()
 	return fmt.Sprintf("Question %s recorded. The owner will answer it; that may take hours.\n"+
 		"Stop now: end your turn without doing more on work item %s that depends on the answer. "+
@@ -98,6 +99,7 @@ func (h *Hub) Followup(worker, title, body string) (string, error) {
 	}
 	f := &Followup{ID: h.st.next("FU"), Item: it.ID, Worker: w.Name, Title: title, Body: body, At: now()}
 	h.st.Followups = append(h.st.Followups, f)
+	h.tellStewardFollowup(it, f)
 	h.changed()
 	return "Follow-up " + f.ID + " proposed. The owner decides whether it becomes a work item; carry on with yours.", nil
 }
@@ -143,6 +145,9 @@ func (h *Hub) Whoami(worker string) (string, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if s := h.st.stewardByName(worker); s != nil {
+		return fmt.Sprintf("You are %s, the steward of project %s.", s.Name, h.st.project(s.Project).Name), nil
+	}
 	w := h.st.worker(worker)
 	if w == nil {
 		return "", refuse(403, "unknown worker %s", worker)
@@ -267,6 +272,10 @@ func (h *Hub) Answer(id, text string) (string, error) {
 		h.mu.Unlock()
 		return "", notFound("question", id)
 	}
+	if q.MergedInto != "" && q.Waiting() {
+		h.mu.Unlock()
+		return "", refuse(409, "%s was merged into %s; answer %s and both workers get it", q.ID, q.MergedInto, q.MergedInto)
+	}
 	if !q.Open() {
 		h.mu.Unlock()
 		return "", refuse(409, "%s is already answered", q.ID)
@@ -303,6 +312,18 @@ func (h *Hub) Answer(id, text string) (string, error) {
 	} else {
 		msg += " The worker resumes once its other questions are answered."
 	}
+	// Questions the steward merged into this one get the same answer.
+	for _, x := range h.st.Questions {
+		if x.MergedInto == q.ID && x.Waiting() {
+			x.Answer, x.AnsweredAt, x.IntentID = q.Answer, q.AnsweredAt, intentID
+			h.st.log(x.Item, x.ID+" answered through "+q.ID)
+			if xi := h.st.item(x.Item); xi != nil && !xi.Ended() {
+				h.queueResume(xi)
+			}
+			msg += " It also answers " + x.ID + "."
+		}
+	}
+	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("answered %s, from worker %s on %s (it asked: %s)", q.ID, q.Worker, it.ID, oneLine(q.Text, 300)), intentID, text)
 	h.changed()
 	return msg, nil
 }
@@ -391,6 +412,7 @@ func (h *Hub) Reply(id, text string) (string, error) {
 	it.Status, it.HoldReason = StReady, ""
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, "owner replied"+recorded(intentID))
+	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("replied about held work item %s (held because: %s)", it.ID, oneLine(reason, 300)), intentID, text)
 	h.changed()
 	h.poke()
 	return fmt.Sprintf("Reply recorded%s. The worker resumes when a slot is free.", recorded(intentID)), nil
@@ -431,6 +453,7 @@ func (h *Hub) Overturn(id, text string) (string, error) {
 	h.st.log(d.Item, d.ID+" overturned by the owner"+recorded(intentID))
 	msg := d.ID + " overturned" + recorded(intentID) + "."
 	it = h.st.item(d.Item)
+	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("overturned decision %s on %s (the decision: %s)", d.ID, it.ID, oneLine(d.Text, 300)), intentID, text)
 	switch {
 	case it.Ended():
 		msg += fmt.Sprintf(" %s has ended (%s), so no worker is told; it may need a follow-up work item.", it.ID, it.Status)

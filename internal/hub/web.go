@@ -100,7 +100,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 		return h.AddProject(r.FormValue("path"), r.FormValue("name"))
 	})
 	post("/ui/settings", func(r *http.Request) (string, error) {
-		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"))
+		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"))
 	})
 	post("/ui/items", func(r *http.Request) (string, error) {
 		var cites []string

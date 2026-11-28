@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"intent-mgr/internal/cli"
 )
 
 // Field is one field of a request body.
@@ -22,15 +24,17 @@ type Field struct {
 // client's command table is checked against them, so the three can't drift apart.
 type Route struct {
 	Method, Path, Summary string
-	Role                  string // "worker", "owner" or "both"
+	Role                  string // who may call it: "owner", "worker", "steward", or several, comma-separated
 	Fields                []Field
 	handle                func(h *Hub, c *call) (string, error)
 }
 
 type call struct {
-	worker string // "" for the owner
-	id     string
-	body   map[string]any
+	role    string // "owner", "worker" or "steward"
+	worker  string // the worker's or steward's name; "" for the owner
+	project string // the steward's project
+	id      string
+	body    map[string]any
 }
 
 func (c *call) str(k string) string { s, _ := c.body[k].(string); return s }
@@ -72,23 +76,65 @@ var Routes = []Route{
 	{"POST", "/v1/reservations/release", "Release reserved files.", "worker",
 		[]Field{f("paths", "array", "paths relative to the project root", true)},
 		func(h *Hub, c *call) (string, error) { return h.Unreserve(c.worker, c.list("paths")) }},
-	{"GET", "/v1/reservations", "List reservations.", "both", nil,
+	{"GET", "/v1/reservations", "List reservations.", "owner,worker,steward", nil,
 		func(h *Hub, c *call) (string, error) { return h.ReservationsText(), nil }},
 	{"POST", "/v1/claim", "Claim the worker's item (already claimed at start).", "worker", nil,
 		func(h *Hub, c *call) (string, error) { return h.Claim(c.worker) }},
 	{"POST", "/v1/read-intent", "Show requirements by ID, or the vision.", "worker",
 		[]Field{f("ids", "array", "requirement IDs; empty for the vision", false)},
 		func(h *Hub, c *call) (string, error) { return h.ReadIntent(c.worker, c.list("ids")) }},
-	{"GET", "/v1/whoami", "Who the caller is.", "both", nil,
+	{"GET", "/v1/whoami", "Who the caller is.", "owner,worker,steward", nil,
 		func(h *Hub, c *call) (string, error) { return h.Whoami(c.worker) }},
+
+	{"POST", "/v1/capture", "Record the owner's chat messages as one intent entry, from their stored words.", "steward",
+		[]Field{f("messages", "array", "message IDs", true), f("slug", "string", "short name for the entry", true),
+			f("questions", "array", "the steward's words they answer, quoted exactly", false), f("tags", "array", "tags", false)},
+		func(h *Hub, c *call) (string, error) {
+			return h.Capture(c.worker, c.list("messages"), c.list("questions"), c.str("slug"), c.list("tags"))
+		}},
+	{"POST", "/v1/items/propose", "Propose a work item; the owner approves its checks.", "steward",
+		[]Field{f("title", "string", "short title", true), f("goal", "string", "the goal", true),
+			f("cites", "array", "requirement IDs", false), f("checks", "string", "acceptance checks", false),
+			f("model", "string", "worker model", false), f("followup", "string", "the follow-up it comes from", false)},
+		func(h *Hub, c *call) (string, error) {
+			return h.ProposeItem(c.worker, NewItem{Title: c.str("title"), Goal: c.str("goal"), Checks: c.str("checks"),
+				Model: c.str("model"), Cites: c.list("cites")}, c.str("followup"))
+		}},
+	{"POST", "/v1/followups/{id}/set-aside", "Set a proposed follow-up aside, with a reason.", "steward",
+		[]Field{f("reason", "string", "why", true)},
+		func(h *Hub, c *call) (string, error) { return h.SetAside(c.worker, c.id, c.str("reason")) }},
+	{"POST", "/v1/questions/{id}/merge", "Merge a question into another, so one answer reaches both workers.", "steward",
+		[]Field{f("into", "string", "the question it repeats", true)},
+		func(h *Hub, c *call) (string, error) { return h.MergeQuestion(c.worker, c.id, c.str("into")) }},
+	{"POST", "/v1/questions/{id}/restate", "Add the steward's restatement of a question, in the owner's terms.", "steward",
+		[]Field{f("text", "string", "the restatement", true)},
+		func(h *Hub, c *call) (string, error) { return h.Restate(c.worker, c.id, c.str("text")) }},
+	{"POST", "/v1/items/{id}/flag", "Flag a work item that new intent touches.", "steward",
+		[]Field{f("reason", "string", "what touches it", true)},
+		func(h *Hub, c *call) (string, error) { return h.FlagItem(c.worker, c.id, c.str("reason")) }},
+	{"POST", "/v1/commit-docs", "Commit the current-view documents through the kit.", "steward",
+		[]Field{f("message", "string", "commit message", true)},
+		func(h *Hub, c *call) (string, error) { return h.CommitDocs(c.worker, c.str("message")) }},
+
+	{"POST", "/v1/chat", "Send the owner's message to a project's steward.", "owner",
+		[]Field{f("project", "string", "project name", true), f("text", "string", "the owner's words", true)},
+		func(h *Hub, c *call) (string, error) { return h.Chat(c.str("project"), c.str("text")) }},
+	{"GET", "/v1/chat/{id}/reply", "The steward's reply to a message; 202 while it is pending.", "owner", nil,
+		func(h *Hub, c *call) (string, error) { return h.ChatReply(c.id) }},
+	{"GET", "/v1/projects/{id}/chat", "The end of a project's chat.", "owner", nil,
+		func(h *Hub, c *call) (string, error) { return h.ChatLog(c.id) }},
 
 	{"POST", "/v1/projects", "Register a project folder.", "owner",
 		[]Field{f("path", "string", "the project folder", true), f("name", "string", "short name", false)},
 		func(h *Hub, c *call) (string, error) { return h.AddProject(c.str("path"), c.str("name")) }},
 	{"POST", "/v1/settings", "Show the hub's settings, or change them.", "owner",
 		[]Field{f("model", "string", "worker model; 'default' for the one imgr serve was given", false),
-			f("retain_days", "string", "days after it ends that a work item is deleted from the hub", false)},
-		func(h *Hub, c *call) (string, error) { return h.ChangeSettings(c.str("model"), c.str("retain_days")) }},
+			f("retain_days", "string", "days after it ends that a work item is deleted from the hub", false),
+			f("steward_model", "string", "the steward's model; 'default' for opus", false),
+			f("steward", "string", "on or off: whether workers' questions and follow-ups go to the steward", false)},
+		func(h *Hub, c *call) (string, error) {
+			return h.ChangeSettings(c.str("model"), c.str("retain_days"), c.str("steward_model"), c.str("steward"))
+		}},
 	{"GET", "/v1/projects", "List projects.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.ProjectsText(), nil }},
 	{"POST", "/v1/items", "Add a work item.", "owner",
@@ -100,9 +146,9 @@ var Routes = []Route{
 			return h.AddItem(NewItem{Project: c.str("project"), Title: c.str("title"), Goal: c.str("goal"),
 				Checks: c.str("checks"), Model: c.str("model"), Cites: c.list("cites"), Approve: c.flag("approve")})
 		}},
-	{"GET", "/v1/items", "List work items.", "owner", nil,
-		func(h *Hub, c *call) (string, error) { return h.ItemsText(), nil }},
-	{"GET", "/v1/items/{id}", "Show a work item.", "owner", nil,
+	{"GET", "/v1/items", "List work items.", "owner,steward", nil,
+		func(h *Hub, c *call) (string, error) { return h.ItemsText(c.project), nil }},
+	{"GET", "/v1/items/{id}", "Show a work item.", "owner,steward", nil,
 		func(h *Hub, c *call) (string, error) { return h.ItemText(c.id) }},
 	{"POST", "/v1/items/{id}/approve", "Approve a work item's acceptance checks.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.Approve(c.id) }},
@@ -111,7 +157,7 @@ var Routes = []Route{
 	{"POST", "/v1/items/{id}/reply", "Reply to a held work item; recorded as intent, then the worker resumes.", "owner",
 		[]Field{f("text", "string", "the owner's words", true)},
 		func(h *Hub, c *call) (string, error) { return h.Reply(c.id, c.str("text")) }},
-	{"GET", "/v1/inbox", "What waits for the owner.", "owner", nil,
+	{"GET", "/v1/inbox", "What waits for the owner.", "owner,steward", nil,
 		func(h *Hub, c *call) (string, error) { return h.InboxText(), nil }},
 	{"POST", "/v1/questions/{id}/answer", "Answer a question; recorded as intent, then given to the worker.", "owner",
 		[]Field{f("answer", "string", "the owner's words", true)},
@@ -185,23 +231,23 @@ func (h *Hub) serveRoute(r *Route, w http.ResponseWriter, req *http.Request) {
 	c := &call{id: req.PathValue("id"), body: map[string]any{}}
 	switch {
 	case tok != "" && tok == h.ownerToken:
-		if r.Role == "worker" {
-			reply(w, 403, "error", "that command is for workers")
-			return
-		}
+		c.role = "owner"
 	default:
 		h.mu.Lock()
-		wk := h.st.workerByToken(tok)
+		if wk := h.st.workerByToken(tok); tok != "" && wk != nil {
+			c.role, c.worker = "worker", wk.Name
+		} else if s := h.st.stewardByToken(tok); tok != "" && s != nil {
+			c.role, c.worker, c.project = "steward", s.Name, s.Project
+		}
 		h.mu.Unlock()
-		if tok == "" || wk == nil {
+		if c.role == "" {
 			reply(w, 401, "error", "unknown token")
 			return
 		}
-		if r.Role == "owner" {
-			reply(w, 403, "error", "that command is for the owner")
-			return
-		}
-		c.worker = wk.Name
+	}
+	if !cli.Allows(r.Role, c.role) {
+		reply(w, 403, "error", "that command isn't for the "+c.role)
+		return
 	}
 	if req.Method == http.MethodPost {
 		data, err := io.ReadAll(io.LimitReader(req.Body, 4<<20))
@@ -226,6 +272,10 @@ func (h *Hub) serveRoute(r *Route, w http.ResponseWriter, req *http.Request) {
 		var he *hubError
 		if errors.As(err, &he) {
 			code = he.code
+		}
+		if code == http.StatusAccepted {
+			reply(w, code, "result", err.Error())
+			return
 		}
 		reply(w, code, "error", err.Error())
 		return

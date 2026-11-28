@@ -22,15 +22,33 @@ const (
 	exitUsage  = 2
 )
 
-// AsWorker reports whether the client runs inside a worker the hub started.
-func AsWorker() bool { return os.Getenv("IMGR_TOKEN") != "" && os.Getenv("IMGR_URL") != "" }
-
-func visible(c Command, worker bool) bool {
-	if worker {
-		return c.Role != "owner"
+// Role is who the client runs as: "owner" at a terminal, or "worker" or "steward" inside a
+// run the hub started (the hub sets IMGR_ROLE).
+func Role() string {
+	if os.Getenv("IMGR_TOKEN") == "" || os.Getenv("IMGR_URL") == "" {
+		return "owner"
 	}
-	return true
+	if r := os.Getenv("IMGR_ROLE"); r != "" {
+		return r
+	}
+	return "worker"
 }
+
+// AsWorker reports whether the client runs inside a run the hub started.
+func AsWorker() bool { return Role() != "owner" }
+
+// Allows reports whether a comma-separated list of roles includes role.
+func Allows(list, role string) bool {
+	for _, r := range strings.Split(list, ",") {
+		if strings.TrimSpace(r) == role {
+			return true
+		}
+	}
+	return false
+}
+
+// visible: the owner can read every command's help; a worker or the steward sees only its own.
+func visible(c Command, role string) bool { return role == "owner" || Allows(c.Role, role) }
 
 func usageLine(c Command) string {
 	s := "imgr " + c.Name
@@ -109,21 +127,21 @@ func CommandHelp(c Command) string {
 }
 
 // TopHelp is the list of commands.
-func TopHelp(worker bool) string {
+func TopHelp(role string) string {
 	var b strings.Builder
 	b.WriteString("imgr: talk to the Intent Manager hub from a shell.\n\nUsage: imgr <command> [options]\n\nCommands:\n")
 	for _, c := range Commands {
-		if visible(c, worker) {
+		if visible(c, role) {
 			fmt.Fprintf(&b, "  %-17s %s\n", c.Name, c.Summary)
 		}
 	}
-	if !worker {
+	if role == "owner" {
 		fmt.Fprintf(&b, "  %-17s %s\n", "serve", "Run the hub (imgr serve --help for its options).")
 	}
 	b.WriteString("\nRun 'imgr <command> --help' for one command, or 'imgr help --all' for all of them.\n")
 	b.WriteString("Results are printed as plain text. Exit code 0 means the hub accepted the call;\n" +
 		"1 means it refused or couldn't be reached (the reason is printed); 2 means the command line was wrong.\n")
-	if worker {
+	if role != "owner" {
 		b.WriteString("The hub address, token and your identity come from the environment\n" +
 			"(IMGR_URL, IMGR_TOKEN, IMGR_WORKER); they are already set for you. imgr works from any directory.\n")
 	} else {
@@ -133,13 +151,13 @@ func TopHelp(worker bool) string {
 	return b.String()
 }
 
-// AllHelp is the list of commands followed by every command's help. With worker set, it holds
-// only what a worker may call: this is the goal packet's tool section.
-func AllHelp(worker bool) string {
+// AllHelp is the list of commands followed by every command's help, for one role. For a
+// worker or the steward, it is the tool section of what the hub sends them.
+func AllHelp(role string) string {
 	var b strings.Builder
-	b.WriteString(TopHelp(worker))
+	b.WriteString(TopHelp(role))
 	for _, c := range Commands {
-		if visible(c, worker) {
+		if visible(c, role) {
 			b.WriteString("\n--- imgr " + c.Name + " ---\n" + CommandHelp(c))
 		}
 	}
@@ -161,21 +179,21 @@ func Main(args []string) int {
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	worker := AsWorker()
+	role := Role()
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
 		if len(args) > 1 && args[1] == "--all" {
-			fmt.Fprint(stdout, AllHelp(worker))
+			fmt.Fprint(stdout, AllHelp(role))
 			return exitOK
 		}
 		if len(args) > 1 && args[0] == "help" {
 			args = []string{args[1], "--help"}
 		} else {
-			fmt.Fprint(stdout, TopHelp(worker))
+			fmt.Fprint(stdout, TopHelp(role))
 			return exitOK
 		}
 	}
 	c := Find(args[0])
-	if c == nil || !visible(*c, worker) {
+	if c == nil || !visible(*c, role) {
 		fmt.Fprintln(stderr, "imgr: unknown command: "+args[0])
 		fmt.Fprintln(stderr, "Run 'imgr --help' for the list of commands.")
 		return exitUsage
@@ -195,13 +213,39 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "imgr: "+err.Error())
 		return exitRefuse
 	}
-	out, err := conn.call(req)
+	out, _, err := conn.call(req)
 	if err != nil {
 		fmt.Fprintln(stderr, "imgr: "+err.Error())
 		return exitRefuse
 	}
 	fmt.Fprintln(stdout, out)
+	if c.Name == "chat" {
+		return waitReply(conn, out, stdout, stderr)
+	}
 	return exitOK
+}
+
+// chatWait is how long `imgr chat` waits for the steward's reply.
+var chatWait = 20 * time.Minute
+
+// waitReply polls for the steward's reply to the message the hub just took ("M-5 sent ...").
+func waitReply(c *conn, sent string, stdout, stderr io.Writer) int {
+	id := strings.Fields(sent)[0]
+	deadline := time.Now().Add(chatWait)
+	for time.Now().Before(deadline) {
+		out, code, err := c.call(Request{Method: "GET", Path: "/v1/chat/" + id + "/reply"})
+		if err != nil {
+			fmt.Fprintln(stderr, "imgr: "+err.Error())
+			return exitRefuse
+		}
+		if code == http.StatusOK {
+			fmt.Fprintln(stdout, "\n"+out)
+			return exitOK
+		}
+		time.Sleep(3 * time.Second)
+	}
+	fmt.Fprintln(stderr, "imgr: no reply yet; it will show in 'imgr chat-log' and the UI")
+	return exitRefuse
 }
 
 var errHelp = errors.New("help")
@@ -215,6 +259,7 @@ type Request struct {
 func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 	vals := map[string]string{}
 	bools := map[string]bool{}
+	reps := map[string][]string{}
 	var pos []string
 	file, haveFile := "", false
 	for i := 0; i < len(rest); i++ {
@@ -265,6 +310,10 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 			i++
 			val = rest[i]
 		}
+		if f.Repeat {
+			reps[name] = append(reps[name], val)
+			continue
+		}
 		vals[name] = val
 	}
 
@@ -284,6 +333,12 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 		case f.Bool:
 			if bools[f.Name] {
 				body[key] = true
+			}
+		case f.Repeat:
+			if len(reps[f.Name]) > 0 {
+				body[key] = reps[f.Name]
+			} else if f.Required {
+				return Request{}, usage(&c, "missing --"+f.Name)
 			}
 		case vals[f.Name] != "" || hasKey(vals, f.Name):
 			v := vals[f.Name]
@@ -467,7 +522,8 @@ func connect() (*conn, error) {
 	return &conn{info.URL, info.Token, ""}, nil
 }
 
-func (c *conn) call(r Request) (string, error) {
+// call makes one REST call. 202 means accepted but not ready (a reply still pending).
+func (c *conn) call(r Request) (string, int, error) {
 	var rd io.Reader
 	if r.Method == "POST" {
 		data, _ := json.Marshal(r.Body)
@@ -475,7 +531,7 @@ func (c *conn) call(r Request) (string, error) {
 	}
 	req, err := http.NewRequest(r.Method, strings.TrimRight(c.url, "/")+r.Path, rd)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
@@ -485,7 +541,7 @@ func (c *conn) call(r Request) (string, error) {
 	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", errors.New("cannot reach the hub at " + c.url + ": " + err.Error())
+		return "", 0, errors.New("cannot reach the hub at " + c.url + ": " + err.Error())
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
@@ -494,10 +550,10 @@ func (c *conn) call(r Request) (string, error) {
 		Error  string `json:"error"`
 	}
 	if json.Unmarshal(data, &out) != nil || (out.Result == "" && out.Error == "") {
-		return "", fmt.Errorf("unexpected reply from the hub (HTTP %d): %s", resp.StatusCode, bytes.TrimSpace(data))
+		return "", resp.StatusCode, fmt.Errorf("unexpected reply from the hub (HTTP %d): %s", resp.StatusCode, bytes.TrimSpace(data))
 	}
-	if resp.StatusCode != http.StatusOK {
-		return "", errors.New("the hub refused: " + out.Error)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
+		return "", resp.StatusCode, errors.New("the hub refused: " + out.Error)
 	}
-	return out.Result, nil
+	return out.Result, resp.StatusCode, nil
 }
