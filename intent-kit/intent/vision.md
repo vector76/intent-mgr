@@ -172,7 +172,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (I-A25N)
 - **Every worker reviews its own work** as part of its process, with the owner's own
   prompt: check the code for mistakes or a better way, without inventing problems, and
-  fix what it finds. (I-25ZF)
+  fix what it finds. (I-25ZF) When a worker reports done, the hub sends that prompt, word
+  for word, as a further turn in the same session; the item counts as done once the worker
+  reports done after it. (I-BBGK)
 - **A parked worker keeps its work item and its reservations**, shown as parked, because
   it may have uncommitted edits in the shared checkout. The steward or the owner can
   release them. A crashed worker is treated the same way, shown as interrupted, until
@@ -269,9 +271,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **How the self-review runs.** Whether it is an instruction in the worker's brief, a
-  further turn the hub sends in the same session once the worker reports done, or a
-  fresh reviewer that doesn't share the worker's context, is open (I-25ZF).
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).

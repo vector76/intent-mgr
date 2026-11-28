@@ -43,7 +43,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   *Status: built.*
 - **R-KA7S** (hard) Every worker reviews its own changes before its work item counts as
   done, using the owner's review prompt in I-25ZF word for word, and fixes what the review
-  finds. (I-25ZF)
+  finds. The hub sends the prompt as a further turn in the same session when the worker
+  first reports done, and the item ends only on the worker's report after that turn.
+  (I-25ZF, I-BBGK)
   *Status: not yet implemented: workers report done after checking against the acceptance
   checks only.*
 - **R-8C50** (hard) A worker's blocking question returns at once; the worker stops, the
