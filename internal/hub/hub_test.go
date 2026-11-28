@@ -169,7 +169,7 @@ func newTestHub(t *testing.T, mode string) *testHub {
 	t.Setenv("FAKECLAUDE_MODE", mode)
 	t.Setenv("FAKECLAUDE_OUT", out)
 	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", MaxWorkers: 2, Model: "fake",
-		Claude: os.Args[0], Imgr: os.Args[0], RunTimeout: 30 * time.Second})
+		Claude: os.Args[0], Imgr: os.Args[0], RunTimeout: 30 * time.Second, ForceGuard: true})
 	if err != nil {
 		t.Fatal(err)
 	}

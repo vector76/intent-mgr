@@ -31,6 +31,7 @@ type Config struct {
 	Imgr       string        // the client binary workers get on their PATH
 	RunTimeout time.Duration // a run longer than this is ended and its item held
 	Python     string        // runs the project's intent-kit tools
+	ForceGuard bool          // install the command guard even before it has rules (tests)
 }
 
 // Hub is one running hub.

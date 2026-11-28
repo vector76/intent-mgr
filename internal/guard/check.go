@@ -10,7 +10,11 @@ type Verdict struct {
 	Instead string // a safer alternative, when there is one
 }
 
-// Check decides on one shell command. Placeholder until the engine lands: it fails closed.
+// Ready reports whether the guard has rules to judge by. Until it does, the hub doesn't
+// install it: a guard with no rules would block every shell command (it fails closed).
+func Ready() bool { return false }
+
+// Check decides on one shell command. With no rules, it fails closed.
 func Check(command, tool string) Verdict {
 	return Verdict{Rule: "guard.not-ready", Reason: "the command guard has no rules yet"}
 }
