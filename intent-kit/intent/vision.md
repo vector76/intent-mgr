@@ -313,6 +313,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
+- **Keeping the owner's authority from the agents.** The browser gets the owner's
+  authority from a link the hub prints when it starts, with no extra password or token
+  to type (I-FEZJ). Agents run as the same user on the same machine, so whatever the hub
+  stores where the owner's client can read it, an agent can read too: today the owner's
+  token sits in the hub's data folder. How far the hub should go to keep it from them
+  (not writing it to disk, the command guard, running agents as another user) is open.
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).
