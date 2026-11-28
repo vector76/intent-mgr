@@ -88,8 +88,19 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       if (window.onRefreshed) window.onRefreshed();
     }).finally(function () { busy = false; });
   }
-  var es = new EventSource("/events");
-  es.addEventListener("changed", function () { setTimeout(refresh, 150); });
+  // Ask every two seconds whether anything changed (no held-open connection, so any number
+  // of tabs can be open); skip while the tab is hidden.
+  var seen = null;
+  function poll() {
+    if (document.hidden) return;
+    fetch("/ui/version", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (d) {
+      if (seen !== null && d.version !== seen) refresh();
+      seen = d.version;
+    }).catch(function () {});
+  }
+  poll();
+  setInterval(poll, 2000);
+  document.addEventListener("visibilitychange", poll);
 })();
 </script>
 </body>

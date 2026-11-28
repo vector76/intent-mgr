@@ -234,7 +234,6 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		if json.Unmarshal(line, &ev) != nil {
 			continue
 		}
-		h.events.publish("run:"+runID, string(line))
 		typ, _ := ev["type"].(string)
 		sub, _ := ev["subtype"].(string)
 		switch {

@@ -566,3 +566,43 @@ func TestSettings(t *testing.T) {
 		t.Errorf("back to default: %s", out)
 	}
 }
+
+func TestUIPolling(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	get := func(path string) map[string]any {
+		resp, err := http.Get(th.URL() + path)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("%s: %v %v", path, err, resp)
+		}
+		defer resp.Body.Close()
+		var m map[string]any
+		json.NewDecoder(resp.Body).Decode(&m)
+		return m
+	}
+	v0 := get("/ui/version")["version"].(float64)
+	id := th.addItem(makeProject(t, false))
+	th.waitStatus(id, StHeld)
+	if v1 := get("/ui/version")["version"].(float64); v1 <= v0 {
+		t.Errorf("version didn't move: %v then %v", v0, v1)
+	}
+	lines := get("/ui/runs/run-1/lines?from=0")
+	if lines["ended"] != true || len(anyList(lines["lines"])) == 0 {
+		t.Errorf("run lines: %v", lines)
+	}
+	next := lines["next"].(float64)
+	if more := get(fmt.Sprintf("/ui/runs/run-1/lines?from=%d", int(next))); len(anyList(more["lines"])) != 0 {
+		t.Errorf("lines after the end: %v", more)
+	}
+	for _, p := range []string{"/", "/items/" + id, "/runs/run-1", "/digest", "/projects"} {
+		resp, err := http.Get(th.URL() + p)
+		if err != nil || resp.StatusCode != 200 {
+			t.Errorf("%s: %v", p, err)
+			continue
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if strings.Contains(string(body), "EventSource") || strings.Contains(string(body), "template error") {
+			t.Errorf("%s still holds a stream open or failed to render", p)
+		}
+	}
+}

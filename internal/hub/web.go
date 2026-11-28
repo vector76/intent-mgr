@@ -7,12 +7,14 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
 
 // The UI: server-rendered pages on the same operations the API calls, with small live
-// updates over server-sent events. It does only what the command line does (I-G4SX).
+// updates by polling: a page asks every two seconds whether anything changed. A held-open
+// stream per page would use up the browser's six connections per site after a few tabs. It does only what the command line does (I-G4SX).
 
 //go:embed ui/*.html
 var uiFiles embed.FS
@@ -74,8 +76,8 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /projects", h.uiPage("projects"))
 	mux.HandleFunc("GET /items/{id}", h.uiPage("item"))
 	mux.HandleFunc("GET /runs/{id}", h.uiPage("run"))
-	mux.HandleFunc("GET /events", h.uiEvents)
-	mux.HandleFunc("GET /runs/{id}/stream", h.uiRunStream)
+	mux.HandleFunc("GET /ui/version", h.uiVersion)
+	mux.HandleFunc("GET /ui/runs/{id}/lines", h.uiRunLines)
 
 	post := func(path string, do func(r *http.Request) (string, error)) {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
@@ -246,69 +248,37 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	return p, true
 }
 
-func sseStart(w http.ResponseWriter) (http.Flusher, bool) {
-	fl, ok := w.(http.Flusher)
-	if !ok {
-		return nil, false
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	return fl, true
+// uiVersion tells a page whether anything changed since it last looked.
+func (h *Hub) uiVersion(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	v := h.version
+	h.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	fmt.Fprintf(w, `{"version":%d}`, v)
 }
 
-// uiEvents tells open pages that something changed, so they refresh.
-func (h *Hub) uiEvents(w http.ResponseWriter, r *http.Request) {
-	fl, ok := sseStart(w)
-	if !ok {
+// uiRunLines sends a run's readable lines from the index the page already has, and whether
+// the run has ended.
+func (h *Hub) uiRunLines(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	run := h.st.run(r.PathValue("id"))
+	var log string
+	ended := true
+	if run != nil {
+		log, ended = run.Log, run.EndedAt != ""
+	}
+	h.mu.Unlock()
+	if run == nil {
+		http.NotFound(w, r)
 		return
 	}
-	ch := h.events.subscribe("changed")
-	defer h.events.unsubscribe(ch)
-	fmt.Fprint(w, ": hello\n\n")
-	fl.Flush()
-	ping := time.NewTicker(25 * time.Second)
-	defer ping.Stop()
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case <-ch:
-			fmt.Fprint(w, "event: changed\ndata: {}\n\n")
-			fl.Flush()
-		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
-			fl.Flush()
-		}
+	from, _ := strconv.Atoi(r.URL.Query().Get("from"))
+	lines := readRunLog(dataPath(h.cfg.Dir, "runs", log))
+	if from < 0 || from > len(lines) {
+		from = len(lines)
 	}
-}
-
-// uiRunStream sends a run's new lines as they arrive.
-func (h *Hub) uiRunStream(w http.ResponseWriter, r *http.Request) {
-	fl, ok := sseStart(w)
-	if !ok {
-		return
-	}
-	ch := h.events.subscribe("run:" + r.PathValue("id"))
-	defer h.events.unsubscribe(ch)
-	fmt.Fprint(w, ": hello\n\n")
-	fl.Flush()
-	ping := time.NewTicker(25 * time.Second)
-	defer ping.Stop()
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case ev := <-ch:
-			lines := describe([]byte(ev[1]))
-			if len(lines) == 0 {
-				continue
-			}
-			data, _ := json.Marshal(lines)
-			fmt.Fprintf(w, "event: lines\ndata: %s\n\n", data)
-			fl.Flush()
-		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
-			fl.Flush()
-		}
-	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"lines": lines[from:], "next": len(lines), "ended": ended})
 }

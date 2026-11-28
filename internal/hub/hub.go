@@ -40,7 +40,7 @@ type Hub struct {
 	st         *State
 	ownerToken string
 	url        string
-	events     *broker
+	version    int64 // goes up on every change; open pages poll it
 	wake       chan struct{}
 	procs      map[string]*proc // run ID -> live process
 	wg         sync.WaitGroup
@@ -82,7 +82,7 @@ func New(cfg Config) (*Hub, error) {
 	if err := os.MkdirAll(dataPath(cfg.Dir, "runs"), 0o700); err != nil {
 		return nil, err
 	}
-	h := &Hub{cfg: cfg, events: newBroker(), wake: make(chan struct{}, 1), procs: map[string]*proc{},
+	h := &Hub{cfg: cfg, wake: make(chan struct{}, 1), procs: map[string]*proc{},
 		quit: make(chan struct{}), statePath: dataPath(cfg.Dir, "state.json")}
 	st, err := loadState(h.statePath)
 	if err != nil {
@@ -125,7 +125,7 @@ func (h *Hub) changed() {
 	if err := h.save(); err != nil {
 		fmt.Fprintln(os.Stderr, "imgr serve: saving state:", err)
 	}
-	h.events.publish("changed", "")
+	h.version++
 }
 
 func (h *Hub) poke() {
