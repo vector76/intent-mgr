@@ -434,7 +434,11 @@ func (h *Hub) ProjectsText() string {
 		if !hasKit(p.Path) {
 			kit = "no intent-kit"
 		}
-		fmt.Fprintf(&b, "%s  %s  (%s)\n", p.Name, p.Path, kit)
+		commit := "commit per item on"
+		if !commitPerItem(p) {
+			commit = "commit per item off"
+		}
+		fmt.Fprintf(&b, "%s  %s  (%s; %s)\n", p.Name, p.Path, kit, commit)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -503,8 +507,14 @@ func (h *Hub) ItemText(id string) (string, error) {
 		b.WriteString(" (approved " + it.ApprovedAt + ")")
 	}
 	fmt.Fprintf(&b, ":\n%s\n", indent(orNone(it.Checks)))
-	if it.Report != "" {
-		fmt.Fprintf(&b, "\nReport (%s):\n%s\n", it.ReportStatus, indent(it.Report))
+	if rep := it.ShownReport(); rep != "" {
+		fmt.Fprintf(&b, "\nReport (%s):\n%s\n", it.ShownStatus(), indent(rep))
+	}
+	if c := h.commitText(it); c != "" {
+		b.WriteString("\n" + c)
+	}
+	if rep := it.CommitTurnReport(); rep != "" {
+		fmt.Fprintf(&b, "Report after the commit turn:\n%s\n", indent(rep))
 	}
 	for _, q := range h.st.Questions {
 		if q.Item == it.ID {

@@ -98,7 +98,8 @@ func onOff(b bool) string {
 
 // purgeEnded deletes work items that ended more than the retention period before now,
 // with everything the hub kept about them: workers, runs and their logs, questions,
-// decisions, notes, follow-ups and history. Items with unconfirmed decisions are kept.
+// decisions, notes, follow-ups and history. Items with unconfirmed decisions are kept, and
+// so are done items still waiting to be committed (commit.go): the commit task needs them.
 func (h *Hub) purgeEnded(at time.Time) int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -107,7 +108,7 @@ func (h *Hub) purgeEnded(at time.Time) int {
 	var keep []*Item
 	for _, it := range h.st.Items {
 		ended, err := time.Parse(time.RFC3339, it.EndedAt)
-		if it.Ended() && err == nil && ended.Before(cutoff) && h.unconfirmed(it.ID) == 0 {
+		if it.Ended() && err == nil && ended.Before(cutoff) && h.unconfirmed(it.ID) == 0 && !it.Uncommitted {
 			gone[it.ID] = true
 			continue
 		}

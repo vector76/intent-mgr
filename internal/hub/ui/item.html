@@ -15,7 +15,12 @@
 <div class="card"><div class="text">{{if .Checks}}{{.Checks}}{{else}}(none){{end}}</div>
 {{if eq .Status "proposed"}}<form method="post" action="/ui/items/{{.ID}}/approve" class="row"><input type="hidden" name="back" value="/items/{{.ID}}"><button class="primary">Approve the checks</button></form>{{end}}
 </div>
-{{if .Report}}<h2>Report ({{.ReportStatus}})</h2><div class="card"><div class="md">{{md .Report}}</div></div>{{end}}
+{{if .ShownReport}}<h2>Report ({{.ShownStatus}})</h2><div class="card"><div class="md">{{md .ShownReport}}</div></div>{{end}}
+{{if or .CommitText .CommitTurnReport}}<h2 id="commit">Commit</h2><div class="card">
+  {{if .Commit}}<div class="meta">Committed in</div><div class="mono">{{.Commit}}</div>{{end}}
+  {{if .CommitText}}<div class="text">{{.CommitText}}</div>{{end}}
+  {{if .CommitTurnReport}}<div class="meta">Report after the commit turn</div><div class="md">{{md .CommitTurnReport}}</div>{{end}}
+</div>{{end}}
 {{end}}
 
 {{if .ItemQuestions}}<h2>Questions</h2>

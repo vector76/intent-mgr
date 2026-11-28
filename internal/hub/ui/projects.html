@@ -1,9 +1,17 @@
 {{template "top" .}}
 <h1>Projects</h1>
 {{if .Projects}}
-<table><tr><th>Name</th><th>Folder</th></tr>
-{{range .Projects}}<tr><td>{{.Name}}</td><td class="mono">{{.Path}}</td></tr>{{end}}
+<table><tr><th>Name</th><th>Folder</th><th>Commit per item</th></tr>
+{{range .Projects}}<tr><td>{{.Name}}</td><td class="mono">{{.Path}}</td>
+<td><form method="post" action="/ui/projects/{{.Name}}/commit-per-item" class="inline" id="commit-{{.Name}}">
+  <input type="hidden" name="back" value="/projects">
+  {{if .CommitByHand}}<span class="st held">off</span> done items wait to be committed together
+  <input type="hidden" name="commit_per_item" value="on"> <button class="small">Turn on</button>
+  {{else}}<span class="st done">on</span> each work item is committed when it is done
+  <input type="hidden" name="commit_per_item" value="off"> <button class="small">Turn off</button>{{end}}
+</form></td></tr>{{end}}
 </table>
+<p class="meta">Commit per item is each project's own setting. With it off, done items show as done but not committed, and the Inbox has a button that commits them together in one commit.</p>
 {{else}}<p class="meta">No projects yet.</p>{{end}}
 <h2>Add a project</h2>
 <form method="post" action="/ui/projects" class="card">

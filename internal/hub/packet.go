@@ -32,7 +32,7 @@ const packetRules = `## Rules
 
 - Run each hub command as its own shell call: not chained with ` + "`&&`" + ` or ` + "`;`" + `, not piped. You never need to ` + "`cd`" + ` first; ` + "`imgr`" + ` works from any directory.
 - Before you change a file, reserve it with ` + "`imgr reserve`" + `. If it is held by someone else, leave it alone unless the work item says otherwise. Other workers may be changing other files in this same folder.
-- Don't commit, push or switch branches; the owner lands the work.
+- Commit only when the hub tells you to. After your review, where the project commits each work item, the hub sends one more turn telling you to commit your item's changes, and how; don't commit before that, or in any other way. Never push or switch branches; the owner lands the work.
 - If you hand part of the work to a subagent, pass these rules and the escalation contract on to it.
 - If a hub command is refused or fails, still try ` + "`imgr report --status blocked`" + `, saying what went wrong.
 - When the work is finished, report it with ` + "`imgr report --status done`" + `: what you changed, in a sentence or two, and how you checked it against the acceptance checks.`

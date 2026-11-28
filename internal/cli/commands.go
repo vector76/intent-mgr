@@ -147,6 +147,17 @@ var Commands = []Command{
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +
 			"confirmed are kept until you confirm or overturn them."},
+	{Name: "project-settings", Role: "owner", Summary: "Show one project's settings, or change them.",
+		Method: "POST", Path: "/v1/projects/{id}/settings", Positional: "PROJECT", IDParam: true,
+		Flags: []Flag{
+			{Name: "commit-per-item", Arg: "on|off", Key: "commit_per_item", Desc: "whether each work item is committed when it is done (on by default)"},
+		},
+		Notes: "With commit per item off, done items wait as done but not committed; commit them together with\n" +
+			"imgr commit-done PROJECT. Each project has its own setting."},
+	{Name: "commit-done", Role: "owner", Summary: "Commit a project's done work items that aren't committed, together in one commit.",
+		Method: "POST", Path: "/v1/projects/{id}/commit-done", Positional: "PROJECT", IDParam: true,
+		Notes: "Starts a commit task: a worker that works out every session that contributed and lists them,\n" +
+			"with every work item, in the commit's message. For projects with commit per item off."},
 	{Name: "projects", Role: "owner", Summary: "List the projects.", Method: "GET", Path: "/v1/projects"},
 	{Name: "add", Role: "owner", Summary: "Add a work item: a goal, its acceptance checks and the requirements it cites.",
 		Method: "POST", Path: "/v1/items", Positional: "[GOAL]", TextField: "goal",

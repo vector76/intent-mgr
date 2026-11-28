@@ -40,6 +40,15 @@ type uiItem struct {
 	Item
 	ProjectName string
 	Unconfirmed int
+	CommitText  string // where its commit stands (commit.go)
+}
+
+// uncommittedGroup is one project's done items that aren't committed, and the commit task
+// going for it, if one is.
+type uncommittedGroup struct {
+	Project string
+	Items   []string
+	Task    string
 }
 
 type uiDecision struct {
@@ -53,6 +62,7 @@ type page struct {
 	Questions       []uiQuestion
 	Held, Proposed  []uiItem
 	Items           []uiItem
+	Uncommitted     []uncommittedGroup // per project: done items waiting to be committed by hand (commit.go)
 	Projects        []Project
 	Digest          []uiDecision
 	Item            *uiItem
@@ -115,6 +125,10 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/settings", func(r *http.Request) (string, error) {
 		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"))
 	})
+	post("/ui/projects/{id}/commit-done", func(r *http.Request) (string, error) { return h.CommitDone(r.PathValue("id")) })
+	post("/ui/projects/{id}/commit-per-item", func(r *http.Request) (string, error) {
+		return h.SetCommitPerItem(r.PathValue("id"), r.FormValue("commit_per_item"))
+	})
 	post("/ui/chat", func(r *http.Request) (string, error) { return h.Chat(r.FormValue("project"), formText(r, "text")) })
 	post("/ui/items", func(r *http.Request) (string, error) {
 		var cites []string
@@ -170,7 +184,7 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		p.Projects = append(p.Projects, *pr)
 	}
 	mkItem := func(it *Item) uiItem {
-		ui := uiItem{Item: *it, Unconfirmed: h.unconfirmed(it.ID)}
+		ui := uiItem{Item: *it, Unconfirmed: h.unconfirmed(it.ID), CommitText: strings.TrimSpace(h.commitText(it))}
 		if pr := h.st.project(it.Project); pr != nil {
 			ui.ProjectName = pr.Name
 		}
@@ -204,6 +218,18 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		for _, d := range h.st.Decisions {
 			if d.Status == "unconfirmed" {
 				p.Digest = append(p.Digest, uiDecision{D: *d})
+			}
+		}
+		for _, pr := range h.st.Projects {
+			g := uncommittedGroup{Project: pr.Name}
+			for _, it := range h.uncommitted(pr.ID) {
+				g.Items = append(g.Items, it.ID)
+			}
+			if t := h.commitTaskOf(pr.ID); t != nil {
+				g.Task = t.ID
+			}
+			if len(g.Items) > 0 || g.Task != "" {
+				p.Uncommitted = append(p.Uncommitted, g)
 			}
 		}
 	case "digest":

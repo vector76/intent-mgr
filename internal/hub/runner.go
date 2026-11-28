@@ -122,6 +122,10 @@ func (h *Hub) launch(it *Item) error {
 		h.st.Workers = append(h.st.Workers, w)
 		it.Worker = w.Name
 		kind, message = "start", Packet(p, it, w.Name)
+		if len(it.CommitFor) > 0 {
+			message = h.commitTaskPacket(p, it, w)
+			it.CommitBase = gitHead(p.Path)
+		}
 	}
 	run := &Run{ID: h.st.next("run"), Worker: w.Name, Item: it.ID, Project: p.ID, Kind: kind, Model: model, StartedAt: now()}
 	if _, err := h.startProcess(p, run, w.SessionID, kind == "resume", h.agentEnv(w.Token, w.Name, "worker"), message, it.ID, h.settle); err != nil {
@@ -131,6 +135,10 @@ func (h *Hub) launch(it *Item) error {
 	it.Status, it.Pending, it.HoldReason = StRunning, "", ""
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, fmt.Sprintf("%s: %s of worker %s (%s)", run.ID, kind, w.Name, model))
+	if it.CommitDue && kind == "resume" {
+		it.CommitDue, it.CommitRun = false, run.ID
+		h.st.log(it.ID, run.ID+": commit turn sent")
+	}
 	h.changed()
 	return nil
 }
@@ -467,10 +475,17 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		h.st.log(it.ID, r.ID+" parked: waiting for the owner's answer")
 	case pr.timeout.Load():
 		hold("timed out", fmt.Sprintf("the run went over the time limit (%s) and was ended", h.cfg.RunTimeout))
+	// A commit task (commit.go, R-8HK1) has no review turn: its done is checked for the commit.
+	case it.ReportStatus == "done" && len(it.CommitFor) > 0:
+		h.settleCommitTask(r, it, w, hold)
+	// Where the project commits per item, the commit turn (R-766K, commit.go); the
+	// done after it is checked for the commit before the item ends.
+	case it.ReportStatus == "done" && it.CommitRun != "":
+		h.settleCommit(r, it, w, hold)
+	case it.ReportStatus == "done" && h.commitTurnDue(it):
+		h.sendCommit(r, it, w)
 	case it.ReportStatus == "done":
-		r.Outcome, r.Detail = "done", oneLine(it.Report, 200)
-		h.endItem(it, StDone)
-		h.st.log(it.ID, r.ID+" done")
+		h.endDone(r, it)
 	case it.ReportStatus == "failed":
 		r.Outcome, r.Detail = "failed", oneLine(it.Report, 200)
 		h.endItem(it, StFailed)

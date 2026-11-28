@@ -35,6 +35,9 @@ const (
 
 type Project struct {
 	ID, Name, Path, AddedAt string
+	// Commit per item (R-8HK1, commit.go) is on unless the owner turned it off for this
+	// project; stored inverted so projects from before the setting have it on.
+	CommitByHand bool `json:",omitempty"`
 }
 
 type Item struct {
@@ -48,6 +51,26 @@ type Item struct {
 	ReportStatus, Report                    string   `json:",omitempty"`
 	ProposedBy                              string   `json:",omitempty"` // "steward" when the steward proposed it
 	Flags                                   []string `json:",omitempty"` // the steward's notes that new intent touches it
+	// Committing it (commit.go, R-766K, R-8HK1). CommitDue: the commit turn is queued;
+	// CommitRun: the run that carried it; CommitBase: HEAD when it was sent (for a commit
+	// task, when its run started), so the hub finds the commit made after it. Commit is
+	// the commit that holds its changes (its own, or a commit task's); Uncommitted marks a
+	// done item waiting for the owner to commit it with others. Files and Sessions are what
+	// the hub knew of its work when it ended: its files and its workers' sessions.
+	// ReviewStatus and ReviewReport keep the report after the review while the commit
+	// turn's own report is taken; CommitReport is that report.
+	CommitDue                  bool     `json:",omitempty"`
+	CommitRun                  string   `json:",omitempty"`
+	CommitBase                 string   `json:",omitempty"`
+	Commit                     string   `json:",omitempty"`
+	CommitNote                 string   `json:",omitempty"`
+	Uncommitted                bool     `json:",omitempty"`
+	Files                      []string `json:",omitempty"`
+	Sessions                   []string `json:",omitempty"`
+	ReviewStatus, ReviewReport string   `json:",omitempty"`
+	CommitReport               string   `json:",omitempty"`
+	// A commit task (commit.go, R-8HK1): the done items it commits together.
+	CommitFor []string `json:",omitempty"`
 }
 
 func (it *Item) Ended() bool {

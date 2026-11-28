@@ -141,6 +141,11 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) {
 			return h.ChangeSettings(c.str("model"), c.str("retain_days"), c.str("steward_model"), c.str("steward"))
 		}},
+	{"POST", "/v1/projects/{id}/settings", "Show a project's settings, or change them.", "owner",
+		[]Field{f("commit_per_item", "string", "on or off: whether each work item is committed when it is done (on by default)", false)},
+		func(h *Hub, c *call) (string, error) { return h.SetCommitPerItem(c.id, c.str("commit_per_item")) }},
+	{"POST", "/v1/projects/{id}/commit-done", "Start a commit task for a project's done work items that aren't committed, in one commit.", "owner", nil,
+		func(h *Hub, c *call) (string, error) { return h.CommitDone(c.id) }},
 	{"GET", "/v1/projects", "List projects.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.ProjectsText(), nil }},
 	{"POST", "/v1/items", "Add a work item.", "owner",
