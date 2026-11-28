@@ -114,7 +114,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   HTML and a single-page app there's no strong opinion, except to keep it simple.
   (I-2X5C, I-NY4J) Plain JavaScript rather than htmx for live updates, and the UI's forms
   call the hub's operations directly rather than through the REST API. (I-HHXT)
-  The web UI has a light mode and a dark mode. (I-7XDT)
+  The web UI has a light mode and a dark mode, and a switch that overrides the operating
+  system's setting, so either mode can be viewed whatever the system is set to. (I-7XDT,
+  I-1PDX)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)
@@ -251,9 +253,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **How light and dark mode are chosen.** The UI already follows the operating system's
-  setting. Whether the owner also wants a switch in the UI, and where the choice is
-  remembered, is open (I-7XDT).
 - **Intent rolling forward, against the kit's branch rule.** The intent-kit rules
   generated into this repository say a change is its intent, spec and code landed
   together, that entries travel with their branch, and that an abandoned branch takes its

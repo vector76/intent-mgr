@@ -70,9 +70,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   report. The UI does only what the command line does. (I-G4SX, I-NY4J)
   *Status: partly built: the UI follows a run live, while `imgr run` shows it once.*
 - **R-FQ25** (target) The web UI has a light mode and a dark mode, and every part of it
-  is readable in both. (I-7XDT)
+  is readable in both. A switch in the UI chooses light, dark or the operating system's
+  setting, overriding the system, and the browser remembers the choice. (I-7XDT, I-1PDX)
   *Status: partly built: the UI follows the operating system's setting, but some status
-  labels keep their light-mode colours in dark mode, and there is no switch in the UI.*
+  labels keep their light-mode colours in dark mode, and there is no switch.*
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-QJMJ; E-QF07)
   *Status: built.*
