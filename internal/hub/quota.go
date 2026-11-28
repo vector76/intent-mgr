@@ -10,13 +10,16 @@ import (
 	"time"
 )
 
-// The quota-pace throttle (R-S53C; I-FH1N, I-4NF9, I-BR2R): an optional setting that holds back
-// new worker runs while the subscription's quota is being used ahead of a steady pace, so the
-// owner using the same subscription isn't starved. The pace comes from the owner's usage
-// dashboard (cc_usage_dashboard), whose GET /slack reports, for the 5-hour session window and
-// the weekly window, a slack_fraction: negative means quota is being used ahead of pace (its
-// docs/slack-indicator.md). Runs already going are never stopped, the steward's turns are never
-// held back, and if the dashboard can't be reached, or reports no measurement, nothing is held.
+// The quota-pace throttle (R-S53C; I-FH1N, I-4NF9, I-BR2R, I-EHCG, I-QGG7): an optional
+// setting that holds back new worker runs while the owner's usage dashboard (cc_usage_dashboard)
+// doesn't allow slack release, so the owner using the same subscription isn't starved. The
+// verdict is the dashboard's own: its GET /slack answers release_recommended, which applies its
+// configured activation profiles for the 5-hour session and weekly windows and its
+// deadlock-breakers when a window is absent (its docs/slack-indicator.md, "Server-side gates").
+// True means nothing is held back, false means new runs wait. The windows' percent used and
+// percent expected are read only to explain the verdict. Runs already going are never stopped,
+// the steward's turns are never held back, and if the dashboard can't be reached, or gives no
+// verdict, nothing is held.
 
 // DefaultQuotaURL is the dashboard's address when the owner hasn't set one.
 const DefaultQuotaURL = "http://127.0.0.1:27899"
@@ -25,40 +28,53 @@ const DefaultQuotaURL = "http://127.0.0.1:27899"
 const quotaPoll = 20 * time.Second
 
 // slackResponse is the part of the dashboard's GET /slack answer the hub reads. A window is
-// null when it doesn't exist (between sessions); its slack_fraction is null when no in-window
-// measurement has arrived.
+// null when it doesn't exist (between sessions); its percent_used is null when no in-window
+// measurement has arrived. release_recommended is the verdict.
 type slackResponse struct {
-	Session *slackWindow `json:"session"`
-	Weekly  *slackWindow `json:"weekly"`
+	Session            *slackWindow `json:"session"`
+	Weekly             *slackWindow `json:"weekly"`
+	Paused             bool         `json:"paused"`
+	ReleaseRecommended *bool        `json:"release_recommended"`
 }
 
 type slackWindow struct {
 	PercentUsed     *float64 `json:"percent_used"`
 	PercentExpected float64  `json:"percent_expected"`
-	SlackFraction   *float64 `json:"slack_fraction"`
 }
 
-// quotaAhead is one window whose quota is being used ahead of pace.
-type quotaAhead struct {
-	Window   string  // "5-hour session" or "weekly"
-	Points   float64 // how far ahead, in percent of the window's quota
-	Used     float64 // percent of the quota used
-	Expected float64 // percent a steady pace would have used by now
+// quotaWindow is how one window stands, to explain the dashboard's verdict.
+type quotaWindow struct {
+	Window   string   // "5-hour session" or "weekly"
+	Absent   bool     // the dashboard has no such window now (between sessions)
+	Used     *float64 // percent of the quota used; nil before any in-window measurement
+	Expected float64  // percent a steady pace would have used by now
+}
+
+func (w quotaWindow) String() string {
+	switch {
+	case w.Absent:
+		return "no " + w.Window + " window now"
+	case w.Used == nil:
+		return fmt.Sprintf("%s not measured yet (%.1f%% expected by now)", w.Window, w.Expected)
+	}
+	return fmt.Sprintf("%s %.1f%% used, %.1f%% expected by now", w.Window, *w.Used, w.Expected)
 }
 
 // quotaReading is the dashboard's last answer, kept in memory only.
 type quotaReading struct {
-	At          time.Time    // when it was read; zero before the first reading
-	Unavailable string       // why the dashboard gives nothing to go on; empty when it does
-	Ahead       []quotaAhead // the windows ahead of pace
+	At          time.Time     // when it was read; zero before the first reading
+	Unavailable string        // why the dashboard gives no verdict to go on; empty when it does
+	Held        bool          // the dashboard doesn't allow slack release: new runs wait
+	Paused      bool          // the dashboard's own pause is on
+	Windows     []quotaWindow // the session and weekly windows, to explain the verdict
 }
 
 // QuotaView is the throttle's state for the UI: the header's icon and the notes on the pages.
 type QuotaView struct {
 	On          bool   `json:"on"`          // the setting is on
 	Throttled   bool   `json:"throttled"`   // new worker runs are held back now
-	Title       string `json:"title"`       // the icon's tooltip: which window is ahead, by how much
-	Reason      string `json:"reason"`      // a short reason for an item that waits
+	Title       string `json:"title"`       // the icon's tooltip: the verdict, and how each window stands
+	Reason      string `json:"reason"`      // the reason an item that waits gives
 	Unavailable string `json:"unavailable"` // the dashboard isn't available: why (only while the setting is on)
 }
 
@@ -88,8 +104,11 @@ func (h *Hub) quotaEvery() time.Duration {
 
 // quotaHolds says whether new worker runs wait now. Callers hold h.mu.
 func (h *Hub) quotaHolds() bool {
-	return h.st.Settings.QuotaThrottle && h.quotaFresh(time.Now()) && h.quota.Unavailable == "" && len(h.quota.Ahead) > 0
+	return h.st.Settings.QuotaThrottle && h.quotaFresh(time.Now()) && h.quota.Unavailable == "" && h.quota.Held
 }
+
+// quotaWaitNote follows an item's wait reason: when it starts.
+const quotaWaitNote = "It starts on its own once the usage dashboard allows slack release."
 
 // quotaView is the throttle's state for the UI. Callers hold h.mu.
 func (h *Hub) quotaView() QuotaView {
@@ -104,29 +123,27 @@ func (h *Hub) quotaView() QuotaView {
 		v.Unavailable = "the hub hasn't had an answer from the usage dashboard lately"
 	case h.quota.Unavailable != "":
 		v.Unavailable = h.quota.Unavailable
-	case len(h.quota.Ahead) > 0:
+	case h.quota.Held:
 		v.Throttled = true
+		v.Reason = "the usage dashboard doesn't allow slack release"
+		if h.quota.Paused {
+			v.Reason += " (its pause is on)"
+		}
 		var parts []string
-		for _, a := range h.quota.Ahead {
-			parts = append(parts, fmt.Sprintf("the %s window is %.1f%% of its quota ahead of pace (%.1f%% used, %.1f%% expected by now)",
-				a.Window, a.Points, a.Used, a.Expected))
+		for _, w := range h.quota.Windows {
+			parts = append(parts, w.String())
 		}
-		v.Title = "Quota use is ahead of pace: " + strings.Join(parts, "; ") +
-			". New worker runs wait until neither window is ahead; runs already going carry on, and the steward isn't held back."
-		// The reason names the windows only: the amounts move on every reading, and the pages
-		// refresh when the reason changes, so they live in the header's tooltip, which the
-		// pages' poll keeps current without a refresh.
-		var names []string
-		for _, a := range h.quota.Ahead {
-			names = append(names, a.Window)
+		if len(parts) > 0 {
+			v.Reason += ": " + strings.Join(parts, "; ")
 		}
-		v.Reason = "quota use is ahead of pace in the " + strings.Join(names, " and the ") + " window"
+		v.Title = "New worker runs wait: " + v.Reason +
+			". They start once the dashboard allows slack release; runs already going carry on, and the steward isn't held back."
 	}
 	return v
 }
 
-// quotaWaitText is what an item that would start now, but waits for the pace, shows; empty when
-// it doesn't wait for it. Callers hold h.mu.
+// quotaWaitText is what an item that would start now, but waits for the dashboard, shows; empty
+// when it doesn't wait for it. Callers hold h.mu.
 func (h *Hub) quotaWaitText(it *Item) string {
 	if it.Status != StReady || !h.quotaHolds() {
 		return ""
@@ -135,7 +152,7 @@ func (h *Hub) quotaWaitText(it *Item) string {
 }
 
 // quotaPoller asks the dashboard while the setting is on, and wakes the scheduler when the
-// pace stops holding runs back.
+// dashboard stops holding runs back.
 func (h *Hub) quotaPoller() {
 	defer h.wg.Done()
 	client := &http.Client{Timeout: 5 * time.Second}
@@ -156,8 +173,11 @@ func (h *Hub) quotaPoller() {
 		}
 		after := h.quotaView()
 		// The pages' main part shows which items wait and whether the dashboard is there; the
-		// header's icon follows the poll of /ui/version on its own.
-		if before.Throttled != after.Throttled || before.Unavailable != after.Unavailable || before.Reason != after.Reason {
+		// header's icon follows the poll of /ui/version on its own. The windows' amounts in the
+		// reason move on nearly every reading, so they alone don't refresh the pages: the tooltip,
+		// which the pages' poll keeps current, follows them, and a page shows them as of its
+		// last refresh.
+		if before.Throttled != after.Throttled || before.Unavailable != after.Unavailable {
 			h.version++
 		}
 		if wasHeld && !h.quotaHolds() {
@@ -173,7 +193,7 @@ func (h *Hub) quotaPoller() {
 	}
 }
 
-// readQuota asks the dashboard at addr for its pace.
+// readQuota asks the dashboard at addr for its slack-release verdict.
 func readQuota(client *http.Client, addr string) quotaReading {
 	r := quotaReading{At: time.Now()}
 	resp, err := client.Get(strings.TrimRight(addr, "/") + "/slack")
@@ -192,25 +212,20 @@ func readQuota(client *http.Client, addr string) quotaReading {
 		r.Unavailable = "the usage dashboard at " + addr + " sent an answer the hub can't read"
 		return r
 	}
-	measured := false
+	if s.ReleaseRecommended == nil {
+		r.Unavailable = "the usage dashboard at " + addr + " doesn't say whether it allows slack release"
+		return r
+	}
+	r.Held, r.Paused = !*s.ReleaseRecommended, s.Paused
 	for _, w := range []struct {
 		name string
 		win  *slackWindow
 	}{{"5-hour session", s.Session}, {"weekly", s.Weekly}} {
-		if w.win == nil || w.win.SlackFraction == nil {
-			continue
+		qw := quotaWindow{Window: w.name, Absent: w.win == nil}
+		if w.win != nil {
+			qw.Used, qw.Expected = w.win.PercentUsed, w.win.PercentExpected
 		}
-		measured = true
-		if f := *w.win.SlackFraction; f < 0 {
-			a := quotaAhead{Window: w.name, Points: -f * 100, Expected: w.win.PercentExpected}
-			if w.win.PercentUsed != nil {
-				a.Used = *w.win.PercentUsed
-			}
-			r.Ahead = append(r.Ahead, a)
-		}
-	}
-	if !measured {
-		r.Unavailable = "the usage dashboard at " + addr + " reports no measurement of either window"
+		r.Windows = append(r.Windows, qw)
 	}
 	return r
 }

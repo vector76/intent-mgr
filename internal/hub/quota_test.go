@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +25,7 @@ type fakeDashboard struct {
 }
 
 func newFakeDashboard(t *testing.T) *fakeDashboard {
-	d := &fakeDashboard{body: slackBody(0.1, 0.2)}
+	d := &fakeDashboard{body: slackBody(0.1, 0.2, true)}
 	d.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/slack" {
 			http.NotFound(w, r)
@@ -53,20 +54,22 @@ func (d *fakeDashboard) hitCount() int {
 	return d.hits
 }
 
-// slackBody is a /slack answer in the dashboard's shape, with the two windows' slack fractions.
-func slackBody(session, weekly float64) string {
+// slackBody is a /slack answer in the dashboard's shape, with the two windows' slack fractions
+// and the dashboard's verdict, release_recommended.
+func slackBody(session, weekly float64, release bool) string {
 	win := func(f float64) map[string]any {
 		return map[string]any{"window_start": "2026-11-28T10:00:00Z", "window_end": "2026-11-28T15:00:00Z",
 			"percent_used": 40 - f*100, "percent_expected": 40.0, "slack_fraction": f}
 	}
 	data, _ := json.Marshal(map[string]any{"now": "2026-11-28T12:00:00Z", "session": win(session), "weekly": win(weekly),
-		"fable_weekly": nil, "slack_combined_fraction": min(session, weekly), "paused": false, "release_recommended": false,
+		"fable_weekly": nil, "slack_combined_fraction": min(session, weekly), "paused": false, "release_recommended": release,
 		"gates": map[string]bool{"session_headroom": false, "weekly_headroom": true, "fable_headroom": true, "baseline_freshness": true, "not_paused": true}})
 	return string(data)
 }
 
-// noMeasurement is the dashboard's answer before any in-window snapshot has arrived.
-const noMeasurement = `{"now":"2026-11-28T12:00:00Z","session":null,"weekly":{"window_start":"2026-11-23T00:00:00Z","window_end":"2026-11-30T00:00:00Z","percent_used":null,"percent_expected":71.4,"slack_fraction":null},"fable_weekly":null,"slack_combined_fraction":null,"paused":false,"release_recommended":false,"gates":{}}`
+// noVerdict is an answer in the dashboard's shape without release_recommended (an older
+// dashboard, say): no verdict to go on.
+const noVerdict = `{"now":"2026-11-28T12:00:00Z","session":null,"weekly":{"window_start":"2026-11-23T00:00:00Z","window_end":"2026-11-30T00:00:00Z","percent_used":90,"percent_expected":71.4,"slack_fraction":-0.186},"fable_weekly":null,"slack_combined_fraction":null,"paused":false,"gates":{}}`
 
 func newQuotaHub(t *testing.T, mode string) *testHub {
 	if _, err := exec.LookPath(findPython()); err != nil {
@@ -125,6 +128,12 @@ func (th *testHub) versionQuota() QuotaView {
 	var v struct{ Quota QuotaView }
 	json.NewDecoder(resp.Body).Decode(&v)
 	return v.Quota
+}
+
+func (th *testHub) quotaHoldsNow() bool {
+	th.mu.Lock()
+	defer th.mu.Unlock()
+	return th.quotaHolds()
 }
 
 func iconShown(page string) bool {
@@ -199,7 +208,7 @@ func TestQuotaSettingsPage(t *testing.T) {
 // Check 2: with the throttle off, items start whatever the dashboard reports.
 func TestQuotaOffStartsAsBefore(t *testing.T) {
 	d := newFakeDashboard(t)
-	d.set(slackBody(-0.3, -0.2))
+	d.set(slackBody(-0.3, -0.2, false))
 	th := newQuotaHub(t, "noreport")
 	if _, err := th.ChangeQuota("", d.URL); err != nil {
 		t.Fatal(err)
@@ -214,12 +223,12 @@ func TestQuotaOffStartsAsBefore(t *testing.T) {
 	}
 }
 
-// Checks 3, 4, 6 and 8: ahead of pace, a ready item waits and says why, the icon shows with
-// which window and by how much, the steward still answers, and once the pace is back the
-// item starts on its own.
-func TestQuotaAheadOfPaceHoldsNewRuns(t *testing.T) {
+// W-VJ97 checks 2 and 4: while the dashboard doesn't allow slack release, a ready item waits
+// and says why, with each window's used and expected percentages; the icon shows; the steward
+// still answers; and once the dashboard allows slack release the item starts on its own.
+func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 	d := newFakeDashboard(t)
-	d.set(slackBody(-0.125, 0.2))
+	d.set(slackBody(-0.125, 0.2, false))
 	th := newQuotaHub(t, "noreport")
 	if _, err := th.ChangeQuota("on", d.URL); err != nil {
 		t.Fatal(err)
@@ -229,9 +238,9 @@ func TestQuotaAheadOfPaceHoldsNewRuns(t *testing.T) {
 	id := th.addItem(root)
 	time.Sleep(300 * time.Millisecond) // several scheduler passes (it is poked on every change)
 	if it := th.item(id); it.Status != StReady || len(th.messages("start")) != 0 {
-		t.Fatalf("it started while ahead of pace: %s", it.Status)
+		t.Fatalf("it started while the dashboard doesn't allow slack release: %s", it.Status)
 	}
-	why := "quota use is ahead of pace in the 5-hour session window"
+	why := "the usage dashboard doesn't allow slack release: 5-hour session 52.5% used, 40.0% expected by now; weekly 20.0% used, 40.0% expected by now"
 	if inbox := th.InboxText(); !strings.Contains(inbox, id+" (Add export) is waiting to start: "+why) {
 		t.Errorf("inbox:\n%s", inbox)
 	}
@@ -239,10 +248,10 @@ func TestQuotaAheadOfPaceHoldsNewRuns(t *testing.T) {
 		t.Errorf("show:\n%s", show)
 	}
 	home := th.quotaPage("/")
-	if !strings.Contains(home, "It waits because "+why) || !iconShown(home) {
+	if !strings.Contains(home, "It waits because "+html.EscapeString(why)) || !iconShown(home) {
 		t.Errorf("the inbox page doesn't show the wait or the icon")
 	}
-	if item := th.quotaPage("/items/" + id); !strings.Contains(item, "It waits because "+why) || !iconShown(item) {
+	if item := th.quotaPage("/items/" + id); !strings.Contains(item, "It waits because "+html.EscapeString(why)) || !iconShown(item) {
 		t.Errorf("the item's page doesn't show the wait or the icon")
 	}
 	for _, p := range []string{"/projects", "/digest", "/chat"} {
@@ -251,8 +260,7 @@ func TestQuotaAheadOfPaceHoldsNewRuns(t *testing.T) {
 		}
 	}
 	q := th.versionQuota()
-	if !q.Throttled || !strings.Contains(q.Title, "the 5-hour session window is 12.5% of its quota ahead of pace (52.5% used, 40.0% expected by now)") ||
-		strings.Contains(q.Title, "weekly") {
+	if !q.Throttled || !strings.Contains(q.Title, why) || q.Reason != why {
 		t.Errorf("the icon's tooltip: %+v", q)
 	}
 	if a := th.Activity(); a.Throttled != 1 || len(a.Soon) != 0 || !a.Safe {
@@ -268,19 +276,12 @@ func TestQuotaAheadOfPaceHoldsNewRuns(t *testing.T) {
 		t.Fatalf("the item started with the steward's turn: %s", it.Status)
 	}
 
-	// both windows ahead: the tooltip names both
-	d.set(slackBody(-0.125, -0.05))
-	q = th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Title, "weekly window is 5.0%") })
-	if !strings.Contains(q.Title, "5-hour session window is 12.5%") || q.Reason != "quota use is ahead of pace in the 5-hour session and the weekly window" {
-		t.Errorf("tooltip with both: %s", q.Title)
-	}
-
 	// the amounts moving alone don't make the pages refresh; the tooltip follows them
 	th.mu.Lock()
 	v0 := th.version
 	th.mu.Unlock()
-	d.set(slackBody(-0.1, -0.05))
-	th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Title, "window is 10.0%") })
+	d.set(slackBody(-0.1, -0.05, false))
+	th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Title, "5-hour session 50.0% used") })
 	th.mu.Lock()
 	v1 := th.version
 	th.mu.Unlock()
@@ -288,11 +289,12 @@ func TestQuotaAheadOfPaceHoldsNewRuns(t *testing.T) {
 		t.Errorf("the page version moved from %d to %d on a new amount alone", v0, v1)
 	}
 
-	// back on pace: it starts on its own
-	d.set(slackBody(0.01, 0.3))
+	// W-VJ97 check 1: the dashboard allows slack release, though the weekly window is behind
+	// its linear pace (the case that throttled before): not throttled, and it starts on its own
+	d.set(slackBody(0.6, -0.006, true))
 	th.waitStatus(id, StRunning, StHeld)
 	if q := th.versionQuota(); q.Throttled || q.Unavailable != "" {
-		t.Errorf("after the pace is back: %+v", q)
+		t.Errorf("after the dashboard allows slack release: %+v", q)
 	}
 	if iconShown(th.quotaPage("/")) {
 		t.Error("the icon still shows once nothing is held back")
@@ -315,7 +317,7 @@ func TestQuotaLeavesRunningRunsAlone(t *testing.T) {
 	pr := &proc{cmd: cmd, item: "W-RUN1"}
 	th.procs["run-x"] = pr
 	th.mu.Unlock()
-	d.set(slackBody(0.2, -0.4))
+	d.set(slackBody(0.2, -0.4, false))
 	th.waitQuota(func(v QuotaView) bool { return v.Throttled })
 	time.Sleep(200 * time.Millisecond)
 	th.mu.Lock()
@@ -335,7 +337,7 @@ func TestQuotaLeavesRunningRunsAlone(t *testing.T) {
 	}
 }
 
-// Check 7: with the dashboard not running, or reporting no measurement, items start as usual
+// W-VJ97 check 3: with the dashboard not running, or giving no verdict, items start as usual
 // and the pages say the dashboard isn't available.
 func TestQuotaDashboardUnavailable(t *testing.T) {
 	d := newFakeDashboard(t)
@@ -361,15 +363,17 @@ func TestQuotaDashboardUnavailable(t *testing.T) {
 		t.Errorf("inbox:\n%s", th.InboxText())
 	}
 
-	// a dashboard that reports no measurement holds nothing back either
+	// a dashboard that gives no verdict holds nothing back either, a window behind pace or not
 	d2 := newFakeDashboard(t)
-	d2.set(noMeasurement)
+	d2.set(noVerdict)
 	if _, err := th.ChangeQuota("", d2.URL); err != nil {
 		t.Fatal(err)
 	}
-	v = th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Unavailable, "no measurement") })
-	if v.Throttled {
-		t.Errorf("no measurement throttles: %+v", v)
+	v = th.waitQuota(func(v QuotaView) bool {
+		return strings.Contains(v.Unavailable, "doesn't say whether it allows slack release")
+	})
+	if v.Throttled || th.quotaHoldsNow() {
+		t.Errorf("no verdict throttles: %+v", v)
 	}
 	if out, _ := th.ChangeSettings("", "", "", "", ""); !strings.Contains(out, "isn't available") {
 		t.Errorf("settings text: %s", out)
@@ -379,17 +383,33 @@ func TestQuotaDashboardUnavailable(t *testing.T) {
 	th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Unavailable, "can't read") })
 }
 
+// W-VJ97 checks 1, 2, 3 and 5: the verdict is release_recommended, whatever the slack fractions.
 func TestReadQuota(t *testing.T) {
 	d := newFakeDashboard(t)
 	c := &http.Client{Timeout: time.Second}
-	// one window between sessions (null), the other measured and on pace: nothing held, available
-	d.set(`{"session":null,"weekly":{"percent_used":10,"percent_expected":30,"slack_fraction":0.2}}`)
-	if r := readQuota(c, d.URL+"/"); r.Unavailable != "" || len(r.Ahead) != 0 {
-		t.Errorf("on pace: %+v", r)
+	// true with the weekly window behind its linear pace: not held
+	d.set(`{"session":{"percent_used":10,"percent_expected":30,"slack_fraction":0.2},"weekly":{"percent_used":40.6,"percent_expected":40,"slack_fraction":-0.006},"release_recommended":true}`)
+	if r := readQuota(c, d.URL+"/"); r.Unavailable != "" || r.Held {
+		t.Errorf("true with a negative fraction: %+v", r)
 	}
-	d.set(`{"session":{"percent_used":60,"percent_expected":50,"slack_fraction":-0.1},"weekly":{"percent_used":null,"percent_expected":30,"slack_fraction":null}}`)
-	if r := readQuota(c, d.URL); r.Unavailable != "" || len(r.Ahead) != 1 || r.Ahead[0].Window != "5-hour session" || r.Ahead[0].Points < 9.99 || r.Ahead[0].Points > 10.01 {
-		t.Errorf("session ahead: %+v", r)
+	// false with both windows ahead of their linear pace: held, and the windows explain it
+	d.set(`{"session":null,"weekly":{"percent_used":null,"percent_expected":30,"slack_fraction":null},"paused":true,"release_recommended":false}`)
+	r := readQuota(c, d.URL)
+	if r.Unavailable != "" || !r.Held || !r.Paused || len(r.Windows) != 2 {
+		t.Fatalf("false: %+v", r)
+	}
+	if got := r.Windows[0].String() + "; " + r.Windows[1].String(); got != "no 5-hour session window now; weekly not measured yet (30.0% expected by now)" {
+		t.Errorf("the windows: %s", got)
+	}
+	// missing: no verdict, so nothing held
+	d.set(`{"session":{"percent_used":60,"percent_expected":50,"slack_fraction":-0.1},"weekly":null}`)
+	if r := readQuota(c, d.URL); r.Unavailable == "" || r.Held {
+		t.Errorf("missing: %+v", r)
+	}
+	// null is missing too
+	d.set(`{"session":null,"weekly":null,"release_recommended":null}`)
+	if r := readQuota(c, d.URL); r.Unavailable == "" || r.Held {
+		t.Errorf("null: %+v", r)
 	}
 	if _, err := normQuotaURL("ftp://x"); err == nil {
 		t.Error("accepted ftp")

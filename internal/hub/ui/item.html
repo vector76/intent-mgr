@@ -21,7 +21,7 @@
   {{else}}<div class="meta">It goes on by itself when the files are released.</div>{{end}}</div>{{end}}
 {{if .QuotaWait}}<div class="card held"><div class="meta">Waiting to start</div>
   <div class="text">It waits because {{.QuotaWait}}.</div>
-  <div class="meta">It starts on its own once neither window is ahead of pace.</div></div>{{end}}
+  <div class="meta">It starts on its own once the usage dashboard allows slack release.</div></div>{{end}}
 {{if .StartWait}}<div class="card held"><div class="meta">Waiting to start</div>
   <div class="text">It {{.StartWait}}.</div>
   <div class="meta">Its expected files overlap that work. It starts on its own, in the same session, when that work has ended.</div></div>{{end}}

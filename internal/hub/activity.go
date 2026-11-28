@@ -31,7 +31,7 @@ type Activity struct {
 	Soon []string `json:"soon"`
 	// Queued counts ready items with no free slot: they start when a running worker ends.
 	Queued int `json:"queued"`
-	// Throttled counts ready items held back because quota use is ahead of pace (quota.go).
+	// Throttled counts ready items held back because the usage dashboard doesn't allow slack release (quota.go).
 	Throttled int    `json:"throttled"`
 	Safe      bool   `json:"safe"`
 	Line      string `json:"line"` // "Safe to restart: nothing is running" or "Not safe: N running"
@@ -146,7 +146,7 @@ func (h *Hub) StatusText() string {
 		fmt.Fprintf(&b, "\n%d ready, waiting for a worker slot.\n", a.Queued)
 	}
 	if a.Throttled > 0 {
-		fmt.Fprintf(&b, "\n%d ready, held back: quota use is ahead of pace.\n", a.Throttled)
+		fmt.Fprintf(&b, "\n%d ready, held back: the usage dashboard doesn't allow slack release.\n", a.Throttled)
 	}
 	if a.Stop != "" {
 		b.WriteString("\n" + a.Stop + "\n")

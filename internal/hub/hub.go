@@ -565,7 +565,7 @@ func (h *Hub) ItemText(id string) (string, error) {
 	p := h.st.project(it.Project)
 	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, statusLabel(it.Status))
 	if w := h.quotaWaitText(it); w != "" {
-		fmt.Fprintf(&b, "Waiting to start: %s. It starts on its own once neither window is ahead of pace.\n", w)
+		fmt.Fprintf(&b, "Waiting to start: %s. %s\n", w, quotaWaitNote)
 	}
 	if it.ArchivedAt != "" {
 		fmt.Fprintf(&b, "Archived %s; it is left out of the lists (imgr unarchive %s lists it again).\n", it.ArchivedAt, it.ID)
@@ -726,7 +726,7 @@ func (h *Hub) InboxText() string {
 	}
 	for _, it := range h.st.Items {
 		if w := h.quotaWaitText(it); w != "" {
-			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. It starts on its own once neither window is ahead of pace.\n\n", it.ID, it.Title, w)
+			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. %s\n\n", it.ID, it.Title, w, quotaWaitNote)
 		}
 	}
 	if v := h.quotaView(); v.Unavailable != "" {
