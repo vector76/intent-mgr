@@ -79,6 +79,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   the other pages without scrolling back to the top. (I-QHX4)
   *Status: not yet implemented: the navigation is at the top of each page and scrolls
   away with it.*
+- **R-24QZ** (target) On the inbox and work page, the form for adding a work item is
+  collapsed by default and opens when the owner asks for it. (I-8WMW)
+  *Status: not yet implemented: the form is always shown open.*
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-QJMJ; E-QF07)
   *Status: built.*

@@ -120,6 +120,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The navigation stays within reach on every page, as a sidebar or a bar fixed at the
   top, so moving between the steward chat and the inbox and work items doesn't mean
   scrolling back up a long chat. (I-QHX4)
+  The form for adding a work item, on the inbox and work page, is collapsible and
+  collapsed by default, since it is seldom used. (I-8WMW)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)
