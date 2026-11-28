@@ -231,6 +231,10 @@ what workers send up, built without stopping for the owner's questions.
   at the hub's direction. The commit is linked to the item's worker session. The hub
   checks it holds nothing reserved by another item. (I-GBXE, I-JH6P, I-FFT4, I-00FX)
   *Status: not yet implemented: nothing commits a worker's changes.*
+- **R-BBA1** (target) A work item's commit turn starts as soon as the item is ready for
+  it, without waiting for a free worker slot: the limit on how many workers run at once
+  doesn't hold it back. (I-WGE3)
+  *Status: not yet implemented: the commit turn waits for a free slot like any other run.*
 - **R-8HK1** (target) Committing per item is a per-project setting, on by default. With it
   off, done items wait as done but not committed, and the owner commits them together
   from the UI; that commit lists every session that contributed to it, worked out by the

@@ -234,6 +234,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The commit makes its own judgement about changes outside the item's reservations
   rather than asking the owner, who isn't in a position to judge: where the context is
   there, it can commit just the part of a file the item changed. (I-JH6P)
+  An item's commit runs as soon as the item is ready for it, not after the other runs
+  going at the time, because those may change the files meanwhile: it isn't held back by
+  the limit on how many workers run at once. (I-WGE3)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
   adopted early. (I-XG5R, I-XD7S, I-QT54)
 
