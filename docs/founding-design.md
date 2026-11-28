@@ -848,6 +848,41 @@ on localhost only; its database lives in the user's data folder, not the reposit
 the hub's first real use is this project. Layout and wording in the UI are provisional
 decisions under the escalation rule (I-4XFH), not questions.
 
+### Milestone 2: the steward chat and the command guard
+
+Agreed by the owner in I-5DAC, with the defaults it lists (steward model Opus; the
+steward edits and commits the vision, requirements and decisions but never intent
+entries; only the owner approves acceptance checks; the guard fails closed). Requirements
+R-V2RN to R-KVHS.
+
+*Status: the steward is built and checked end to end with real runs
+(`scripts/e2e_steward.py`): it recorded the owner's words verbatim, updated the vision
+and a requirement, proposed a work item with observable checks, and raised a conflict
+with an existing decision as a question instead of picking a side. The guard's plumbing
+is built (the `imgr guard` hook fails closed, reports blocks to the hub, and a block holds
+the item), but its rules are not: DCG's licence carries a rider withholding all rights
+from Anthropic and anyone acting for it, including "analyzing" and derivative works, and
+a port would be an Anthropic model copying its rules. That waits for the owner. Until
+the guard has rules, the hub doesn't install it. Choices made without asking are in
+D-5PMA.*
+
+**The steward** [suggested, built]:
+
+- One standing steward per project, a headless claude session resumed for each turn. A
+  turn carries everything queued since the last one: the owner's chat messages and the
+  hub's notes about workers. Steward runs don't take worker slots.
+- The hub keeps every chat message exactly as typed. The steward chooses which ones are
+  intent, and the hub writes the entry from the stored words (`imgr capture`), with any of
+  the steward's own words they answer quoted as not intent and checked against what the
+  steward said. The steward never retypes the owner's words (R-PMNJ).
+- It commits the current-view documents only through `imgr commit-docs`, proposes work
+  items whose acceptance checks the owner approves, restates or merges workers'
+  questions (only the owner answers), turns follow-ups into proposed items or sets them
+  aside, and is told each answer, reply and overturned decision so it can bring the
+  projections up to date and flag affected items.
+- The owner talks to it on the UI's Steward page or with `imgr chat`, which waits for the
+  reply.
+
 ## 8. Experiments to run first
 
 Each experiment runs in its own Claude Code session. Findings go in as lessons or
