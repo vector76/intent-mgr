@@ -22,6 +22,11 @@ a { color:var(--accent); }
 .card.held { border-left:4px solid var(--warn); }
 .meta { color:var(--muted); font-size:13px; }
 pre, .text { white-space:pre-wrap; word-wrap:break-word; font:inherit; margin:6px 0; }
+.md { margin:6px 0; word-wrap:break-word; }
+.md p, .md ul, .md ol { margin:0 0 8px; }
+.md > :last-child { margin-bottom:0; }
+.md ul, .md ol { padding-left:22px; }
+.md pre.code { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
 code, .mono { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
 textarea, input[type=text], select { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
 textarea { min-height:80px; }

@@ -21,6 +21,7 @@ var uiFiles embed.FS
 
 var uiTmpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"short": func(s string, n int) string { return oneLine(s, n) },
+	"md":    renderMarkdown,
 	"when": func(s string) string {
 		t, err := time.Parse(time.RFC3339, s)
 		if err != nil {

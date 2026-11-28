@@ -10,7 +10,7 @@
 {{range .ChatMsgs}}
 <div class="msg {{.From}}">
   <div class="meta">{{if eq .From "owner"}}You{{else if eq .From "steward"}}Steward{{else}}Hub{{end}} · {{.ID}} · {{when .At}}{{if .IntentID}} · recorded as {{.IntentID}}{{end}}{{if .Run}} · <a href="/runs/{{.Run}}">run</a>{{end}}</div>
-  <div class="text">{{.Text}}</div>
+  {{if eq .From "owner"}}<div class="text">{{.Text}}</div>{{else}}<div class="md">{{md .Text}}</div>{{end}}
 </div>
 {{else}}
 <p class="meta">No messages yet. Say what you want; the steward takes it from there.</p>

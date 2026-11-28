@@ -5,7 +5,7 @@
 {{range .Digest}}
 <div class="card">
   <div class="meta">{{.D.ID}} by {{.D.Worker}} on <a href="/items/{{.D.Item}}">{{.D.Item}}</a> ({{.Title}}), {{when .D.At}}</div>
-  <div class="text">{{.D.Text}}</div>
+  <div class="md">{{md .D.Text}}</div>
   <form method="post" action="/ui/decisions/{{.D.ID}}/confirm" class="row">
     <input type="hidden" name="back" value="/digest"><button class="primary">Confirm</button>
   </form>

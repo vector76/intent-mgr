@@ -15,13 +15,13 @@
 <div class="card"><div class="text">{{if .Checks}}{{.Checks}}{{else}}(none){{end}}</div>
 {{if eq .Status "proposed"}}<form method="post" action="/ui/items/{{.ID}}/approve" class="row"><input type="hidden" name="back" value="/items/{{.ID}}"><button class="primary">Approve the checks</button></form>{{end}}
 </div>
-{{if .Report}}<h2>Report ({{.ReportStatus}})</h2><div class="card"><div class="text">{{.Report}}</div></div>{{end}}
+{{if .Report}}<h2>Report ({{.ReportStatus}})</h2><div class="card"><div class="md">{{md .Report}}</div></div>{{end}}
 {{end}}
 
 {{if .ItemQuestions}}<h2>Questions</h2>
-{{range .ItemQuestions}}<div class="card ask"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div>{{if .Restated}}<div class="text"><b>The steward's restatement:</b> {{.Restated}}</div>{{end}}
+{{range .ItemQuestions}}<div class="card ask"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div>{{if .Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Restated}}</div>{{end}}
 {{if .MergedInto}}<div class="meta">Merged into {{.MergedInto}}; its answer comes here too.</div>{{end}}
-<div class="text">{{.Text}}</div>
+<div class="md">{{md .Text}}</div>
 {{if .IntentID}}<div class="text"><b>Answer</b> ({{.IntentID}}): {{.Answer}}</div>
 {{else}}<form method="post" action="/ui/questions/{{.ID}}/answer"><input type="hidden" name="back" value="/items/{{.Item}}">
 <textarea name="answer" placeholder="Your answer. It is recorded word for word as intent, then given to the worker.">{{.Answer}}</textarea>
@@ -30,12 +30,12 @@
 </div>{{end}}{{end}}
 
 {{if .ItemDecisions}}<h2>Decisions made on your behalf</h2>
-{{range .ItemDecisions}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="text">{{.Text}}</div>
+{{range .ItemDecisions}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="md">{{md .Text}}</div>
 {{if .OwnerText}}<div class="text"><b>You said instead</b> ({{.IntentID}}): {{.OwnerText}}</div>{{end}}
 {{if eq .Status "unconfirmed"}}<a href="/digest">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
 
-{{if .ItemNotes}}<h2>Notes</h2>{{range .ItemNotes}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><div class="text">{{.Text}}</div></div>{{end}}{{end}}
-{{if .ItemFollowups}}<h2>Proposed follow-ups</h2>{{range .ItemFollowups}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}{{if .Status}} · {{.Status}}{{end}}</div><b>{{.Title}}</b><div class="text">{{.Body}}</div></div>{{end}}{{end}}
+{{if .ItemNotes}}<h2>Notes</h2>{{range .ItemNotes}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><div class="md">{{md .Text}}</div></div>{{end}}{{end}}
+{{if .ItemFollowups}}<h2>Proposed follow-ups</h2>{{range .ItemFollowups}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}{{if .Status}} · {{.Status}}{{end}}</div><b>{{.Title}}</b><div class="md">{{md .Body}}</div></div>{{end}}{{end}}
 
 {{if .ItemRuns}}<h2>Runs</h2>
 <table><tr><th>Run</th><th>Kind</th><th>Outcome</th><th>Started</th></tr>
