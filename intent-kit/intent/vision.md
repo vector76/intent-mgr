@@ -227,6 +227,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   grouped and committed by hand from the UI. A commit that spans several items and
   sessions lists every session that contributed to it, worked out by the commit task.
   (I-GBXE) Committing per item is on by default and set per project. (I-JH6P)
+  Whether it's on or off, the owner can always start a commit by hand, to pick up files
+  the items' own commits missed. (I-1R68)
   The commit makes its own judgement about changes outside the item's reservations
   rather than asking the owner, who isn't in a position to judge: where the context is
   there, it can commit just the part of a file the item changed. (I-JH6P)

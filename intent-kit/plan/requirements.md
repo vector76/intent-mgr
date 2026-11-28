@@ -232,7 +232,9 @@ what workers send up, built without stopping for the owner's questions.
   off, done items wait as done but not committed, and the owner commits them together
   from the UI; that commit lists every session that contributed to it, worked out by the
   commit task. (I-GBXE, I-JH6P)
-  *Status: not yet implemented.*
+  Whether the setting is on or off, the owner can always start a commit by hand, to pick
+  up changes the items' own commits missed. (I-1R68)
+  *Status: partly built but not yet committed: the per-project setting and the "Commit them together" button exist, but the button shows only while done items are waiting to be committed, so there's no way to commit by hand otherwise.*
 
 ## Quota pace
 
