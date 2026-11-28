@@ -150,3 +150,7 @@ what workers send up, built without stopping for the owner's questions.
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
   *Status: built.*
+- **R-5XFT** (target) The owner can let a held work item go on without their words being
+  recorded as intent, from the command line or the UI. (I-8FYT)
+  *Status: not yet implemented: the only way to resume a held item is a reply, which is
+  always recorded as intent.*
