@@ -66,7 +66,8 @@ func (h *Hub) scheduler() {
 	}
 }
 
-// schedule starts runs for ready items while slots are free.
+// schedule starts runs for ready items while slots are free. While the quota-pace throttle
+// holds runs back (quota.go), no worker run starts; the stewards' turns start all the same.
 func (h *Hub) schedule() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -75,8 +76,9 @@ func (h *Hub) schedule() {
 		return
 	default:
 	}
+	held := h.quotaHolds()
 	for _, it := range h.st.Items {
-		if h.workerRuns() >= h.cfg.MaxWorkers {
+		if held || h.workerRuns() >= h.cfg.MaxWorkers {
 			break
 		}
 		if it.Status != StReady {

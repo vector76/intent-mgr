@@ -56,6 +56,7 @@ type uiItem struct {
 	StartWait   string        // what it waits for before it starts, when it is waiting to start (expect.go)
 	IsEnded     bool          // done, stopped, failed or otherwise ended: it can be archived (R-QQZ1)
 	CommitText  string        // where its commit stands (commit.go)
+	QuotaWait   string        // why it waits to start while quota use is ahead of pace (quota.go)
 }
 
 // uncommittedGroup is one project's done items that aren't committed, and the commit task
@@ -116,6 +117,10 @@ type page struct {
 	GuardHistory    []Event                     // each change of the switch
 	CommitTasks     map[string]uncommittedGroup // per project name: its commit task going and done items waiting (commit.go, R-8HK1)
 	DataDir         string
+	Quota           QuotaView // the quota-pace throttle's state: the header's icon, the notes (quota.go)
+	QuotaURL        string    // the usage dashboard's address in force
+	QuotaDefaultURL string
+	QuotaWaiting    []uiItem // ready items held back while quota use is ahead of pace
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
@@ -175,6 +180,9 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 			return "", err
 		}
 		return h.ChangeSettings("", "", "", "", r.FormValue("guard"))
+	})
+	post("/ui/quota", func(r *http.Request) (string, error) {
+		return h.ChangeQuota(r.FormValue("quota_throttle"), r.FormValue("quota_url"))
 	})
 	mux.HandleFunc("GET /chat-images/{id}/{file}", h.serveChatImage)
 	post("/ui/chat/new", func(r *http.Request) (string, error) { return h.NewChat(r.FormValue("project")) })
@@ -343,7 +351,8 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	defer h.mu.Unlock()
 	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
-		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing, DataDir: h.cfg.Dir}
+		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing, DataDir: h.cfg.Dir,
+		Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}
@@ -353,6 +362,7 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		if it.Status == StWaiting {
 			ui.StartWait = h.startWaitText(it)
 		}
+		ui.QuotaWait = h.quotaWaitText(it)
 		if c := h.deadlockOf(it.ID); c != nil {
 			ui.Deadlock = h.cycleText(c)
 		}
@@ -389,6 +399,10 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 				p.Held = append(p.Held, mkItem(it))
 			case StProposed:
 				p.Proposed = append(p.Proposed, mkItem(it))
+			case StReady:
+				if ui := mkItem(it); ui.QuotaWait != "" {
+					p.QuotaWaiting = append(p.QuotaWaiting, ui)
+				}
 			case StWaiting:
 				p.Waiting = append(p.Waiting, mkItem(it))
 			}
@@ -544,10 +558,11 @@ func (h *Hub) uiVersion(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	v := h.version
 	a := h.activity(time.Now())
+	q := h.quotaView()
 	h.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a})
+	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a, "quota": q})
 }
 
 // uiRunLines sends a run's readable lines from the index the page already has, and whether

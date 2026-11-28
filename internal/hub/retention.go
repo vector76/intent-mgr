@@ -96,8 +96,8 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw strin
 	return fmt.Sprintf("%s\n  worker model: %s (%s). It applies to runs that start from now on; it must support auto mode.\n"+
 		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.\n"+
 		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.\n"+
-		"  %s",
-		head, h.model(), src, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText()), nil
+		"  %s\n  %s",
+		head, h.model(), src, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText(), h.quotaStateText()), nil
 }
 
 func onOff(b bool) string {

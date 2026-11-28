@@ -33,6 +33,7 @@ type Config struct {
 	RunTimeout time.Duration // a run longer than this is ended and its item held
 	Python     string        // runs the project's intent-kit tools
 	ForceGuard bool          // install the command guard even before it has rules (tests)
+	QuotaPoll  time.Duration // how often the usage dashboard is asked (quota.go); 0 for the default
 }
 
 // Hub is one running hub.
@@ -48,9 +49,11 @@ type Hub struct {
 	wg            sync.WaitGroup
 	quit          chan struct{}
 	statePath     string
-	guardSettings string // the settings file that installs the command guard
-	guardMissing  string // why the guard isn't installed, when it isn't
-	job           *runJob // every run's process is in it, so runs end with the hub (W-VGT9)
+	guardSettings string        // the settings file that installs the command guard
+	guardMissing  string        // why the guard isn't installed, when it isn't
+	job           *runJob       // every run's process is in it, so runs end with the hub (W-VGT9)
+	quota         quotaReading  // the usage dashboard's last answer (quota.go); kept in memory only
+	quotaWake     chan struct{} // asks the dashboard again at once: the throttle's setting changed
 }
 
 type hubError struct {
@@ -87,7 +90,7 @@ func New(cfg Config) (*Hub, error) {
 	if err := os.MkdirAll(dataPath(cfg.Dir, "runs"), 0o700); err != nil {
 		return nil, err
 	}
-	h := &Hub{cfg: cfg, wake: make(chan struct{}, 1), procs: map[string]*proc{},
+	h := &Hub{cfg: cfg, wake: make(chan struct{}, 1), quotaWake: make(chan struct{}, 1), procs: map[string]*proc{},
 		quit: make(chan struct{}), statePath: dataPath(cfg.Dir, "state.json")}
 	st, err := loadState(h.statePath)
 	if err != nil {
@@ -171,8 +174,9 @@ func (h *Hub) Start() (*http.Server, error) {
 	h.url = "http://" + ln.Addr().String()
 	srv := &http.Server{Handler: h.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
-	h.wg.Add(1)
+	h.wg.Add(2)
 	go h.scheduler()
+	go h.quotaPoller()
 	return srv, nil
 }
 
@@ -549,6 +553,9 @@ func (h *Hub) ItemText(id string) (string, error) {
 	var b strings.Builder
 	p := h.st.project(it.Project)
 	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, statusLabel(it.Status))
+	if w := h.quotaWaitText(it); w != "" {
+		fmt.Fprintf(&b, "Waiting to start: %s. It starts on its own once neither window is ahead of pace.\n", w)
+	}
 	if it.ArchivedAt != "" {
 		fmt.Fprintf(&b, "Archived %s; it is left out of the lists (imgr unarchive %s lists it again).\n", it.ArchivedAt, it.ID)
 	}
@@ -705,6 +712,14 @@ func (h *Hub) InboxText() string {
 		if it.Status == StWaiting {
 			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when they have.\n\n", it.ID, it.Title, h.startWaitText(it))
 		}
+	}
+	for _, it := range h.st.Items {
+		if w := h.quotaWaitText(it); w != "" {
+			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. It starts on its own once neither window is ahead of pace.\n\n", it.ID, it.Title, w)
+		}
+	}
+	if v := h.quotaView(); v.Unavailable != "" {
+		fmt.Fprintf(&b, "The quota-pace throttle is on, but the usage dashboard isn't available (%s), so nothing is held back.\n\n", v.Unavailable)
 	}
 	b.WriteString(h.waitInboxText())
 	if n := 0; true {

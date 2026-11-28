@@ -1,0 +1,2 @@
+{{define "quotaicon"}}<a class="quota" id="quota-icon" href="/projects#quota"{{if not .Quota.Throttled}} hidden{{end}} title="{{.Quota.Title}}" aria-label="{{.Quota.Title}}"><span aria-hidden="true">🪫</span></a>{{end}}
+{{define "quotanote"}}{{if .Quota.Unavailable}}<div class="flash err" id="quota-note">The quota-pace throttle is on, but the usage dashboard isn't available: {{.Quota.Unavailable}}. Nothing is held back until it is. <a href="/projects#quota">Settings</a></div>{{end}}{{end}}

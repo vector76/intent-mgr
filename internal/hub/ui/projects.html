@@ -40,6 +40,20 @@
   <select name="steward"><option value="">{{if .StewardOn}}on{{else}}off{{end}} (unchanged)</option><option value="on">on</option><option value="off">off</option></select>
   <div class="row"><button class="primary">Save</button></div>
 </form>
+<h2 id="quota">Quota-pace throttle</h2>
+<form method="post" action="/ui/quota" class="card">
+  <input type="hidden" name="back" value="/projects">
+  <p>{{if .Quota.On}}<span class="st done">on</span>{{else}}<span class="st">off</span>{{end}}
+  {{if .Quota.Throttled}}<strong>New worker runs wait now:</strong> {{.Quota.Reason}}.
+  {{else if .Quota.Unavailable}}The usage dashboard isn't available ({{.Quota.Unavailable}}), so nothing is held back.
+  {{else if .Quota.On}}Neither window is ahead of pace: nothing is held back.{{end}}</p>
+  <p class="meta">When it is on and the usage dashboard reports the 5-hour session or the weekly window ahead of a steady pace, work items that would start wait, and start on their own once neither window is ahead. Runs already going carry on, and the steward's turns are never held back. If the dashboard can't be reached, or reports no measurement, nothing is held back.</p>
+  <label>Hold back new worker runs while quota use is ahead of pace</label>
+  <select name="quota_throttle"><option value="">{{if .Quota.On}}on{{else}}off{{end}} (unchanged)</option><option value="on">on</option><option value="off">off</option></select>
+  <label>The usage dashboard's address (now {{.QuotaURL}}; "default" goes back to {{.QuotaDefaultURL}}). The hub asks its /slack.</label>
+  <input type="text" name="quota_url" placeholder="{{.QuotaURL}}">
+  <div class="row"><button class="primary">Save</button></div>
+</form>
 <h2 id="guard">Command guard</h2>
 <form method="post" action="/ui/guard" class="card">
   <input type="hidden" name="back" value="/projects">

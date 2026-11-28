@@ -1,6 +1,6 @@
 {{template "top" .}}
 <h1>Inbox</h1>
-{{if not (or .Questions .Held .Proposed .Blocked .Deadlocks .Waiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
+{{if not (or .Questions .Held .Proposed .Blocked .Deadlocks .Waiting .QuotaWaiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
 
 {{range .Questions}}
 <div class="card ask">
@@ -57,6 +57,13 @@
 </div>
 {{end}}
 
+{{range .QuotaWaiting}}
+<div class="card">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
+  <div class="text">It waits because {{.QuotaWait}}. It starts on its own once neither window is ahead of pace.</div>
+</div>
+{{end}}
+
 {{range .Proposed}}
 <div class="card">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
@@ -93,7 +100,7 @@
 <table>
 <tr><th>Item</th><th>Status</th><th>Title</th><th>Project</th><th>Worker</th><th></th></tr>
 {{range .Items}}
-<tr{{if .ArchivedAt}} class="archived"{{end}}><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
+<tr{{if .ArchivedAt}} class="archived"{{end}}><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{if .QuotaWait}} <span class="st waiting" title="It waits because {{.QuotaWait}}">quota ahead of pace</span>{{end}}{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
 <td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}
 {{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td><td>{{.ProjectName}}</td><td class="mono">{{.Worker}}</td>
 <td class="row-action">{{if .ArchivedAt}}<form method="post" action="/ui/items/{{.ID}}/unarchive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Unarchive</button></form>

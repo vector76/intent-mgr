@@ -103,6 +103,10 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .lock.locked { background:var(--ok); }
 /* A fixed dark red, the same in both themes (not the theme's error red, which is light in dark mode). */
 .lock.unlocked { background:#8a1f1f; }
+/* The low battery before the padlock: new worker runs wait because quota use is ahead of pace (R-S53C, quota.go). */
+.quota { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; background:var(--warnbg); border:1px solid var(--warn); box-sizing:border-box; margin-right:-12px; }
+.quota:hover { text-decoration:none; filter:brightness(1.1); }
+.quota[hidden] { display:none; }
 /* The robot at the right of the header: whether any Claude run is going on (R-N8PX). */
 .bot { position:relative; align-self:center; }
 .bot > button { display:inline-flex; align-items:center; gap:4px; border:1px solid transparent; background:transparent; padding:2px 6px; color:var(--muted); opacity:.6; }
@@ -130,12 +134,14 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects &amp; settings</a>
 <span class="theme" role="group" aria-label="Colour mode"><button type="button" data-theme-choice="light" aria-label="Light" title="Light"><span aria-hidden="true">☀️</span></button><button type="button" data-theme-choice="dark" aria-label="Dark" title="Dark"><span aria-hidden="true">🌙</span></button><button type="button" data-theme-choice="system" aria-label="Follow system" title="Follow system"><span aria-hidden="true">🖥️</span></button></span>
+{{template "quotaicon" .}}
 {{template "guardlock" .}}
 <span class="bot" id="bot"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Claude runs: checking" title=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="5.5"/><circle cx="12" cy="2.5" r="0.6" fill="currentColor"/><rect x="4" y="5.5" width="16" height="12" rx="3"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/><line x1="9" y1="14.5" x2="15" y2="14.5"/><line x1="2" y1="10" x2="2" y2="13"/><line x1="22" y1="10" x2="22" y2="13"/><line x1="8" y1="17.5" x2="8" y2="21"/><line x1="16" y1="17.5" x2="16" y2="21"/></svg><span class="n"></span></button><span class="pop"><span class="line">Checking whether anything is running…</span></span></span>
 </header>
 <main id="main">
 {{if .Msg}}<div class="flash ok">{{.Msg}}</div>{{end}}
 {{if .Err}}<div class="flash err">{{.Err}}</div>{{end}}
+{{template "quotanote" .}}
 {{end}}
 
 {{define "bottom"}}
@@ -260,6 +266,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       pop.appendChild(us);
     }
     if (a.queued) pop.appendChild(el("div", "meta", a.queued + " ready, waiting for a worker slot."));
+    if (a.throttled) pop.appendChild(el("div", "meta", a.throttled + " ready, held back: quota use is ahead of pace."));
     if (a.stop) pop.appendChild(el("div", "meta", a.stop));
   };
 })();
@@ -323,10 +330,21 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   // The same answer carries what is running, for the robot in the header; the header isn't
   // replaced by the refresh, and this runs even while the refresh waits for typing.
   var seen = null;
+  // The low battery in the header (R-S53C): shown only while quota use ahead of pace holds new
+  // worker runs back, its tooltip saying which window is ahead and by how much.
+  function showQuota(q) {
+    var i = document.getElementById("quota-icon");
+    if (!i) return;
+    var on = !!(q && q.throttled);
+    i.hidden = !on;
+    i.title = on ? q.title : "";
+    i.setAttribute("aria-label", on ? q.title : "");
+  }
   function poll() {
     if (document.hidden) return;
     fetch("/ui/version", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (d) {
       if (window.imgrShowActivity) window.imgrShowActivity(d.activity);
+      showQuota(d.quota);
       if (seen !== null && d.version !== seen) refresh();
       seen = d.version;
     }).catch(function () { if (window.imgrShowActivity) window.imgrShowActivity(null); });

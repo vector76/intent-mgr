@@ -30,10 +30,12 @@ type Activity struct {
 	// slot, and stewards with a turn queued and none running.
 	Soon []string `json:"soon"`
 	// Queued counts ready items with no free slot: they start when a running worker ends.
-	Queued int    `json:"queued"`
-	Safe   bool   `json:"safe"`
-	Line   string `json:"line"` // "Safe to restart: nothing is running" or "Not safe: N running"
-	Stop   string `json:"stop"` // what stopping the hub does to live runs (checked for W-H3TW)
+	Queued int `json:"queued"`
+	// Throttled counts ready items held back because quota use is ahead of pace (quota.go).
+	Throttled int    `json:"throttled"`
+	Safe      bool   `json:"safe"`
+	Line      string `json:"line"` // "Safe to restart: nothing is running" or "Not safe: N running"
+	Stop      string `json:"stop"` // what stopping the hub does to live runs (checked for W-H3TW)
 }
 
 // stopNote says what happens to live runs when the hub stops. Ctrl+C and a closed window
@@ -77,11 +79,14 @@ func (h *Hub) activity(at time.Time) Activity {
 		return a.Running[i].Run < a.Running[j].Run
 	})
 	free := h.cfg.MaxWorkers - h.workerRuns()
+	held := h.quotaHolds()
 	for _, it := range h.st.Items {
 		if it.Status != StReady {
 			continue
 		}
-		if free > 0 {
+		if held {
+			a.Throttled++
+		} else if free > 0 {
 			a.Soon = append(a.Soon, fmt.Sprintf("worker for %s: %s", it.ID, it.Title))
 			free--
 		} else {
@@ -139,6 +144,9 @@ func (h *Hub) StatusText() string {
 	}
 	if a.Queued > 0 {
 		fmt.Fprintf(&b, "\n%d ready, waiting for a worker slot.\n", a.Queued)
+	}
+	if a.Throttled > 0 {
+		fmt.Fprintf(&b, "\n%d ready, held back: quota use is ahead of pace.\n", a.Throttled)
 	}
 	if a.Stop != "" {
 		b.WriteString("\n" + a.Stop + "\n")
