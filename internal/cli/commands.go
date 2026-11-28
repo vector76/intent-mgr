@@ -14,6 +14,8 @@ type Flag struct {
 	List            bool // comma-separated values sent as a list
 	FromFile        bool // the value is a path; the file's text is sent
 	Repeat          bool // may be given more than once; sent as a list
+	Image           bool // with Repeat: each value is an image file, sent as a data URL
+	NoText          bool // when given, the command's text may be left out
 }
 
 // JSONKey is the field a flag fills in the request body.
@@ -75,15 +77,32 @@ var Commands = []Command{
 	{Name: "propose-followup", Role: "worker", Summary: "Propose a follow-up work item.",
 		Method: "POST", Path: "/v1/followups", Positional: "[BODY]", TextField: "body",
 		Flags: []Flag{{Name: "title", Arg: "TITLE", Required: true, Desc: "short title"}}},
+	{Name: "expect", Role: "worker", Summary: "Record the files you expect to touch: your first step, before you change or reserve anything.",
+		Method: "POST", Path: "/v1/expected", Positional: "PATH...", ListField: "paths", ListRequired: true,
+		Notes: "Paths are relative to the project root. The first time, read the code and list every file you expect\n" +
+			"to change: that is your estimate, and imgr reserve is refused until you have one. If another work item\n" +
+			"expects or holds one of them, or someone has reserved it, you are told to end your turn: your item waits\n" +
+			"to start, and you are started again in this session, estimate kept, when that work has ended.\n" +
+			"Later, run it again for a file outside your estimate. If no one else expects or holds it, it is added and\n" +
+			"you go on; otherwise you are told to end your turn, and your item waits for it as blocked, or is held\n" +
+			"for the owner if waiting would deadlock."},
 	{Name: "reserve", Role: "worker", Summary: "Reserve files you are about to change, so other workers know.",
 		Method: "POST", Path: "/v1/reservations", Positional: "PATH...", ListField: "paths", ListRequired: true,
 		Flags: []Flag{{Name: "reason", Arg: "TEXT", Desc: "what you are changing them for"}},
-		Notes: "Paths are relative to the project root. A reservation is advisory: if a file is already\n" +
-			"held by someone else, you are told who holds it; leave it alone unless the work item says otherwise.\n" +
-			"Your reservations are released when your work item ends."},
+		Notes: "Paths are relative to the project root, and must be in your estimate (imgr expect) first.\n" +
+			"A reservation is advisory: if a file is already held by someone else, you are told who holds it;\n" +
+			"leave it alone unless the work item says otherwise.\n" +
+			"Your reservations and expected files are released when your work item ends."},
 	{Name: "unreserve", Role: "worker", Summary: "Release files you reserved and no longer need.",
 		Method: "POST", Path: "/v1/reservations/release", Positional: "PATH...", ListField: "paths", ListRequired: true},
-	{Name: "reservations", Role: "owner,worker,steward", Summary: "List who holds which files.",
+	{Name: "wait", Role: "worker", Summary: "Say you can't go on without files another worker holds; you are resumed when they are released.",
+		Method: "POST", Path: "/v1/waits", Positional: "PATH...", ListField: "paths", ListRequired: true,
+		Flags: []Flag{{Name: "reason", Arg: "TEXT", Desc: "what you need them for"}},
+		Notes: "Use it when imgr reserve says a file you need is held by someone else and your work can't go on\n" +
+			"without it. Your work item shows as blocked, naming who holds each file. Then end your turn, without\n" +
+			"a report: when every file is released, it is reserved for you and you are started again.\n" +
+			"A file nobody holds is simply reserved for you."},
+	{Name: "reservations", Role: "owner,worker,steward", Summary: "List who holds which files, and which files work items expect.",
 		Method: "GET", Path: "/v1/reservations"},
 	{Name: "claim", Role: "worker", Summary: "Claim your work item (already done for you when you were started).",
 		Method: "POST", Path: "/v1/claim"},
@@ -127,11 +146,32 @@ var Commands = []Command{
 	// --- for the owner -----------------------------------------------------------------
 	{Name: "chat", Role: "owner", Summary: "Talk to a project's steward; waits for its reply.",
 		Method: "POST", Path: "/v1/chat", Positional: "[TEXT]", TextField: "text",
-		Flags: []Flag{{Name: "project", Arg: "NAME", Required: true, Desc: "the project whose steward you talk to"}},
+		Flags: []Flag{{Name: "project", Arg: "NAME", Required: true, Desc: "the project whose steward you talk to"},
+			{Name: "image", Arg: "FILE", Key: "images", Repeat: true, Image: true,
+				Desc: "attach an image (PNG, JPEG, GIF or WebP, up to 10 MB each, 4 per message); give it again for more"},
+			{Name: "new", Bool: true, NoText: true,
+				Desc: "start a new chat first: the steward starts in a new session, and the current chat moves to the past chats"},
+			{Name: "resume", Arg: "CHAT", NoText: true,
+				Desc: "make a past chat (chat-n, from 'imgr chats PROJECT') current again first, resuming its session"}},
 		Notes: "Your words are kept exactly; the steward records the ones that are intent.\n" +
-			"The reply also shows in 'imgr chat-log PROJECT' and in the UI."},
-	{Name: "chat-log", Role: "owner", Summary: "Show the end of a project's chat with its steward.",
+			"The reply also shows in 'imgr chat-log PROJECT' and in the UI.\n" +
+			"With --new or --resume the text may be left out: the chat is switched and nothing is sent.\n" +
+			"Neither is possible while the steward's turn is running."},
+	{Name: "chat-log", Role: "owner", Summary: "Show the end of a project's current chat with its steward.",
 		Method: "GET", Path: "/v1/projects/{id}/chat", Positional: "PROJECT", IDParam: true},
+	{Name: "chats", Role: "owner,steward", Summary: "List a project's chats with its steward: the current one and the past ones.",
+		Method: "GET", Path: "/v1/projects/{id}/chats", NoIDPath: "/v1/chats", Positional: "[PROJECT]", IDParam: true,
+		Notes: "Each chat with when it started and how many messages it has. The owner names the project;\n" +
+			"the steward leaves it out and gets its own project's chats (it can't read another project's)."},
+	{Name: "chat-show", Role: "owner,steward", Summary: "Show every message of one chat, current or past.",
+		Method: "GET", Path: "/v1/chats/{id}", Positional: "CHAT", IDParam: true,
+		Notes: "Both sides of the chat, each message with its ID and time. The steward can read only its own project's chats."},
+	{Name: "chat-search", Role: "owner,steward", Summary: "Search a project's chats, current and past, for messages with these words.",
+		Method: "GET", Path: "/v1/chat-search", Positional: "WORDS...", ListField: "words", ListRequired: true,
+		Flags: []Flag{{Name: "project", Arg: "NAME", Desc: "the project whose chats to search (the owner must give it; the steward searches its own)"}},
+		Notes: "A message matches when it has every word, in any case; quote words to search for them as one phrase.\n" +
+			"Each match is listed with its chat, message ID, time and a short excerpt; read the whole chat with\n" +
+			"imgr chat-show CHAT. The steward can search only its own project's chats."},
 	{Name: "chat-reply", Role: "owner", Summary: "Show the steward's reply to one of your messages, once it has come.",
 		Method: "GET", Path: "/v1/chat/{id}/reply", Positional: "MESSAGE", IDParam: true},
 	{Name: "add-project", Role: "owner", Summary: "Register a project folder with the hub.",
@@ -144,21 +184,26 @@ var Commands = []Command{
 			{Name: "retain-days", Arg: "DAYS", Key: "retain_days", Desc: "how many days after it ends a work item is deleted from the hub"},
 			{Name: "steward-model", Arg: "MODEL", Key: "steward_model", Desc: "the steward's model (one that supports auto mode); 'default' for opus"},
 			{Name: "steward", Arg: "on|off", Desc: "whether workers' questions and follow-ups go to the steward (your chat messages always do)"},
+			{Name: "guard", Arg: "on|off", Desc: "the command guard, for every project and every agent, running ones from their next command"},
 		},
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +
-			"confirmed are kept until you confirm or overturn them."},
+			"confirmed are kept until you confirm or overturn them.\n" +
+			"With the guard off, no agent's shell commands are checked; auto mode still applies. Each change is\n" +
+			"kept in the hub's history. Only the owner can change it."},
 	{Name: "project-settings", Role: "owner", Summary: "Show one project's settings, or change them.",
 		Method: "POST", Path: "/v1/projects/{id}/settings", Positional: "PROJECT", IDParam: true,
 		Flags: []Flag{
 			{Name: "commit-per-item", Arg: "on|off", Key: "commit_per_item", Desc: "whether each work item is committed when it is done (on by default)"},
 		},
 		Notes: "With commit per item off, done items wait as done but not committed; commit them together with\n" +
-			"imgr commit-done PROJECT. Each project has its own setting."},
-	{Name: "commit-done", Role: "owner", Summary: "Commit a project's done work items that aren't committed, together in one commit.",
+			"imgr commit-done PROJECT, which also commits by hand at any time. Each project has its own setting."},
+	{Name: "commit-done", Role: "owner", Summary: "Commit everything uncommitted in a project's folder in one commit: done items waiting, and changes nobody committed.",
 		Method: "POST", Path: "/v1/projects/{id}/commit-done", Positional: "PROJECT", IDParam: true,
-		Notes: "Starts a commit task: a worker that works out every session that contributed and lists them,\n" +
-			"with every work item, in the commit's message. For projects with commit per item off."},
+		Notes: "Starts a commit task: a worker that commits every uncommitted change in the project's folder, leaving out\n" +
+			"files work items still going hold and the parts of files they changed, and lists every work item and every\n" +
+			"session that contributed in the commit's message. Works whether commit per item is on or off, and when no\n" +
+			"done items are waiting. With nothing to commit, it says so and starts no task."},
 	{Name: "projects", Role: "owner", Summary: "List the projects.", Method: "GET", Path: "/v1/projects"},
 	{Name: "add", Role: "owner", Summary: "Add a work item: a goal, its acceptance checks and the requirements it cites.",
 		Method: "POST", Path: "/v1/items", Positional: "[GOAL]", TextField: "goal",
@@ -171,7 +216,8 @@ var Commands = []Command{
 			{Name: "model", Arg: "MODEL", Desc: "model for the worker (default: the hub's)"},
 			{Name: "approve", Bool: true, Desc: "approve the acceptance checks now, so work can start"},
 		}},
-	{Name: "items", Role: "owner,steward", Summary: "List the work items.", Method: "GET", Path: "/v1/items"},
+	{Name: "items", Role: "owner,steward", Summary: "List the work items; archived ones only with --archived.", Method: "GET", Path: "/v1/items",
+		Flags: []Flag{{Name: "archived", Bool: true, Desc: "list archived items too, marked as archived"}}},
 	{Name: "show", Role: "owner,steward", Summary: "Show one work item: its checks, runs, questions, decisions and report.",
 		Method: "GET", Path: "/v1/items/{id}", Positional: "ITEM", IDParam: true},
 	{Name: "approve", Role: "owner", Summary: "Approve a work item's acceptance checks; work starts when a slot is free.",
@@ -181,12 +227,31 @@ var Commands = []Command{
 		Notes: "Use a model that supports auto mode; 'default' goes back to the hub's model."},
 	{Name: "stop", Role: "owner", Summary: "Stop a work item for good; its worker ends and its reservations are released.",
 		Method: "POST", Path: "/v1/items/{id}/stop", Positional: "ITEM", IDParam: true},
+	{Name: "archive", Role: "owner", Summary: "Archive ended work items, so the lists leave them out.",
+		Method: "POST", Path: "/v1/archive", Positional: "[ITEM...]", ListField: "items",
+		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped or failed)"}},
+		Notes: "Only an item that has ended can be archived. Nothing else about it changes: its report, history,\n" +
+			"runs and decisions stay, and 'imgr show ITEM' still shows it. 'imgr items --archived' lists archived\n" +
+			"items; 'imgr unarchive ITEM' lists one again. Archived items are still deleted from the hub when the\n" +
+			"retention time after they ended has passed (imgr settings --retain-days)."},
+	{Name: "unarchive", Role: "owner", Summary: "Unarchive a work item, so the lists show it again.",
+		Method: "POST", Path: "/v1/items/{id}/unarchive", Positional: "ITEM", IDParam: true},
+	{Name: "status", Role: "owner,steward", Summary: "Show whether any Claude run is going on, which, and whether the hub is safe to restart.",
+		Method: "GET", Path: "/v1/status",
+		Notes: "Counts every live claude process the hub started: workers' runs and the steward's turns.\n" +
+			"Also lists what is about to start (a ready item with a free slot, a queued steward turn)."},
 	{Name: "inbox", Role: "owner,steward", Summary: "Show what is waiting for you: questions and held work items.",
 		Method: "GET", Path: "/v1/inbox"},
 	{Name: "answer", Role: "owner", Summary: "Answer a worker's question. Your words are recorded as intent, then given to the worker.",
 		Method: "POST", Path: "/v1/questions/{id}/answer", Positional: "QUESTION [ANSWER]", IDParam: true, TextField: "answer"},
 	{Name: "reply", Role: "owner", Summary: "Reply to a held work item; your words are recorded as intent and the worker resumes.",
 		Method: "POST", Path: "/v1/items/{id}/reply", Positional: "ITEM [TEXT]", IDParam: true, TextField: "text"},
+	{Name: "continue", Role: "owner", Summary: "Let a held work item go on with no new instructions; nothing is recorded as intent.",
+		Method: "POST", Path: "/v1/items/{id}/continue", Positional: "ITEM", IDParam: true,
+		Notes: "The worker resumes in the same session, told that you let it carry on and why it was held.\n" +
+			"Nothing is recorded as intent or committed, and the steward isn't told; the item's history says you let it continue.\n" +
+			"After a guard block or a refusal, the block still stands. A held item with a question waiting is\n" +
+			"refused: answer the question instead (imgr answer). To say how to go on, use imgr reply."},
 	{Name: "digest", Role: "owner", Summary: "Show the decisions workers made on your behalf, not yet confirmed.",
 		Method: "GET", Path: "/v1/digest"},
 	{Name: "confirm", Role: "owner", Summary: "Confirm a decision a worker made on your behalf.",
@@ -195,7 +260,7 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/decisions/{id}/overturn", Positional: "DECISION [TEXT]", IDParam: true, TextField: "text"},
 	{Name: "run", Role: "owner", Summary: "Show one run of a worker: outcome, refusals and what it said.",
 		Method: "GET", Path: "/v1/runs/{id}", Positional: "RUN", IDParam: true},
-	{Name: "release", Role: "owner", Summary: "Release every reservation a worker holds.",
+	{Name: "release", Role: "owner", Summary: "Release every reservation a worker holds, and drop its work item's expected files.",
 		Method: "POST", Path: "/v1/workers/{id}/release", Positional: "WORKER", IDParam: true},
 }
 

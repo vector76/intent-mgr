@@ -1,10 +1,15 @@
 package hub
 
 import (
+	"bytes"
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -22,6 +27,10 @@ var uiFiles embed.FS
 var uiTmpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"short": func(s string, n int) string { return oneLine(s, n) },
 	"md":    renderMarkdown,
+	// Long text shortened behind "Show all", and an item's hold reason with its full text (expand.go, R-8T7F).
+	"expand":   func(key, full string) template.HTML { return expandable(key, full, "") },
+	"holdText": holdText,
+	"label":    statusLabel,
 	"when": func(s string) string {
 		t, err := time.Parse(time.RFC3339, s)
 		if err != nil {
@@ -40,7 +49,13 @@ type uiItem struct {
 	Item
 	ProjectName string
 	Unconfirmed int
-	CommitText  string // where its commit stands (commit.go)
+	WaitsFor    []WaitView    // the files it waits for, with who holds each (wait.go)
+	Deadlock    string        // the cycle of waits it is in, if any
+	NeedsOwner  bool          // a file it waits for is held by an item that waits for the owner
+	Reserved    []Reservation // the files its worker has reserved
+	StartWait   string        // what it waits for before it starts, when it is waiting to start (expect.go)
+	IsEnded     bool          // done, stopped, failed or otherwise ended: it can be archived (R-QQZ1)
+	CommitText  string        // where its commit stands (commit.go)
 }
 
 // uncommittedGroup is one project's done items that aren't committed, and the commit task
@@ -61,8 +76,13 @@ type page struct {
 	Active          string
 	Questions       []uiQuestion
 	Held, Proposed  []uiItem
+	Blocked         []uiItem // blocked on a file held by an item that waits for the owner
+	Waiting         []uiItem // waiting to start: their expected files overlap other work (expect.go)
+	Deadlocks       []string // cycles of waits, named (wait.go)
 	Items           []uiItem
 	Uncommitted     []uncommittedGroup // per project: done items waiting to be committed by hand (commit.go)
+	EndedUnarchived int                // ended items not yet archived: what "Archive all ended" would take (R-QQZ1)
+	ArchivedCount   int                // archived items, listed only when "Show archived" is ticked
 	Projects        []Project
 	Digest          []uiDecision
 	Item            *uiItem
@@ -77,6 +97,11 @@ type page struct {
 	Reservations    []Reservation
 	ChatProject     *Project
 	ChatMsgs        []ChatMessage
+	ChatCur         *StewardChat  // the chat shown: the current one, or a past one opened read-only
+	ChatPast        bool          // the chat shown is a past one
+	ChatShown       int           // how many of the shown chat's messages are on the page
+	ChatTotal       int           // how many it has
+	ChatList        []chatSummary // the project's chats, newest first
 	StewardBusy     bool
 	StewardQueued   int
 	StewardModel    string
@@ -85,6 +110,12 @@ type page struct {
 	DigestCount     int
 	ServeModel      string
 	RetainDays      int
+	GuardOff        bool                        // every page says so (I-DYV8)
+	GuardSince      string                      // when it was last switched
+	GuardMissing    string                      // why the guard can't be installed, if it can't
+	GuardHistory    []Event                     // each change of the switch
+	CommitTasks     map[string]uncommittedGroup // per project name: its commit task going and done items waiting (commit.go, R-8HK1)
+	DataDir         string
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
@@ -93,15 +124,25 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /projects", h.uiPage("projects"))
 	mux.HandleFunc("GET /chat", h.uiPage("chat"))
 	mux.HandleFunc("GET /chat/{id}", h.uiPage("chat"))
+	mux.HandleFunc("GET /chat/{id}/{chat}", h.uiPage("chat")) // a past chat, read-only
 	mux.HandleFunc("GET /items/{id}", h.uiPage("item"))
 	mux.HandleFunc("GET /runs/{id}", h.uiPage("run"))
 	mux.HandleFunc("GET /ui/version", h.uiVersion)
 	mux.HandleFunc("GET /ui/runs/{id}/lines", h.uiRunLines)
 
 	post := func(path string, do func(r *http.Request) (string, error)) {
+		limit := int64(uiFormMax)
+		if path == "/ui/chat" {
+			limit += int64(maxChatImages) * (maxChatImageBytes + 64<<10)
+		}
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
-			_ = r.ParseForm()
-			msg, err := do(r)
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			msg, err := "", r.ParseForm()
+			if err != nil {
+				err = bodyRefusal(err)
+			} else {
+				msg, err = do(r)
+			}
 			back := r.FormValue("back")
 			if strings.HasPrefix(back, "/chat") && err == nil {
 				http.Redirect(w, r, back, http.StatusSeeOther) // the message itself shows; no banner
@@ -123,13 +164,30 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 		return h.AddProject(r.FormValue("path"), r.FormValue("name"))
 	})
 	post("/ui/settings", func(r *http.Request) (string, error) {
-		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"))
+		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"), "")
 	})
-	post("/ui/projects/{id}/commit-done", func(r *http.Request) (string, error) { return h.CommitDone(r.PathValue("id")) })
 	post("/ui/projects/{id}/commit-per-item", func(r *http.Request) (string, error) {
 		return h.SetCommitPerItem(r.PathValue("id"), r.FormValue("commit_per_item"))
 	})
-	post("/ui/chat", func(r *http.Request) (string, error) { return h.Chat(r.FormValue("project"), formText(r, "text")) })
+	post("/ui/projects/{id}/commit-done", func(r *http.Request) (string, error) { return h.CommitDone(r.PathValue("id")) })
+	post("/ui/guard", func(r *http.Request) (string, error) {
+		if err := h.uiOwner(r.FormValue("token")); err != nil {
+			return "", err
+		}
+		return h.ChangeSettings("", "", "", "", r.FormValue("guard"))
+	})
+	mux.HandleFunc("GET /chat-images/{id}/{file}", h.serveChatImage)
+	post("/ui/chat/new", func(r *http.Request) (string, error) { return h.NewChat(r.FormValue("project")) })
+	post("/ui/chat/resume", func(r *http.Request) (string, error) {
+		return h.ResumeChat(r.FormValue("project"), r.FormValue("chat"))
+	})
+	post("/ui/chat", func(r *http.Request) (string, error) {
+		ups, err := formImages(r)
+		if err != nil {
+			return "", err
+		}
+		return h.Chat(r.FormValue("project"), formText(r, "text"), ups...)
+	})
 	post("/ui/items", func(r *http.Request) (string, error) {
 		var cites []string
 		for _, c := range strings.FieldsFunc(r.FormValue("cites"), func(c rune) bool { return c == ',' || c == ' ' }) {
@@ -140,10 +198,19 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	})
 	post("/ui/items/{id}/approve", func(r *http.Request) (string, error) { return h.Approve(r.PathValue("id")) })
 	post("/ui/items/{id}/stop", func(r *http.Request) (string, error) { return h.StopItem(r.PathValue("id")) })
+	post("/ui/items/{id}/archive", func(r *http.Request) (string, error) { return h.Archive([]string{r.PathValue("id")}) })
+	post("/ui/items/{id}/unarchive", func(r *http.Request) (string, error) { return h.Unarchive(r.PathValue("id")) })
+	post("/ui/archive-ended", func(r *http.Request) (string, error) { return h.ArchiveAllEnded() })
 	post("/ui/items/{id}/model", func(r *http.Request) (string, error) {
 		return h.SetItemModel(r.PathValue("id"), r.FormValue("model"))
 	})
 	post("/ui/items/{id}/reply", func(r *http.Request) (string, error) { return h.Reply(r.PathValue("id"), formText(r, "text")) })
+	post("/ui/items/{id}/continue", func(r *http.Request) (string, error) {
+		if err := h.uiOwner(r.FormValue("token")); err != nil {
+			return "", err
+		}
+		return h.Continue(r.PathValue("id"))
+	})
 	post("/ui/questions/{id}/answer", func(r *http.Request) (string, error) {
 		return h.Answer(r.PathValue("id"), formText(r, "answer"))
 	})
@@ -154,6 +221,95 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/workers/{id}/release", func(r *http.Request) (string, error) { return h.ReleaseWorker(r.PathValue("id")) })
 }
 
+// uiOwner checks that a form carries the owner's token, for what only the owner may do: the
+// UI's forms run in the hub without the API's token check, and an agent on this machine can
+// post them too (R-T91M).
+func (h *Hub) uiOwner(tok string) error {
+	tok = strings.TrimSpace(tok)
+	if tok != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(h.ownerToken)) == 1 {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	switch {
+	case tok == "":
+		return refuse(403, "only the owner can do that: give your token (the \"token\" in hub.json in the hub's data folder)")
+	case h.st.workerByToken(tok) != nil:
+		return refuse(403, "only the owner can do that, and that is a worker's token")
+	case h.st.stewardByToken(tok) != nil:
+		return refuse(403, "only the owner can do that, and that is the steward's token")
+	}
+	return refuse(403, "only the owner can do that, and that isn't the owner's token (it changes each time the hub starts)")
+}
+
+// uiFormMax is the most a UI form's body may carry, besides the chat's images.
+const uiFormMax = 1 << 20
+
+// bodyRefusal is the refusal for a form body that couldn't be read.
+func bodyRefusal(err error) error {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		return refuse(413, "the form is too large (at most %d MB)", tooBig.Limit>>20)
+	}
+	return refuse(400, "the form could not be read: %v", err)
+}
+
+// formImages are the images the chat form posts as files ("image"), in a multipart request.
+// It reads the form part by part, so a message with too many images is refused at the first
+// one over the limit, without the rest read into memory; the form's other fields are put in
+// r.Form for FormValue. The sizes and types are checked by Chat.
+func formImages(r *http.Request) ([]ImageUpload, error) {
+	mr, err := r.MultipartReader()
+	if err == http.ErrNotMultipart {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, refuse(400, "the images could not be read: %v", err)
+	}
+	if r.Form == nil {
+		r.Form = url.Values{}
+	}
+	if r.PostForm == nil {
+		r.PostForm = url.Values{}
+	}
+	var ups []ImageUpload
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, bodyRefusal(err)
+		}
+		name := part.FormName()
+		switch {
+		case part.FileName() == "":
+			data, err := io.ReadAll(io.LimitReader(part, uiFormMax+1))
+			if err != nil {
+				return nil, bodyRefusal(err)
+			}
+			if len(data) > uiFormMax {
+				return nil, refuse(413, "the form's %s is too large (at most %d MB)", name, uiFormMax>>20)
+			}
+			r.Form.Add(name, string(data))
+			r.PostForm.Add(name, string(data))
+		case name != "image":
+			// not a field the chat takes; the reader skips it
+		case len(ups) == maxChatImages:
+			return nil, refuse(400, "a message can carry at most %d images; this one has more", maxChatImages)
+		default:
+			data, err := io.ReadAll(io.LimitReader(part, maxChatImageBytes+1))
+			if err != nil {
+				return nil, bodyRefusal(err)
+			}
+			ups = append(ups, ImageUpload{Name: part.FileName(), Data: data})
+		}
+		part.Close()
+	}
+	r.MultipartForm = &multipart.Form{Value: r.PostForm}
+	return ups, nil
+}
+
 // formText is a textarea's words as typed, with the browser's CRLF line endings made LF,
 // the same as the client does, so both record the same text.
 func formText(r *http.Request, k string) string {
@@ -162,14 +318,21 @@ func formText(r *http.Request, k string) string {
 
 func (h *Hub) uiPage(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p, ok := h.buildPage(name, r.PathValue("id"))
+		id := r.PathValue("id")
+		if c := r.PathValue("chat"); c != "" {
+			id += "/" + c
+		}
+		p, ok := h.buildPage(name, id)
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
 		p.Msg, p.Err, p.Active = r.URL.Query().Get("msg"), r.URL.Query().Get("err"), name
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := uiTmpl.ExecuteTemplate(w, name+".html", p); err != nil {
+		var buf bytes.Buffer
+		err := uiTmpl.ExecuteTemplate(&buf, name+".html", p)
+		w.Write(buf.Bytes())
+		if err != nil {
 			fmt.Fprintf(w, "<pre>template error: %s</pre>", template.HTMLEscapeString(err.Error()))
 		}
 	}
@@ -179,12 +342,23 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
-		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff}
+		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
+		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing, DataDir: h.cfg.Dir}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}
 	mkItem := func(it *Item) uiItem {
-		ui := uiItem{Item: *it, Unconfirmed: h.unconfirmed(it.ID), CommitText: strings.TrimSpace(h.commitText(it))}
+		ui := uiItem{Item: *it, Unconfirmed: h.unconfirmed(it.ID), WaitsFor: h.waitViews(it), Reserved: h.reservedOf(it), IsEnded: it.Ended(),
+			CommitText: strings.TrimSpace(h.commitText(it))}
+		if it.Status == StWaiting {
+			ui.StartWait = h.startWaitText(it)
+		}
+		if c := h.deadlockOf(it.ID); c != nil {
+			ui.Deadlock = h.cycleText(c)
+		}
+		for _, v := range ui.WaitsFor {
+			ui.NeedsOwner = ui.NeedsOwner || v.NeedsOwner
+		}
 		if pr := h.st.project(it.Project); pr != nil {
 			ui.ProjectName = pr.Name
 		}
@@ -197,6 +371,9 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	}
 	for _, r := range h.st.Reservations {
 		p.Reservations = append(p.Reservations, *r)
+	}
+	for _, c := range h.deadlocks() {
+		p.Deadlocks = append(p.Deadlocks, h.cycleText(c))
 	}
 	switch name {
 	case "home":
@@ -212,8 +389,19 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 				p.Held = append(p.Held, mkItem(it))
 			case StProposed:
 				p.Proposed = append(p.Proposed, mkItem(it))
+			case StWaiting:
+				p.Waiting = append(p.Waiting, mkItem(it))
+			}
+			if ui := mkItem(it); !it.Ended() && ui.NeedsOwner && ui.Deadlock == "" {
+				p.Blocked = append(p.Blocked, ui)
 			}
 			p.Items = append(p.Items, mkItem(it))
+			switch {
+			case it.ArchivedAt != "":
+				p.ArchivedCount++
+			case it.Ended():
+				p.EndedUnarchived++
+			}
 		}
 		for _, d := range h.st.Decisions {
 			if d.Status == "unconfirmed" {
@@ -245,9 +433,22 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		}
 	case "projects":
 		p.Title = "Projects"
+		p.GuardHistory = h.guardHistory()
+		p.CommitTasks = map[string]uncommittedGroup{}
+		for _, pr := range h.st.Projects {
+			g := uncommittedGroup{Project: pr.Name}
+			for _, it := range h.uncommitted(pr.ID) {
+				g.Items = append(g.Items, it.ID)
+			}
+			if t := h.commitTaskOf(pr.ID); t != nil {
+				g.Task = t.ID
+			}
+			p.CommitTasks[pr.Name] = g
+		}
 	case "chat":
 		p.Title = "Steward"
 		var pr *Project
+		id, chatID, _ := strings.Cut(id, "/")
 		if id != "" {
 			pr = h.st.project(id)
 			if pr == nil {
@@ -259,16 +460,34 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		if pr != nil {
 			pc := *pr
 			p.ChatProject, p.Title = &pc, "Steward of "+pr.Name
-			for _, m := range h.st.Chat {
-				if m.Project == pr.ID {
+			var cur *StewardChat
+			if s := h.st.steward(pr.ID); s != nil {
+				p.StewardBusy, p.StewardQueued = s.State == "running", len(s.Inbox)
+				cur = h.st.stewardChat(s.Chat)
+			}
+			shown := cur
+			if chatID != "" {
+				c := h.st.stewardChat(chatID)
+				if c == nil || c.Project != pr.ID {
+					return nil, false
+				}
+				shown, p.ChatPast = c, cur == nil || c.ID != cur.ID
+			}
+			if shown != nil {
+				sc := *shown
+				p.ChatCur = &sc
+				for _, m := range h.chatMessages(shown.ID) {
 					p.ChatMsgs = append(p.ChatMsgs, *m)
 				}
 			}
-			if len(p.ChatMsgs) > 200 {
+			p.ChatTotal = len(p.ChatMsgs)
+			if !p.ChatPast && len(p.ChatMsgs) > 200 { // a past chat opened shows all of it
 				p.ChatMsgs = p.ChatMsgs[len(p.ChatMsgs)-200:]
 			}
-			if s := h.st.steward(pr.ID); s != nil {
-				p.StewardBusy, p.StewardQueued = s.State == "running", len(s.Inbox)
+			p.ChatShown = len(p.ChatMsgs)
+			p.ChatList = h.chatSummaries(pr)
+			if p.ChatPast {
+				p.Title = shown.ID + ", a past chat with the steward of " + pr.Name
 			}
 		}
 	case "item":
@@ -318,14 +537,17 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	return p, true
 }
 
-// uiVersion tells a page whether anything changed since it last looked.
+// uiVersion tells a page whether anything changed since it last looked, and what is running
+// now for the header's robot (activity.go). Pages ask even while their refresh is paused for
+// typing, so the robot stays current.
 func (h *Hub) uiVersion(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	v := h.version
+	a := h.activity(time.Now())
 	h.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprintf(w, `{"version":%d}`, v)
+	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a})
 }
 
 // uiRunLines sends a run's readable lines from the index the page already has, and whether

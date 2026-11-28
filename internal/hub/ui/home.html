@@ -1,13 +1,13 @@
 {{template "top" .}}
 <h1>Inbox</h1>
-{{if not (or .Questions .Held .Proposed .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
+{{if not (or .Questions .Held .Proposed .Blocked .Deadlocks .Waiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
 
 {{range .Questions}}
 <div class="card ask">
   <div class="meta">{{.Q.ID}} from {{.Q.Worker}} on <a href="/items/{{.Q.Item}}">{{.Q.Item}}</a> ({{.Title}}), {{when .Q.AskedAt}}</div>
-  {{if .Q.Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Q.Restated}}</div><div class="meta">The worker's own words:</div><div class="md">{{md .Q.Text}}</div>
-  {{else}}<div class="md">{{md .Q.Text}}</div>{{end}}
-  {{if .Q.Recommendation}}<div class="meta">Recommends:</div><div class="md">{{md .Q.Recommendation}}</div>{{end}}
+  {{if .Q.Restated}}<div class="meta">The steward's restatement:</div>{{expand (print "restated-" .Q.ID) .Q.Restated}}<div class="meta">The worker's own words:</div>{{expand (print "q-" .Q.ID) .Q.Text}}
+  {{else}}{{expand (print "q-" .Q.ID) .Q.Text}}{{end}}
+  {{if .Q.Recommendation}}<div class="meta">Recommends:</div>{{expand (print "rec-" .Q.ID) .Q.Recommendation}}{{end}}
   {{if .Q.CaptureError}}<div class="flash err">Your answer is saved but was not recorded as intent: {{.Q.CaptureError}}. Answer again to retry.</div>{{end}}
   <form method="post" action="/ui/questions/{{.Q.ID}}/answer">
     <input type="hidden" name="back" value="/">
@@ -20,15 +20,40 @@
 {{range .Held}}
 <div class="card held">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is held</div>
-  <div class="text">{{.HoldReason}}</div>
+  {{holdText .Item}}
   <form method="post" action="/ui/items/{{.ID}}/reply">
     <input type="hidden" name="back" value="/">
     <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
     <div class="row"><button class="primary">Reply and resume</button></div>
   </form>
+  <form method="post" action="/ui/items/{{.ID}}/continue" class="row">
+    <input type="hidden" name="back" value="/">
+    <input type="password" name="token" placeholder="your owner token" autocomplete="current-password" title="The &quot;token&quot; in hub.json in the hub's data folder; only the owner can let an item continue"> <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
+  </form>
   <form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
     <input type="hidden" name="back" value="/"><button>Stop the item</button>
   </form>
+</div>
+{{end}}
+
+{{range .Deadlocks}}
+<div class="card held">
+  <div class="meta">Deadlock</div>
+  <div class="text">{{.}}. None of them can go on, and the hub doesn't break it. Decide which gives way: release a worker's files (imgr release WORKER) or stop one of the items.</div>
+</div>
+{{end}}
+
+{{range .Blocked}}
+<div class="card held">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is blocked</div>
+  {{range .WaitsFor}}<div class="text">{{.Text}}.</div>{{end}}
+</div>
+{{end}}
+
+{{range .Waiting}}
+<div class="card">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
+  <div class="text">It {{.StartWait}}. It starts on its own when that work has ended.</div>
 </div>
 {{end}}
 
@@ -59,18 +84,29 @@
 
 <h2>Work items</h2>
 {{if .Items}}
+<div class="row">
+  <label style="margin:0"><input type="checkbox" id="show-archived"> Show archived{{if .ArchivedCount}} ({{.ArchivedCount}}){{end}}</label>
+  {{if .EndedUnarchived}}<form method="post" action="/ui/archive-ended" class="inline" onsubmit="return confirm('Archive all {{.EndedUnarchived}} ended work item(s)?')">
+    <input type="hidden" name="back" value="/"><button>Archive all ended ({{.EndedUnarchived}})</button></form>{{end}}
+  <span class="meta">Archiving only hides an ended item here: archived or not, it is deleted from the hub {{.RetainDays}} days after it ends.</span>
+</div>
 <table>
-<tr><th>Item</th><th>Status</th><th>Title</th><th>Project</th><th>Worker</th></tr>
+<tr><th>Item</th><th>Status</th><th>Title</th><th>Project</th><th>Worker</th><th></th></tr>
 {{range .Items}}
-<tr><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{.Status}}</span>{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}</td>
-<td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}</td><td>{{.ProjectName}}</td><td class="mono">{{.Worker}}</td></tr>
+<tr{{if .ArchivedAt}} class="archived"{{end}}><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
+<td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}
+{{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td><td>{{.ProjectName}}</td><td class="mono">{{.Worker}}</td>
+<td class="row-action">{{if .ArchivedAt}}<form method="post" action="/ui/items/{{.ID}}/unarchive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Unarchive</button></form>
+{{else if .IsEnded}}<form method="post" action="/ui/items/{{.ID}}/archive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Archive</button></form>{{end}}</td></tr>
 {{end}}
 </table>
+{{if and .ArchivedCount (eq (len .Items) .ArchivedCount)}}<p class="meta no-archived-shown">Every work item is archived. Tick "Show archived" to list them.</p>{{end}}
 {{else}}<p class="meta">No work items yet.</p>{{end}}
 
-<h2>Add a work item</h2>
+<details id="add-item">
+<summary><h2>Add a work item</h2></summary>
 {{if .Projects}}
-<form method="post" action="/ui/items" class="card">
+<form method="post" action="/ui/items" class="card" id="add-item-form">
   <input type="hidden" name="back" value="/">
   <label>Project</label>
   <select name="project">{{range .Projects}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select>
@@ -83,6 +119,61 @@
   <div class="row"><button class="primary">Add</button></div>
 </form>
 {{else}}<p class="meta">Add a project first, on the <a href="/projects">Projects</a> page.</p>{{end}}
+</details>
+<style>
+/* The section opens and closes from its heading (R-24QZ); the heading looks like the page's others. */
+#add-item > summary { color:var(--fg); margin:28px 0 10px; }
+#add-item > summary h2 { display:inline; margin:0; }
+</style>
+<script>
+// The add-a-work-item section is collapsed until the owner opens it (R-24QZ). The page's live
+// refresh replaces its main part, so what the owner has opened, chosen or typed here is kept
+// and put back after each refresh. If adding is refused, the page comes back with the error:
+// the form is reopened with what was typed (kept for this tab only, from the submit).
+(function () {
+  var state = {open: false, fields: {}};
+  function form() { return document.getElementById("add-item-form"); }
+  function remember() {
+    var d = document.getElementById("add-item");
+    if (d) state.open = d.open;
+    var f = form();
+    if (!f) return;
+    for (var i = 0; i < f.elements.length; i++) {
+      var el = f.elements[i];
+      if (!el.name || el.type === "hidden") continue;
+      state.fields[el.name] = el.type === "checkbox" ? el.checked : el.value;
+    }
+  }
+  function restore() {
+    var d = document.getElementById("add-item");
+    if (d && state.open) d.open = true;
+    var f = form();
+    if (!f) return;
+    for (var i = 0; i < f.elements.length; i++) {
+      var el = f.elements[i];
+      if (!el.name || !(el.name in state.fields)) continue;
+      if (el.type === "checkbox") el.checked = state.fields[el.name]; else el.value = state.fields[el.name];
+    }
+  }
+  document.addEventListener("toggle", function (e) { if (e.target && e.target.id === "add-item") remember(); }, true);
+  document.addEventListener("input", function (e) { if (e.target && e.target.form === form()) remember(); }, true);
+  document.addEventListener("change", function (e) { if (e.target && e.target.form === form()) remember(); }, true);
+  document.addEventListener("submit", function (e) {
+    if (e.target !== form()) return;
+    remember();
+    try { sessionStorage.setItem("imgr-add-item", JSON.stringify(state)); } catch (x) {}
+  }, true);
+  window.onRefreshed = restore;
+  // Coming back from a submit: reopen with what was typed if it was refused; forget it either way.
+  var saved = null;
+  try { saved = sessionStorage.getItem("imgr-add-item"); sessionStorage.removeItem("imgr-add-item"); } catch (x) {}
+  if (saved && new URLSearchParams(location.search).has("err")) {
+    try { state = JSON.parse(saved); } catch (x) {}
+    state.open = true;
+    restore();
+  }
+})();
+</script>
 
 {{if .Reservations}}
 <h2>Reserved files</h2>

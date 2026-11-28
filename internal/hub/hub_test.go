@@ -84,9 +84,36 @@ func fakeClaude(mode string) int {
 	}
 	var denials []any
 	switch {
+	// the review turn after a first done (review.go): the owner's prompt, then the hub's line
+	case resume && msg.Message.Content == ReviewTurn:
+		switch mode {
+		case "reviewnoreport":
+			say("Reviewed and fixed two things.")
+		case "reviewblocked":
+			say(client("report", "--status", "blocked", "The review found a bug I can't fix alone."))
+		case "reviewfailed":
+			say(client("report", "--status", "failed", "The review showed it can't be done as asked."))
+		case "reviewguard":
+			body, _ := json.Marshal(map[string]any{"tool": "Bash", "command": "rm -rf /", "rule": "core.filesystem:rm-rf-root", "reason": "deletes everything"})
+			req, _ := http.NewRequest("POST", os.Getenv("IMGR_URL")+"/v1/blocks", bytes.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+os.Getenv("IMGR_TOKEN"))
+			if resp, err := http.DefaultClient.Do(req); err == nil {
+				resp.Body.Close()
+			}
+			emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "g1", "name": "Bash", "input": map[string]any{"command": "rm -rf /"}}}}})
+			denials = []any{map[string]any{"tool_use_id": "g1", "tool_name": "Bash", "tool_input": map[string]any{"command": "rm -rf /"}}}
+			say(client("report", "--status", "done", "Reviewed; cleaned up another way."))
+		default:
+			say(client("report", "--status", "done", "Reviewed: nothing to fix."))
+		}
+	case strings.HasPrefix(mode, "review") && !resume:
+		say(client("report", "--status", "done", "First pass."))
+	case strings.HasPrefix(mode, "review"):
+		say(client("report", "--status", "done", "Fixed after the reply."))
 	case mode == "notauto":
 		time.Sleep(5 * time.Second) // the hub should kill it before this ends
 	case mode == "ask" && !resume:
+		say(client("expect", "data/notes.json"))
 		say(client("reserve", "data/notes.json", "--reason", "export"))
 		say(client("propose-decision", "The export file is called notes-export.json when PATH is left out."))
 		say(client("ask", "--recommend", "JSON", "Which format should the export use? Two teams build on it."))
@@ -129,6 +156,36 @@ func fakeClaude(mode string) int {
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "g1", "name": "Bash", "input": map[string]any{"command": "git reset --hard"}}}}})
 		denials = []any{map[string]any{"tool_use_id": "g1", "tool_name": "Bash", "tool_input": map[string]any{"command": "git reset --hard"}}}
 		say(client("report", "--status", "done", "Done anyway."))
+	case mode == "guardswitch" && !resume:
+		if fakeGuardSwitch() != 0 {
+			return 4
+		}
+		say(client("report", "--status", "done", "Ran the commands."))
+	// a file found outside the estimate, held by another item: the worker waits as blocked (expect.go)
+	case mode == "wait" && !resume:
+		say(client("expect", "own.go"))
+		say(client("expect", "shared.go"))
+	// two items expecting the same file (expect.go): the first goes ahead and parks on a
+	// question; the second waits to start until the first has ended
+	case mode == "overlap" && !resume:
+		out := client("expect", "shared.go")
+		say(out)
+		if strings.Contains(out, "go ahead") {
+			say(client("reserve", "shared.go"))
+			say(client("ask", "Shall I go on?"))
+		}
+	case mode == "overlap" && strings.Contains(msg.Message.Content, "What you waited for has ended"):
+		say(client("reserve", "shared.go"))
+		say(client("report", "--status", "done", "Started once the other item had ended."))
+	case mode == "overlap" && resume:
+		say(client("unreserve", "shared.go"))
+		say(client("report", "--status", "done", "Went first."))
+	case mode == "wait" && resume:
+		if !strings.Contains(msg.Message.Content, "reserved for you: shared.go") {
+			say("the resume message doesn't give me the file")
+			break
+		}
+		say(client("report", "--status", "done", "Changed shared.go once it was free."))
 	case mode == "noreport" && resume:
 		say(client("report", "--status", "done", "Finished after the reply."))
 	case mode == "noreport":
@@ -268,6 +325,17 @@ func (th *testHub) messages(kind string) []string {
 	return out
 }
 
+// resumes are the worker resumes other than the review turn (review.go).
+func (th *testHub) resumes() []string {
+	var out []string
+	for _, m := range th.messages("resume") {
+		if m != ReviewTurn {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // --- the whole loop ---------------------------------------------------------------------
 
 func TestAskParkAnswerResume(t *testing.T) {
@@ -296,7 +364,8 @@ func TestAskParkAnswerResume(t *testing.T) {
 	if !strings.Contains(inbox, "Q-1") || !strings.Contains(inbox, "Which format should the export use?") || !strings.Contains(inbox, "Recommends: JSON") {
 		t.Fatalf("inbox: %s", inbox)
 	}
-	if res := th.must("GET", "/v1/reservations", nil); !strings.Contains(res, "data/notes.json  held by "+it.Worker) {
+	if res := th.must("GET", "/v1/reservations", nil); !strings.Contains(res, "data/notes.json  reserved  held by "+it.Worker) ||
+		!strings.Contains(res, "data/notes.json  expected  by "+id) {
 		t.Fatalf("reservations: %s", res)
 	}
 	if d := th.must("GET", "/v1/digest", nil); !strings.Contains(d, "PD-1") {
@@ -321,10 +390,10 @@ func TestAskParkAnswerResume(t *testing.T) {
 	}
 
 	done := th.waitStatus(id, StDone)
-	if done.Report != "Export written as JSON Lines." {
-		t.Errorf("report: %q", done.Report)
+	if done.FirstReport != "Export written as JSON Lines." {
+		t.Errorf("report: %q", done.FirstReport)
 	}
-	resumes := th.messages("resume")
+	resumes := th.resumes()
 	if len(resumes) != 1 || !strings.HasPrefix(resumes[0], "<hub-message>") || !strings.Contains(resumes[0], "Answer: "+answer) {
 		t.Fatalf("resume message: %q", resumes)
 	}
@@ -336,8 +405,10 @@ func TestAskParkAnswerResume(t *testing.T) {
 	if w.State != WEnded || nres != 0 {
 		t.Errorf("worker %s, %d reservations left", w.State, nres)
 	}
-	if len(runs) != 2 || runs[0].Outcome != "parked" || runs[1].Outcome != "done" || runs[1].Kind != "resume" || runs[0].RecordSweep != "swept into the record" {
-		t.Errorf("runs: %+v %+v", runs[0], runs[1])
+	// the answer's resume reports done, and the review turn after it ends the item (R-KA7S)
+	if len(runs) != 3 || runs[0].Outcome != "parked" || runs[1].Outcome != "done, review next" || runs[1].Kind != "resume" ||
+		runs[2].Outcome != "done" || runs[2].Kind != "resume" || runs[0].RecordSweep != "swept into the record" {
+		t.Errorf("runs: %+v", runs)
 	}
 	if runs[0].PermissionMode != "auto" {
 		t.Errorf("permission mode %q", runs[0].PermissionMode)
@@ -393,7 +464,7 @@ func TestNoReportThenReply(t *testing.T) {
 		t.Fatalf("reply: %s", out)
 	}
 	th.waitStatus(id, StDone)
-	if r := th.messages("resume"); len(r) != 1 || !strings.Contains(r[0], "The owner replied:\nGo on and report when done.") {
+	if r := th.resumes(); len(r) != 1 || !strings.Contains(r[0], "The owner replied:\nGo on and report when done.") {
 		t.Fatalf("resume: %q", r)
 	}
 }
@@ -469,6 +540,7 @@ func TestClientMatchesRoutes(t *testing.T) {
 		}
 	}
 	used["POST /v1/blocks"] = true // called by the guard hook (imgr guard), not the client
+	used["GET /v1/guard"] = true   // asked by the guard hook (imgr guard), not the client
 	for _, k := range routeKeys() {
 		if !used[k] {
 			t.Errorf("route %s has no client command", k)
@@ -581,7 +653,7 @@ func TestPurgeEndedItems(t *testing.T) {
 		t.Error("the purged run's log is still there")
 	}
 	// a shorter retention takes the recent one too
-	if _, err := h.ChangeSettings("", "5", "", ""); err != nil {
+	if _, err := h.ChangeSettings("", "5", "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if n := h.purgeEnded(time.Now()); n != 1 {
@@ -675,7 +747,20 @@ func fakeSteward(session, content string, in *bufio.Scanner) int {
 	if q := regexp.MustCompile(`asked the owner (Q-\d+)`).FindStringSubmatch(content); q != nil {
 		said = append(said, client("restate", q[1], "Which file format should exports use?"))
 	}
+	// what this session has been told before, as a real session would remember it
+	var remembered []string
+	if dir := os.Getenv("FAKECLAUDE_OUT"); dir != "" && session != "" {
+		path := filepath.Join(dir, "memory-"+session+".txt")
+		old, _ := os.ReadFile(path)
+		for _, m := range regexp.MustCompile(`Message M-\d+ from the owner:\n([^\n]*)`).FindAllStringSubmatch(string(old), -1) {
+			remembered = append(remembered, m[1])
+		}
+		os.WriteFile(path, append(old, []byte(content+"\n")...), 0o600)
+	}
 	reply := "What should the export look like?"
+	if strings.Contains(content, "what do you remember") {
+		reply = "I remember: " + strings.Join(remembered, " | ")
+	}
 	if len(said) > 0 {
 		reply = "Done: " + strings.Join(said, " | ")
 	}

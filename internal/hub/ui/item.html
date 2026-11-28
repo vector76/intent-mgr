@@ -1,21 +1,41 @@
 {{template "top" .}}
 {{with .Item}}
-<h1>{{.ID}}: {{.Title}} <span class="st {{.Status}}">{{.Status}}</span></h1>
+<h1>{{.ID}}: {{.Title}} <span class="st {{.Status}}">{{label .Status}}</span>{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</h1>
 <div class="meta">Project {{.ProjectName}}{{if .Worker}} · worker <span class="mono">{{.Worker}}</span>{{end}}{{if .Cites}} · cites {{range $i, $c := .Cites}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}</div>
 {{if .ProposedBy}}<div class="meta">Proposed by the {{.ProposedBy}}.</div>{{end}}
 {{range .Flags}}<div class="flash err">Flagged by the steward: {{.}}</div>{{end}}
-{{if .HoldReason}}<div class="card held"><div class="text">{{.HoldReason}}</div>
+{{if .HoldReason}}<div class="card held">{{holdText .Item}}
   <form method="post" action="/ui/items/{{.ID}}/reply">
     <input type="hidden" name="back" value="/items/{{.ID}}">
     <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
     <div class="row"><button class="primary">Reply and resume</button></div>
+  </form>
+  <form method="post" action="/ui/items/{{.ID}}/continue" class="row">
+    <input type="hidden" name="back" value="/items/{{.ID}}">
+    <input type="password" name="token" placeholder="your owner token" autocomplete="current-password" title="The &quot;token&quot; in hub.json in the hub's data folder; only the owner can let an item continue"> <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
   </form></div>{{end}}
+{{if .WaitsFor}}<div class="card held"><div class="meta">Blocked: waits for files other workers hold</div>
+  {{range .WaitsFor}}<div class="text">{{.Text}}{{if .HolderItem}} · <a href="/items/{{.HolderItem}}">{{.HolderItem}}</a>{{end}}</div>{{end}}
+  {{if .Deadlock}}<div class="text"><b>Deadlock:</b> {{.Deadlock}}. The hub doesn't break it: release a worker's files (imgr release WORKER) or stop one of the items.</div>
+  {{else if .NeedsOwner}}<div class="meta">This wait won't end until you act on the item holding the file.</div>
+  {{else}}<div class="meta">It goes on by itself when the files are released.</div>{{end}}</div>{{end}}
+{{if .StartWait}}<div class="card held"><div class="meta">Waiting to start</div>
+  <div class="text">It {{.StartWait}}.</div>
+  <div class="meta">Its expected files overlap that work. It starts on its own, in the same session, when that work has ended.</div></div>{{end}}
+{{if or .Expected .Reserved}}<h2>Files</h2><div class="card">
+  <div class="meta">Expected (its estimate)</div>
+  <div class="mono">{{range $i, $e := .Expected}}{{if $i}}, {{end}}{{$e.Path}}{{else}}(none){{end}}</div>
+  <div class="meta">Reserved</div>
+  <div class="mono">{{range $i, $r := .Reserved}}{{if $i}}, {{end}}{{$r.Path}}{{else}}(none){{end}}</div>
+</div>{{end}}
 <h2>Goal</h2><div class="card"><div class="text">{{.Goal}}</div></div>
 <h2>Acceptance checks {{if .ApprovedAt}}<span class="meta">(approved {{when .ApprovedAt}})</span>{{end}}</h2>
 <div class="card"><div class="text">{{if .Checks}}{{.Checks}}{{else}}(none){{end}}</div>
 {{if eq .Status "proposed"}}<form method="post" action="/ui/items/{{.ID}}/approve" class="row"><input type="hidden" name="back" value="/items/{{.ID}}"><button class="primary">Approve the checks</button></form>{{end}}
 </div>
-{{if .ShownReport}}<h2>Report ({{.ShownStatus}})</h2><div class="card"><div class="md">{{md .ShownReport}}</div></div>{{end}}
+{{if .FirstReport}}<h2>Report before the review ({{.FirstReportStatus}})</h2><div class="card"><div class="md">{{md .FirstReport}}</div></div>{{end}}
+{{if .ReviewRun}}<div class="meta">Review turn sent in <a href="/runs/{{.ReviewRun}}">{{.ReviewRun}}</a>{{if .Report}}; the report after it follows{{end}}.</div>{{else if .ReviewDue}}<div class="meta">The review turn goes to the worker when a slot is free.</div>{{end}}
+{{if .ShownReport}}<h2>{{if .FirstReport}}Report after the review{{else}}Report{{end}} ({{.ShownStatus}})</h2><div class="card"><div class="md">{{md .ShownReport}}</div></div>{{end}}
 {{if or .CommitText .CommitTurnReport}}<h2 id="commit">Commit</h2><div class="card">
   {{if .Commit}}<div class="meta">Committed in</div><div class="mono">{{.Commit}}</div>{{end}}
   {{if .CommitText}}<div class="text">{{.CommitText}}</div>{{end}}
@@ -55,5 +75,9 @@
 <label style="margin:0">Model for its next runs</label><input type="text" name="model" value="{{if .Model}}{{.Model}}{{else}}default{{end}}" style="width:12em">
 <button>Set the model</button></form>
 <form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
-<input type="hidden" name="back" value="/items/{{.ID}}"><button>Stop the item</button></form>{{end}}{{end}}
+<input type="hidden" name="back" value="/items/{{.ID}}"><button>Stop the item</button></form>{{end}}
+{{if .ArchivedAt}}<form method="post" action="/ui/items/{{.ID}}/unarchive" class="row">
+<input type="hidden" name="back" value="/items/{{.ID}}"><button>Unarchive</button><span class="meta">Archived {{when .ArchivedAt}}: left out of the work list unless "Show archived" is ticked.</span></form>
+{{else if .IsEnded}}<form method="post" action="/ui/items/{{.ID}}/archive" class="row">
+<input type="hidden" name="back" value="/items/{{.ID}}"><button>Archive</button><span class="meta">Hides it from the work list; nothing else about it changes, and it is still deleted when the retention time has passed.</span></form>{{end}}{{end}}
 {{template "bottom" .}}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"intent-mgr/internal/guard"
 )
@@ -46,10 +47,16 @@ func (h *Hub) writeGuardSettings() error {
 	return nil
 }
 
-// guardArgs are the claude arguments that install the guard. No run starts without the
-// guard (R-ANHM): the error is the reason the run is refused. Callers hold h.mu.
+// guardArgs are the claude arguments that install the guard. While the guard is on, no run
+// starts without it (R-ANHM): the error is the reason the run is refused. While the owner
+// has turned it off (R-5YFH), a run starts even when the guard can't be installed; when it
+// can, it is installed anyway, so turning the guard back on reaches the run at its next
+// command. Callers hold h.mu.
 func (h *Hub) guardArgs() ([]string, error) {
 	if h.guardSettings == "" {
+		if h.st.Settings.GuardOff {
+			return nil, nil
+		}
 		why := h.guardMissing
 		if why == "" {
 			why = "the command guard isn't installed"
@@ -57,4 +64,52 @@ func (h *Hub) guardArgs() ([]string, error) {
 		return nil, fmt.Errorf("%s; no agent runs without it", why)
 	}
 	return []string{"--settings", h.guardSettings}, nil
+}
+
+// GuardState is what `imgr guard` asks the hub before each command: "on" or "off". The hook
+// checks the command unless the answer is exactly "off", so a hub it can't reach, or any
+// other answer, leaves the guard on (R-ANHM).
+func (h *Hub) GuardState() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return onOff(!h.st.Settings.GuardOff)
+}
+
+// guardChanged is when the command guard was last turned on or off, or "" if never.
+// Callers hold h.mu.
+func (h *Hub) guardChanged() string {
+	for i := len(h.st.History) - 1; i >= 0; i-- {
+		if e := h.st.History[i]; e.Item == "" && strings.Contains(e.Text, "command guard") {
+			return e.At
+		}
+	}
+	return ""
+}
+
+// guardHistory is every change of the command guard's switch, oldest first. Callers hold h.mu.
+func (h *Hub) guardHistory() []Event {
+	var out []Event
+	for _, e := range h.st.History {
+		if e.Item == "" && strings.Contains(e.Text, "command guard") {
+			out = append(out, *e)
+		}
+	}
+	return out
+}
+
+// guardStateText is the guard's line in the settings. Callers hold h.mu.
+func (h *Hub) guardStateText() string {
+	since := ""
+	if at := h.guardChanged(); at != "" {
+		since = " since " + at
+	}
+	if !h.st.Settings.GuardOff {
+		return "command guard: on" + since + ". Destructive shell commands of every agent are blocked."
+	}
+	s := "command guard: OFF" + since + ". No agent's shell commands are checked, in any project; auto mode still applies."
+	if h.guardMissing != "" {
+		s += " The guard can't be installed (" + h.guardMissing + "), so runs started while it is off have no guard, " +
+			"and turning it back on reaches them only when they next start."
+	}
+	return s
 }

@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"intent-mgr/internal/cli"
@@ -49,6 +50,7 @@ type Hub struct {
 	statePath     string
 	guardSettings string // the settings file that installs the command guard
 	guardMissing  string // why the guard isn't installed, when it isn't
+	job           *runJob // every run's process is in it, so runs end with the hub (W-VGT9)
 }
 
 type hubError struct {
@@ -92,11 +94,14 @@ func New(cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	h.st = st
+	if h.job, err = newRunJob(); err != nil {
+		return nil, err
+	}
 	for _, w := range st.Workers {
 		if w.State == WRunning {
 			w.State = WInterrupted
 			if it := st.item(w.Item); it != nil && it.Status == StRunning {
-				it.Status = StHeld
+				it.Status, it.Waits = StHeld, nil
 				it.HoldReason = "interrupted: the hub stopped while this item's worker was running. Reply to resume it."
 				st.log(it.ID, "worker "+w.Name+" interrupted (the hub stopped)")
 			}
@@ -105,6 +110,22 @@ func New(cfg Config) (*Hub, error) {
 	for _, r := range st.Runs {
 		if r.EndedAt == "" {
 			r.EndedAt, r.Outcome, r.Detail = now(), "interrupted", "the hub stopped during the run"
+		}
+	}
+	for _, s := range st.Stewards {
+		h.ensureChat(s) // a hub from before chats: each project's one chat becomes its first (chats.go)
+		if s.State == "running" {
+			// its turn died with the hub: left running, it would never take another turn, and
+			// the chat couldn't be switched (chats.go)
+			s.State = "idle"
+			m := h.addChat(s.Project, "hub", "The steward's turn was cut off: the hub stopped during it. "+
+				"If a message of yours still needs an answer, send it again.", "")
+			for _, id := range s.Batch {
+				if om := st.chat(id); om != nil && om.Reply == "" {
+					om.Reply = m.ID
+				}
+			}
+			s.Batch = nil
 		}
 	}
 	h.ownerToken = token()
@@ -162,6 +183,7 @@ func (h *Hub) URL() string { return h.url }
 func (h *Hub) OwnerToken() string { return h.ownerToken }
 
 // Stop ends the scheduler and kills live runs; their workers count as interrupted next time.
+// Closing the job last ends anything a run started that is still going.
 func (h *Hub) Stop() {
 	close(h.quit)
 	h.mu.Lock()
@@ -170,6 +192,7 @@ func (h *Hub) Stop() {
 	}
 	h.mu.Unlock()
 	h.wg.Wait()
+	h.job.close()
 }
 
 // ServeMain is `imgr serve`.
@@ -207,8 +230,12 @@ func ServeMain(args []string) int {
 		return 1
 	}
 	fmt.Printf("Intent Manager hub at %s (data in %s). Stop with Ctrl+C.\n", h.URL(), cli.DataDir())
+	// Ctrl+C is os.Interrupt; closing the console window (or logging off, or shutting down)
+	// is SIGTERM in Go on Windows, and the runtime holds the process open while this runs,
+	// for about five seconds, so the two stop the same orderly way. However else the hub
+	// ends, its job object ends its runs (job_windows.go).
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
 	fmt.Println("stopping: running workers will show as interrupted")
 	_ = srv.Close()
@@ -375,6 +402,9 @@ func (h *Hub) endItem(it *Item, status string) {
 		w.State, w.EndedAt = WEnded, now()
 		h.releaseAll(w.Name)
 	}
+	it.Waits = nil
+	it.Expected, it.StartWaits, it.NeedsHold = nil, nil, "" // dropped when it ends, like reservations (R-TSNS)
+	h.wakeWaiters()
 }
 
 func (h *Hub) releaseAll(holder string) int {
@@ -394,12 +424,22 @@ func (h *Hub) releaseAll(holder string) int {
 func (h *Hub) ReleaseWorker(name string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.st.worker(name) == nil {
+	w := h.st.worker(name)
+	if w == nil {
 		return "", notFound("worker", name)
 	}
 	n := h.releaseAll(name)
+	// Its item's expected files go too, or a wait for one would still not end (expect.go).
+	// The worker adds again, with imgr expect, any file it still needs.
+	msg := fmt.Sprintf("Released %d reservation(s) held by %s.", n, name)
+	if it := h.st.item(w.Item); it != nil && !it.Ended() && len(it.Expected) > 0 {
+		msg += fmt.Sprintf(" Dropped %d expected file(s) of %s.", len(it.Expected), it.ID)
+		it.Expected = nil
+		h.st.log(it.ID, "the owner released "+name+"'s files and expected files")
+	}
+	h.wakeWaiters()
 	h.changed()
-	return fmt.Sprintf("Released %d reservation(s) held by %s.", n, name), nil
+	return msg, nil
 }
 
 func (h *Hub) Confirm(id string) (string, error) {
@@ -443,26 +483,48 @@ func (h *Hub) ProjectsText() string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// ItemsText lists work items: all of them, or one project's.
-func (h *Hub) ItemsText(project string) string {
+// ItemsText lists work items: all of them, or one project's, archived ones left out.
+func (h *Hub) ItemsText(project string) string { return h.ItemsListText(project, false) }
+
+// ItemsListText lists work items; archived ones (R-QQZ1) only when archived is true, and
+// then marked as archived.
+func (h *Hub) ItemsListText(project string, archived bool) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.st.Items) == 0 {
 		return "No work items yet. Add one with: imgr add --project NAME --title TITLE --checks TEXT GOAL"
 	}
 	var b strings.Builder
+	hidden := 0
 	for _, it := range h.st.Items {
 		if project != "" && it.Project != project {
 			continue
 		}
+		if it.ArchivedAt != "" && !archived {
+			hidden++
+			continue
+		}
 		extra := ""
+		if it.ArchivedAt != "" {
+			extra = "  (archived)"
+		}
 		if it.Worker != "" {
-			extra = "  worker " + it.Worker
+			extra += "  worker " + it.Worker
 		}
 		if n := h.unconfirmed(it.ID); n > 0 {
 			extra += fmt.Sprintf("  %d unconfirmed decision(s)", n)
 		}
-		fmt.Fprintf(&b, "%s  %-8s  %s%s\n", it.ID, it.Status, it.Title, extra)
+		if w := h.waitSummary(it); w != "" {
+			extra += "\n    " + w
+		}
+		if it.Status == StWaiting {
+			extra += "\n    " + h.startWaitText(it)
+		}
+		fmt.Fprintf(&b, "%s  %-8s  %s%s\n", it.ID, statusLabel(it.Status), it.Title, extra)
+	}
+	b.WriteString(h.deadlocksText())
+	if hidden > 0 {
+		fmt.Fprintf(&b, "%d archived item(s) not shown; imgr items --archived lists them.\n", hidden)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -486,7 +548,10 @@ func (h *Hub) ItemText(id string) (string, error) {
 	}
 	var b strings.Builder
 	p := h.st.project(it.Project)
-	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, it.Status)
+	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, statusLabel(it.Status))
+	if it.ArchivedAt != "" {
+		fmt.Fprintf(&b, "Archived %s; it is left out of the lists (imgr unarchive %s lists it again).\n", it.ArchivedAt, it.ID)
+	}
 	if it.ProposedBy != "" {
 		fmt.Fprintf(&b, "Proposed by the %s.\n", it.ProposedBy)
 	}
@@ -499,6 +564,8 @@ func (h *Hub) ItemText(id string) (string, error) {
 	if it.HoldReason != "" {
 		fmt.Fprintf(&b, "Held because: %s\n", it.HoldReason)
 	}
+	b.WriteString(h.waitText(it))
+	b.WriteString(h.filesText(it))
 	if len(it.Cites) > 0 {
 		fmt.Fprintf(&b, "Cites: %s\n", strings.Join(it.Cites, ", "))
 	}
@@ -507,8 +574,21 @@ func (h *Hub) ItemText(id string) (string, error) {
 		b.WriteString(" (approved " + it.ApprovedAt + ")")
 	}
 	fmt.Fprintf(&b, ":\n%s\n", indent(orNone(it.Checks)))
+	if it.FirstReport != "" {
+		fmt.Fprintf(&b, "\nReport before the review (%s):\n%s\n", it.FirstReportStatus, indent(it.FirstReport))
+	}
+	switch {
+	case it.ReviewRun != "":
+		fmt.Fprintf(&b, "\nReview turn sent in %s.\n", it.ReviewRun)
+	case it.ReviewDue:
+		b.WriteString("\nThe review turn goes to the worker when a slot is free.\n")
+	}
 	if rep := it.ShownReport(); rep != "" {
-		fmt.Fprintf(&b, "\nReport (%s):\n%s\n", it.ShownStatus(), indent(rep))
+		label := "Report"
+		if it.FirstReport != "" {
+			label = "Report after the review"
+		}
+		fmt.Fprintf(&b, "\n%s (%s):\n%s\n", label, it.ShownStatus(), indent(rep))
 	}
 	if c := h.commitText(it); c != "" {
 		b.WriteString("\n" + c)
@@ -616,12 +696,17 @@ func (h *Hub) InboxText() string {
 	}
 	for _, it := range h.st.Items {
 		if it.Status == StHeld {
-			fmt.Fprintf(&b, "%s (%s) is held: %s\n  Reply with: imgr reply %s TEXT   or stop it: imgr stop %s\n\n", it.ID, it.Title, it.HoldReason, it.ID, it.ID)
+			fmt.Fprintf(&b, "%s (%s) is held: %s\n  Reply with: imgr reply %s TEXT   or let it go on, recording nothing: imgr continue %s   or stop it: imgr stop %s\n\n",
+				it.ID, it.Title, it.HoldReason, it.ID, it.ID, it.ID)
 		}
 		if it.Status == StProposed {
 			fmt.Fprintf(&b, "%s (%s) waits for its acceptance checks to be approved: imgr approve %s\n\n", it.ID, it.Title, it.ID)
 		}
+		if it.Status == StWaiting {
+			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when they have.\n\n", it.ID, it.Title, h.startWaitText(it))
+		}
 	}
+	b.WriteString(h.waitInboxText())
 	if n := 0; true {
 		for _, d := range h.st.Decisions {
 			if d.Status == "unconfirmed" {
@@ -692,14 +777,32 @@ func (h *Hub) RunText(id string) (string, error) {
 func (h *Hub) ReservationsText() string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.st.Reservations) == 0 {
-		return "No files are reserved."
+	// Reserved files, and the files unended items expect (R-TSNS), marked apart.
+	type line struct{ key, kind, text string }
+	var ls []line
+	for _, r := range h.st.Reservations {
+		ls = append(ls, line{r.Key, "reserved", fmt.Sprintf("%s  reserved  held by %s%s since %s%s", r.Path, r.Holder, workingOn(r.Item), r.At, reasonText(r.Reason))})
 	}
-	rs := append([]*Reservation(nil), h.st.Reservations...)
-	sort.Slice(rs, func(i, j int) bool { return rs[i].Key < rs[j].Key })
+	for _, it := range h.st.Items {
+		if it.Ended() {
+			continue
+		}
+		for _, e := range it.Expected {
+			ls = append(ls, line{e.Key, "expected", fmt.Sprintf("%s  expected  by %s (%s, worker %s) since %s", e.Path, it.ID, statusLabel(it.Status), it.Worker, e.At)})
+		}
+	}
+	if len(ls) == 0 {
+		return "No files are reserved or expected."
+	}
+	sort.SliceStable(ls, func(i, j int) bool {
+		if ls[i].key != ls[j].key {
+			return ls[i].key < ls[j].key
+		}
+		return ls[i].kind > ls[j].kind // reserved before expected
+	})
 	var b strings.Builder
-	for _, r := range rs {
-		fmt.Fprintf(&b, "%s  held by %s%s since %s%s\n", r.Path, r.Holder, workingOn(r.Item), r.At, reasonText(r.Reason))
+	for _, l := range ls {
+		b.WriteString(l.text + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

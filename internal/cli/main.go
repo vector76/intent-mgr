@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -229,8 +231,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 var chatWait = 20 * time.Minute
 
 // waitReply polls for the steward's reply to the message the hub just took ("M-5 sent ...").
+// When nothing was sent (a chat started or resumed without a message), there is nothing to wait for.
 func waitReply(c *conn, sent string, stdout, stderr io.Writer) int {
-	id := strings.Fields(sent)[0]
+	id := ""
+	for _, line := range strings.Split(sent, "\n") {
+		if f := strings.Fields(line); len(f) > 1 && strings.HasPrefix(f[0], "M-") && f[1] == "sent" {
+			id = f[0]
+			break
+		}
+	}
+	if id == "" {
+		return exitOK
+	}
 	deadline := time.Now().Add(chatWait)
 	for time.Now().Before(deadline) {
 		out, code, err := c.call(Request{Method: "GET", Path: "/v1/chat/" + id + "/reply"})
@@ -331,12 +343,27 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 			pos = pos[1:]
 		}
 	}
+	images := false // images are attached (or a NoText flag given), so the text may be left out
 	for _, f := range c.Flags {
 		key := f.JSONKey()
 		switch {
 		case f.Bool:
 			if bools[f.Name] {
 				body[key] = true
+				images = images || f.NoText
+			}
+		case f.Image:
+			var list []string
+			for _, p := range reps[f.Name] {
+				img, err := imageDataURL(p)
+				if err != nil {
+					return Request{}, usage(&c, "--"+f.Name+" "+p+": "+err.Error())
+				}
+				list = append(list, img)
+			}
+			if len(list) > 0 {
+				body[key] = list
+				images = true
 			}
 		case f.Repeat:
 			if len(reps[f.Name]) > 0 {
@@ -371,6 +398,7 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 			default:
 				body[key] = v
 			}
+			images = images || f.NoText
 		case f.Required:
 			return Request{}, usage(&c, "missing --"+f.Name)
 		}
@@ -392,6 +420,8 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 			if text, err = cleanText(data); err != nil {
 				return Request{}, usage(&c, "--file: "+err.Error())
 			}
+		case len(pos) == 0 && images:
+			// images alone: no text, and standard input isn't read (give "-" to read it)
 		case len(pos) == 0 || (len(pos) == 1 && pos[0] == "-"):
 			data, rerr := readStdin(stdin)
 			if rerr != nil {
@@ -425,10 +455,48 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 			return Request{}, usage(&c, "unexpected argument: "+pos[0])
 		}
 	}
+	if c.Method == "GET" && len(body) > 0 {
+		// A GET sends its options as query parameters.
+		q := url.Values{}
+		for k, v := range body {
+			if l, ok := v.([]string); ok {
+				for _, x := range l {
+					q.Add(k, x)
+				}
+				continue
+			}
+			q.Set(k, fmt.Sprint(v))
+		}
+		path += "?" + q.Encode()
+		body = map[string]any{}
+	}
 	return Request{Method: c.Method, Path: path, Body: body}, nil
 }
 
 func hasKey(m map[string]string, k string) bool { _, ok := m[k]; return ok }
+
+// maxImageBytes is the largest image file the client sends; the hub checks it again, with
+// the types it takes.
+const maxImageBytes = 10 << 20
+
+// imageDataURL reads an image file and gives it as a data URL, the form the hub's "images"
+// field takes. The type is read from the file's first bytes, not its name.
+func imageDataURL(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	if len(data) > maxImageBytes {
+		return "", fmt.Errorf("the file is %.1f MB, over the limit of %d MB", float64(len(data))/(1<<20), maxImageBytes>>20)
+	}
+	t := http.DetectContentType(data)
+	switch t {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+	default:
+		return "", fmt.Errorf("not a PNG, JPEG, GIF or WebP image (it looks like %s)", t)
+	}
+	return "data:" + t + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
 
 // stdinWait is how long the client waits for standard input before giving up.
 var stdinWait = 15 * time.Second

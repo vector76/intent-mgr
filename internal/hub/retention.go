@@ -30,11 +30,17 @@ func (h *Hub) retainDays() int {
 }
 
 // ChangeSettings changes what is given and shows the settings. Empty means unchanged.
-func (h *Hub) ChangeSettings(model, retain, stewardModel, steward string) (string, error) {
+// Only the owner reaches it: the API route is owner-only and the UI's form checks the
+// owner's token (R-T91M).
+func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw string) (string, error) {
 	model, retain = strings.TrimSpace(model), strings.TrimSpace(retain)
 	stewardModel, steward = strings.TrimSpace(stewardModel), strings.ToLower(strings.TrimSpace(steward))
+	guardSw = strings.ToLower(strings.TrimSpace(guardSw))
 	if steward != "" && steward != "on" && steward != "off" {
 		return "", refuse(400, "--steward is on or off, not %q", steward)
+	}
+	if guardSw != "" && guardSw != "on" && guardSw != "off" {
+		return "", refuse(400, "--guard is on or off, not %q", guardSw)
 	}
 	var days int
 	if retain != "" {
@@ -72,6 +78,10 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward string) (strin
 	if steward != "" {
 		h.st.Settings.StewardOff, changed = steward == "off", true
 	}
+	if guardSw != "" && h.st.Settings.GuardOff != (guardSw == "off") {
+		h.st.Settings.GuardOff, changed = guardSw == "off", true
+		h.st.log("", "the owner turned the command guard "+guardSw+" (for every project and running agent, from their next command)")
+	}
 	if changed {
 		h.changed()
 	}
@@ -85,8 +95,9 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward string) (strin
 	}
 	return fmt.Sprintf("%s\n  worker model: %s (%s). It applies to runs that start from now on; it must support auto mode.\n"+
 		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.\n"+
-		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.",
-		head, h.model(), src, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff)), nil
+		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.\n"+
+		"  %s",
+		head, h.model(), src, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText()), nil
 }
 
 func onOff(b bool) string {

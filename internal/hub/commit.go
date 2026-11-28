@@ -20,13 +20,15 @@ import (
 // which releases its reservations. A check that fails holds the item for the owner, its
 // reservations kept.
 //
-// By hand: with commit per item off, a done item ends as done but not committed. The
-// owner starts a commit task for a project's waiting items from the UI (or imgr
-// commit-done). The task is a work item of its own, run by a worker without a review
-// turn: it is given each item's files and sessions, works out from the record's
-// transcripts who made the changes nobody reserved, and makes one commit whose message
-// lists every item and every session that contributed. The hub checks the message names
-// them all before it marks the items committed.
+// By hand: with commit per item off, a done item ends as done but not committed. Whether
+// the setting is on or off, the owner can start a commit task at any time from the UI (or
+// imgr commit-done), to commit the waiting items and any changes nobody committed
+// (I-1R68). The task is a work item of its own, run by a worker without a review turn: it
+// is given each item's files and sessions and the uncommitted files, leaves out what work
+// items still going hold or changed, works out from the record's transcripts who made the
+// changes nobody reserved, and makes one commit whose message lists every item and every
+// session that contributed. The hub checks the message names the items and their sessions
+// before it marks the items committed.
 //
 // A project that isn't a git work tree has nothing to commit: its items end as before.
 
@@ -217,7 +219,7 @@ func (h *Hub) clashes(root string, c gitCommit, others map[string]*Reservation) 
 // Callers hold h.mu.
 func (h *Hub) commitTurnDue(it *Item) bool {
 	p := h.st.project(it.Project)
-	return it.CommitRun == "" && len(it.CommitFor) == 0 && commitPerItem(p) && isGitRepo(p.Path)
+	return it.CommitRun == "" && !it.isCommitTask() && commitPerItem(p) && isGitRepo(p.Path)
 }
 
 // sendCommit queues the commit turn for an item whose worker reported done after its
@@ -387,7 +389,7 @@ func (h *Hub) endDone(r *Run, it *Item) {
 	r.Outcome, r.Detail = "done", oneLine(it.Report, 200)
 	h.noteWork(it)
 	p := h.st.project(it.Project)
-	if len(it.CommitFor) == 0 && !commitPerItem(p) && isGitRepo(p.Path) {
+	if !it.isCommitTask() && !commitPerItem(p) && isGitRepo(p.Path) {
 		it.Uncommitted = true
 	}
 	h.endItem(it, StDone)
@@ -433,7 +435,7 @@ func (h *Hub) SetCommitPerItem(project, v string) (string, error) {
 func (h *Hub) uncommitted(project string) []*Item {
 	taken := map[string]bool{}
 	for _, t := range h.st.Items {
-		if len(t.CommitFor) > 0 && !t.Ended() {
+		if t.isCommitTask() && !t.Ended() {
 			for _, id := range t.CommitFor {
 				taken[id] = true
 			}
@@ -451,14 +453,64 @@ func (h *Hub) uncommitted(project string) []*Item {
 // commitTaskOf is the commit task still going for a project, if any. Callers hold h.mu.
 func (h *Hub) commitTaskOf(project string) *Item {
 	for _, t := range h.st.Items {
-		if t.Project == project && len(t.CommitFor) > 0 && !t.Ended() {
+		if t.Project == project && t.isCommitTask() && !t.Ended() {
 			return t
 		}
 	}
 	return nil
 }
 
-// CommitDone starts a commit task for a project's done items that aren't committed (R-8HK1).
+// dirtyFiles lists the project folder's uncommitted files (changed, staged, deleted, or new
+// and not ignored), relative to the project folder, sorted.
+func dirtyFiles(root string) ([]string, error) {
+	out, err := git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".")
+	if err != nil {
+		return nil, err
+	}
+	prefix := strings.ToLower(repoPrefix(root))
+	seen := map[string]bool{}
+	var files []string
+	recs := strings.Split(out, "\x00")
+	for i := 0; i < len(recs); i++ {
+		rec := recs[i]
+		if len(rec) < 4 {
+			continue
+		}
+		paths := []string{rec[3:]}
+		// A rename or copy (in either column) is followed by the path it came from, which
+		// is changed too.
+		if strings.ContainsAny(rec[:2], "RC") && i+1 < len(recs) {
+			i++
+			paths = append(paths, recs[i])
+		}
+		for _, f := range paths {
+			if f = dirtyPath(f, prefix); f != "" {
+				if key := strings.ToLower(f); !seen[key] {
+					seen[key] = true
+					files = append(files, f)
+				}
+			}
+		}
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+// dirtyPath is a path from git status, relative to the repository's top folder, made
+// relative to the project folder ("" when it is outside it).
+func dirtyPath(f, prefix string) string {
+	if prefix == "" {
+		return f
+	}
+	if !strings.HasPrefix(strings.ToLower(f), prefix) {
+		return ""
+	}
+	return f[len(prefix):]
+}
+
+// CommitDone starts a commit task for a project (R-8HK1): its done items that aren't
+// committed, and every other uncommitted change in its folder except what work items still
+// going hold. It works whether commit per item is on or off (I-1R68).
 func (h *Hub) CommitDone(project string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -469,29 +521,72 @@ func (h *Hub) CommitDone(project string) (string, error) {
 	if t := h.commitTaskOf(p.ID); t != nil {
 		return "", refuse(409, "commit task %s for %s is still %s; wait for it to end", t.ID, p.Name, statusLabel(t.Status))
 	}
+	if !isGitRepo(p.Path) {
+		return "", refuse(409, "project %s isn't a git work tree: there is nothing to commit", p.Name)
+	}
+	dirty, err := dirtyFiles(p.Path)
+	if err != nil {
+		return "", refuse(500, "the hub couldn't read what is uncommitted in %s: %v", p.Name, err)
+	}
+	held := h.othersReserved(&Item{Project: p.ID})
+	var files, left []string
+	for _, f := range dirty {
+		if held[strings.ToLower(f)] != nil {
+			left = append(left, f)
+		} else {
+			files = append(files, f)
+		}
+	}
 	items := h.uncommitted(p.ID)
-	if len(items) == 0 {
-		return "", refuse(409, "project %s has no done work items waiting to be committed", p.Name)
+	if len(items) == 0 && len(files) == 0 {
+		if len(left) > 0 {
+			return "", refuse(409, "nothing to commit in %s: its only uncommitted files are held by work items still going (%s). No commit task was started",
+				p.Name, strings.Join(left, ", "))
+		}
+		return "", refuse(409, "nothing to commit in %s: its folder has no uncommitted changes. No commit task was started", p.Name)
 	}
 	var ids []string
 	for _, it := range items {
 		ids = append(ids, it.ID)
 	}
+	title := "Commit " + strings.Join(ids, ", ")
+	goal := fmt.Sprintf("Commit the uncommitted changes in %s in one commit, leaving out what work items still going hold or changed; "+
+		"its message lists every work item and every session that contributed.", p.Name)
+	switch {
+	case len(ids) == 0:
+		title = "Commit the uncommitted changes in " + p.Name
+	case len(files) > 0:
+		title += " and other uncommitted changes"
+	}
+	if len(ids) > 0 {
+		goal = fmt.Sprintf("Commit the changes of the done work items %s, and the other uncommitted changes in %s, in one commit, "+
+			"leaving out what work items still going hold or changed; its message lists every work item and every session that contributed.",
+			strings.Join(ids, ", "), p.Name)
+	}
 	t := &Item{ID: randomID("W", func(id string) bool { return h.st.item(id) != nil }), Project: p.ID,
-		Title: fmt.Sprintf("Commit %s", strings.Join(ids, ", ")), CommitFor: ids, ProposedBy: "owner, as a commit task",
-		Goal: fmt.Sprintf("Commit the changes of the done work items %s together, in one commit whose message lists every work item "+
-			"and every session that contributed.", strings.Join(ids, ", ")),
-		Checks: "One new commit holds the items' changes and nothing other work items hold; its message lists every work item " +
+		Title: title, CommitFor: ids, CommitTask: true, CommitFiles: files, ProposedBy: "owner, as a commit task",
+		Goal: goal,
+		Checks: "One new commit holds the uncommitted changes and nothing work items still going hold; its message lists every work item " +
 			"and every session that contributed.",
 		Status: StReady, CreatedAt: now(), ApprovedAt: now()}
 	h.st.Items = append(h.st.Items, t)
-	h.st.log(t.ID, "commit task started by the owner for "+strings.Join(ids, ", "))
+	h.st.log(t.ID, "commit task started by the owner for done items "+orNone(strings.Join(ids, ", "))+"; uncommitted files "+orNone(strings.Join(files, ", ")))
 	for _, id := range ids {
 		h.st.log(id, "commit task "+t.ID+" started for it")
 	}
 	h.changed()
 	h.poke()
-	return fmt.Sprintf("Commit task %s started for %s in %s; a worker starts when a slot is free.", t.ID, strings.Join(ids, ", "), p.Name), nil
+	msg := fmt.Sprintf("Commit task %s started in %s", t.ID, p.Name)
+	if len(ids) > 0 {
+		msg += " for " + strings.Join(ids, ", ")
+	}
+	if len(files) > 0 {
+		msg += fmt.Sprintf(", %d uncommitted file(s)", len(files))
+	}
+	if len(left) > 0 {
+		msg += "; left out, held by work items still going: " + strings.Join(left, ", ")
+	}
+	return msg + "; a worker starts when a slot is free.", nil
 }
 
 // commitTaskPacket is a commit task's first turn. Callers hold h.mu.
@@ -499,49 +594,97 @@ func (h *Hub) commitTaskPacket(p *Project, t *Item, w *Worker) string {
 	var b strings.Builder
 	b.WriteString("<" + packetTag + ">\n")
 	fmt.Fprintf(&b, "You are worker %s, started by the Intent Manager hub for a commit task in the current directory (%s). Do the task below, then stop.\n\n", w.Name, p.Path)
-	fmt.Fprintf(&b, "## Commit task %s: commit done work items together\n\n", t.ID)
-	fmt.Fprintf(&b, "Project %s commits by hand: its work items end as done but not committed, and the owner has asked for these to be committed together, in one commit:\n\n", p.Name)
+	fmt.Fprintf(&b, "## Commit task %s: commit what is uncommitted\n\n", t.ID)
+	b.WriteString("The owner has asked for the uncommitted changes in this folder to be committed together, in one commit: " +
+		"the done work items below that aren't committed yet, and every other change nobody committed (one an item's own commit missed, or the owner's), " +
+		"leaving out only what work items still going hold or changed.\n\n")
 	var sessions []string
-	for _, id := range t.CommitFor {
-		it := h.st.item(id)
-		if it == nil {
-			fmt.Fprintf(&b, "- %s (no longer in the hub)\n", id)
+	if len(t.CommitFor) > 0 {
+		b.WriteString("### Done work items waiting to be committed\n\n")
+		for _, id := range t.CommitFor {
+			it := h.st.item(id)
+			if it == nil {
+				fmt.Fprintf(&b, "- %s (no longer in the hub)\n", id)
+				continue
+			}
+			fmt.Fprintf(&b, "- **%s**: %s\n", it.ID, it.Title)
+			fmt.Fprintf(&b, "  - worker session(s): %s\n", orNone(strings.Join(it.Sessions, ", ")))
+			fmt.Fprintf(&b, "  - its files, from the hub's record: %s\n", orNone(strings.Join(it.Files, ", ")))
+			if it.Report != "" {
+				fmt.Fprintf(&b, "  - its report: %s\n", oneLine(it.Report, 300))
+			}
+			sessions = append(sessions, it.Sessions...)
+		}
+		b.WriteString("\n")
+	} else {
+		b.WriteString("No done work items are waiting to be committed: the changes to commit are ones nobody committed.\n\n")
+	}
+	if len(t.CommitFiles) > 0 {
+		fmt.Fprintf(&b, "### Uncommitted files when the task started\n\n%s\n\n", strings.Join(t.CommitFiles, ", "))
+	}
+	// Ended items the hub records touching those files: a lead to who made a change an
+	// item's own commit missed.
+	files := map[string]bool{}
+	for _, f := range t.CommitFiles {
+		files[strings.ToLower(f)] = true
+	}
+	var leads []string
+	for _, it := range h.st.Items {
+		if it.Project != p.ID || !it.Ended() || it.isCommitTask() || containsID(t.CommitFor, it.ID) {
 			continue
 		}
-		fmt.Fprintf(&b, "- **%s**: %s\n", it.ID, it.Title)
-		fmt.Fprintf(&b, "  - worker session(s): %s\n", orNone(strings.Join(it.Sessions, ", ")))
-		fmt.Fprintf(&b, "  - its files, from the hub's record: %s\n", orNone(strings.Join(it.Files, ", ")))
-		if it.Report != "" {
-			fmt.Fprintf(&b, "  - its report: %s\n", oneLine(it.Report, 300))
+		var touched []string
+		for _, f := range it.Files {
+			if files[strings.ToLower(f)] {
+				touched = append(touched, f)
+			}
 		}
-		sessions = append(sessions, it.Sessions...)
+		if len(touched) > 0 {
+			leads = append(leads, fmt.Sprintf("- %s (%s): %s; session(s) %s", it.ID, oneLine(it.Title, 80),
+				strings.Join(touched, ", "), orNone(strings.Join(it.Sessions, ", "))))
+		}
 	}
-	b.WriteString("\n## What to do\n\n")
-	b.WriteString("1. See what is uncommitted: `git status` and `git diff`.\n")
-	b.WriteString("2. Work out which changes are these items'. Start from each item's files. For changes nobody reserved, " +
-		"look in the project's record of sessions (`intent-kit/record/sessions/`, the transcripts) to find which session made them, " +
-		"and commit them only if they belong to these items' work. Where a file also holds changes that aren't theirs, commit only their part " +
-		"(stage just those hunks with `git apply --cached PATCH`). Don't ask the owner; judge it yourself.\n")
+	if len(leads) > 0 {
+		b.WriteString("### Ended work items the hub records touching those files\n\n" + strings.Join(leads, "\n") + "\n\n")
+	}
 	var held []string
 	for _, r := range h.othersReserved(t) {
 		held = append(held, fmt.Sprintf("%s (%s, %s)", r.Path, r.Holder, r.Item))
 	}
 	sort.Strings(held)
-	if len(held) > 0 {
-		fmt.Fprintf(&b, "3. These files are held by work items still going, so nothing in them goes in the commit: %s.\n", strings.Join(held, ", "))
-	} else {
-		b.WriteString("3. No other work item holds files now; still leave out anything that isn't these items' work.\n")
+	var going []string
+	for _, it := range h.st.Items {
+		if it.Project == p.ID && !it.Ended() && it.ID != t.ID {
+			if ss := h.itemSessions(it); len(ss) > 0 {
+				going = append(going, fmt.Sprintf("%s (%s): session(s) %s", it.ID, statusLabel(it.Status), strings.Join(ss, ", ")))
+			}
+		}
 	}
+	b.WriteString("## What to do\n\n")
+	b.WriteString("1. See what is uncommitted: `git status` and `git diff`.\n")
+	b.WriteString("2. Commit every uncommitted change except what belongs to work items still going. For each change, work out which session made it: " +
+		"start from the items' files above, and for changes nobody reserved look in the project's record of sessions " +
+		"(`intent-kit/record/sessions/`, the transcripts). Don't ask the owner; judge it yourself.\n")
+	if len(held) > 0 {
+		fmt.Fprintf(&b, "3. These files are held by work items still going, so nothing in them goes in the commit: %s.", strings.Join(held, ", "))
+	} else {
+		b.WriteString("3. No work item still going holds files now.")
+	}
+	if len(going) > 0 {
+		fmt.Fprintf(&b, " Where another file also holds a change made by a work item still going, leave that part out "+
+			"(stage just the other hunks: write a patch of them and apply it with `git apply --cached PATCH`). Work items still going: %s.", strings.Join(going, "; "))
+	}
+	b.WriteString("\n")
 	b.WriteString("4. Other workers share this checkout. Never use `git commit -a`, `git add -A`, `git add .` or `git stash`; stage only the paths or hunks you commit. " +
-		"Check `git diff --cached --name-only` first: if something is already staged that isn't these items', leave it staged and commit with `git commit --only -- PATH...`.\n")
-	fmt.Fprintf(&b, "5. Make one commit. Its message lists every work item above (by ID and title) and every session that contributed to the changes in it: "+
-		"the items' worker sessions (%s) and any other session the transcripts show made part of them, each with what it did. "+
-		"End it with the trailer `Session: %s` (your own session: `git commit -F FILE --trailer \"Session: %s\"`).\n",
+		"Check `git diff --cached --name-only` first: if something is already staged that you aren't committing, leave it staged and commit with `git commit --only -- PATH...`.\n")
+	fmt.Fprintf(&b, "5. Make one commit. Its message lists every work item whose changes it holds (by ID and title; every waiting item above goes in) "+
+		"and every session that contributed to the changes in it: the items' worker sessions (%s) and every other session the transcripts show made part of them, "+
+		"each with what it did. End it with the trailer `Session: %s` (your own session: `git commit -F FILE --trailer \"Session: %s\"`).\n",
 		orNone(strings.Join(sessions, ", ")), w.SessionID, w.SessionID)
 	b.WriteString("6. Don't push, amend or switch branches. Don't change any file's content: this task only commits.\n")
 	b.WriteString("7. Report with `imgr report --status done`, giving the commit's hash and what you left out and why. " +
-		"If it can't be done, report `blocked` or `failed` saying why. The hub checks the commit's message names every item and session above " +
-		"and that it holds nothing other work items have reserved, then marks the items committed.\n\n")
+		"If there turns out to be nothing to commit, make no commit and say so. If it can't be done, report `blocked` or `failed` saying why. " +
+		"The hub checks the commit's message names every waiting item and its sessions, and that it holds nothing work items still going have reserved, then marks the items committed.\n\n")
 	b.WriteString("Run each hub command as its own shell call: not chained, not piped. Write long text to a file outside the project's tracked files.\n")
 	b.WriteString("\n## Hub tools\n\nThe hub's command-line client is `imgr`; it is on the PATH. Report with `imgr report --status done|blocked|failed [--file PATH] [SUMMARY]`.\n")
 	b.WriteString("</" + packetTag + ">")
@@ -565,6 +708,15 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 			}
 			n++
 		}
+	}
+	if c == nil && len(t.CommitFor) == 0 {
+		// Nothing waited to be committed, and the worker found nothing it should commit.
+		t.CommitNote = "nothing committed: the task made no commit"
+		r.Outcome, r.Detail = "done, nothing to commit", oneLine(t.Report, 200)
+		h.noteWork(t)
+		h.endItem(t, StDone)
+		h.st.log(t.ID, r.ID+" done; "+t.CommitNote)
+		return
 	}
 	if c == nil {
 		hold("not committed", "the commit task reported done but no commit with its Session trailer ("+w.SessionID+") was made. "+
@@ -609,7 +761,7 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 	r.Outcome, r.Detail = "done, committed "+c.short(), oneLine(t.Report, 200)
 	h.noteWork(t)
 	h.endItem(t, StDone)
-	h.st.log(t.ID, r.ID+" done; committed "+c.short()+" for "+strings.Join(t.CommitFor, ", "))
+	h.st.log(t.ID, r.ID+" done; committed "+c.short()+" for "+orNone(strings.Join(t.CommitFor, ", ")))
 }
 
 // commitText is what `imgr show` says about an item's commit. Callers hold h.mu.
@@ -633,8 +785,11 @@ func (h *Hub) commitText(it *Item) string {
 	if it.CommitNote != "" {
 		fmt.Fprintf(&b, "Commit note: %s\n", it.CommitNote)
 	}
-	if len(it.CommitFor) > 0 {
-		fmt.Fprintf(&b, "Commit task for: %s\n", strings.Join(it.CommitFor, ", "))
+	if it.isCommitTask() {
+		fmt.Fprintf(&b, "Commit task for: %s\n", orNone(strings.Join(it.CommitFor, ", ")))
+		if len(it.CommitFiles) > 0 {
+			fmt.Fprintf(&b, "Uncommitted files when it started: %s\n", strings.Join(it.CommitFiles, ", "))
+		}
 	}
 	return b.String()
 }

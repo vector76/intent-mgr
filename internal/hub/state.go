@@ -17,8 +17,10 @@ const (
 	StProposed = "proposed" // acceptance checks not yet approved
 	StReady    = "ready"    // waiting for a slot (a fresh start, or a resume with Pending)
 	StRunning  = "running"
-	StParked   = "parked" // a blocking question is open
-	StHeld     = "held"   // stopped for the owner: a refusal, a blocked report, no report, ...
+	StParked   = "parked"  // a blocking question is open
+	StHeld     = "held"    // stopped for the owner: a refusal, a blocked report, no report, ...
+	StBlocked  = "blocked" // its worker waits for files another worker has reserved (wait.go)
+	StWaiting  = "waiting" // waiting to start: its expected files overlap other work (expect.go)
 	StDone     = "done"
 	StFailed   = "failed"
 	StStopped  = "stopped" // the owner stopped it
@@ -30,6 +32,7 @@ const (
 	WParked      = "parked"
 	WHeld        = "held"
 	WInterrupted = "interrupted"
+	WBlocked     = "blocked" // waiting for files another worker holds; resumed when they are released
 	WEnded       = "ended"
 )
 
@@ -51,6 +54,26 @@ type Item struct {
 	ReportStatus, Report                    string   `json:",omitempty"`
 	ProposedBy                              string   `json:",omitempty"` // "steward" when the steward proposed it
 	Flags                                   []string `json:",omitempty"` // the steward's notes that new intent touches it
+	Waits                                   []*Wait  `json:",omitempty"` // files its worker waits for (wait.go)
+	// The files it expects to touch, its estimate (expect.go, R-TSNS), and whether the
+	// estimate was checked and cleared, so it may reserve and change files.
+	Expected   []*Expected  `json:",omitempty"`
+	GoAhead    bool         `json:",omitempty"`
+	StartWaits []*StartWait `json:",omitempty"` // what it waits for before it may start
+	NeedsHold  string       `json:",omitempty"` // a file outside the estimate would deadlock: held when the run ends
+	// The self-review turn (review.go, R-KA7S): due once the worker first reports done,
+	// then the run that sent it. The report before the review is kept beside the later one.
+	ReviewDue                      bool   `json:",omitempty"`
+	ReviewRun                      string `json:",omitempty"`
+	FirstReportStatus, FirstReport string `json:",omitempty"`
+	// When the owner archived it (archive.go, R-QQZ1): only an ended item, and only the
+	// lists change; empty when it isn't archived.
+	ArchivedAt string `json:",omitempty"`
+	// The full text of a hold reason that was shortened (expand.go, R-8T7F): the worker's whole
+	// report or final message, the whole command, and so on. HoldOf is the reason it belongs
+	// to; once the item is held for another reason, or no longer held, it isn't shown.
+	HoldFull string `json:",omitempty"`
+	HoldOf   string `json:",omitempty"`
 	// Committing it (commit.go, R-766K, R-8HK1). CommitDue: the commit turn is queued;
 	// CommitRun: the run that carried it; CommitBase: HEAD when it was sent (for a commit
 	// task, when its run started), so the hub finds the commit made after it. Commit is
@@ -69,9 +92,16 @@ type Item struct {
 	Sessions                   []string `json:",omitempty"`
 	ReviewStatus, ReviewReport string   `json:",omitempty"`
 	CommitReport               string   `json:",omitempty"`
-	// A commit task (commit.go, R-8HK1): the done items it commits together.
-	CommitFor []string `json:",omitempty"`
+	// A commit task (commit.go, R-8HK1): the done items it commits together. CommitTask marks
+	// one, since a task started by hand may have no done items to commit, only changes nobody
+	// committed; CommitFiles are the uncommitted files it was started for.
+	CommitFor   []string `json:",omitempty"`
+	CommitTask  bool     `json:",omitempty"`
+	CommitFiles []string `json:",omitempty"`
 }
+
+// isCommitTask says whether the item is a commit task (an older one has only CommitFor).
+func (it *Item) isCommitTask() bool { return it.CommitTask || len(it.CommitFor) > 0 }
 
 func (it *Item) Ended() bool {
 	return it.Status == StDone || it.Status == StFailed || it.Status == StStopped
@@ -141,7 +171,30 @@ type Reservation struct {
 	Key, Path, Holder, Item, Reason, At string
 }
 
-// Event is one line of a work item's history.
+// Wait is a file a worker can't go on without, held by another worker when it said so.
+// Holder and HolderItem are who held it then; who holds it now is read from the
+// reservations. Released is when it was freed and reserved for the waiting worker.
+type Wait struct {
+	Key, Path, Holder, HolderItem, Since string
+	Released                             string `json:",omitempty"`
+}
+
+// Expected is a file a work item expects to touch: part of its estimate (expect.go).
+type Expected struct {
+	Key, Path, At string
+}
+
+// StartWait is what an item waiting to start waits for: another work item to end, or, for
+// a file reserved outside any work item, its holder to release it. Paths are the files
+// they share.
+type StartWait struct {
+	Item        string `json:",omitempty"`
+	Holder      string `json:",omitempty"`
+	Keys, Paths []string
+}
+
+// Event is one line of the hub's history: a work item's, or the hub's own when Item is empty
+// (the command guard turned on or off).
 type Event struct {
 	At, Item, Text string
 }
@@ -150,6 +203,7 @@ type Event struct {
 type Steward struct {
 	Project, Name, Token, SessionID, State, CreatedAt string
 	Runs                                              int
+	Chat                                              string   `json:",omitempty"` // the current chat (chats.go); SessionID and Runs are its session's
 	Inbox                                             []string `json:",omitempty"` // what its next turn carries
 	Batch                                             []string `json:",omitempty"` // the owner's messages its running turn answers
 }
@@ -157,9 +211,11 @@ type Steward struct {
 // ChatMessage is one message in a project's chat: from the owner, the steward or the hub.
 type ChatMessage struct {
 	ID, Project, From, Text, At string
-	IntentID                    string `json:",omitempty"` // the entry it was captured in
-	Reply                       string `json:",omitempty"` // for an owner's message: the message that answered it
-	Run                         string `json:",omitempty"`
+	Chat                        string      `json:",omitempty"` // the chat it is in (chats.go)
+	IntentID                    string      `json:",omitempty"` // the entry it was captured in
+	Reply                       string      `json:",omitempty"` // for an owner's message: the message that answered it
+	Run                         string      `json:",omitempty"`
+	Images                      []ChatImage `json:",omitempty"` // attached by the owner, kept in the hub's data folder (chatimages.go)
 }
 
 // Settings are the owner's choices for this hub, changed with `imgr settings` or the UI.
@@ -168,6 +224,7 @@ type Settings struct {
 	RetainDays   int    `json:",omitempty"` // ended items are deleted this long after they end; 0 for the default
 	StewardModel string `json:",omitempty"` // the steward's model; empty for the default
 	StewardOff   bool   `json:",omitempty"` // workers' questions and follow-ups aren't sent to the steward
+	GuardOff     bool   `json:",omitempty"` // the command guard lets every command through (R-5YFH); on by default
 }
 
 // State is everything the hub keeps. It is local and private, and losing it is acceptable
@@ -187,6 +244,7 @@ type State struct {
 	History      []*Event
 	Stewards     []*Steward
 	Chat         []*ChatMessage
+	Chats        []*StewardChat // each project's chats with its steward, current and past (chats.go)
 }
 
 func loadState(path string) (*State, error) {

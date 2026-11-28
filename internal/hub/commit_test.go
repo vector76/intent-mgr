@@ -426,3 +426,183 @@ func (h *Hub) history(id string) string {
 	}
 	return b.String()
 }
+
+// startTask is what launch does for a commit task's first run: it returns the task's worker
+// and its packet.
+func (f *commitFixture) startTask(task *Item) (*Worker, string) {
+	f.h.mu.Lock()
+	defer f.h.mu.Unlock()
+	tw := &Worker{Name: workerName(func(n string) bool { return f.h.st.worker(n) != nil }), Item: task.ID, Token: token(), SessionID: uuid(), State: WRunning, Runs: 1}
+	f.h.st.Workers = append(f.h.st.Workers, tw)
+	task.Worker, task.Status = tw.Name, StRunning
+	packet := f.h.commitTaskPacket(f.h.st.project(task.Project), task, tw)
+	task.CommitBase = gitHead(f.root)
+	return tw, packet
+}
+
+func (f *commitFixture) commitTask() *Item {
+	var task *Item
+	for _, it := range f.h.st.Items {
+		if it.isCommitTask() && !it.Ended() {
+			task = it
+		}
+	}
+	return task
+}
+
+// W-E957 checks 1, 5, 6: "Commit now" shows for every project, on or off, with or without
+// waiting items; with nothing uncommitted it says so and starts no task; while a task is
+// going the button says so and a second isn't started.
+func TestCommitNowButton(t *testing.T) {
+	f := newCommitFixture(t)
+	other := t.TempDir()
+	runGit(t, other, "init", "-q")
+	f.h.AddProject(other, "other")
+	f.h.SetCommitPerItem("other", "off")
+	page := f.page("projects", "")
+	for _, want := range []string{"/ui/projects/proj/commit-done", "/ui/projects/other/commit-done"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("projects page lacks %s", want)
+		}
+	}
+	if strings.Count(page, ">Commit now</button>") != 2 {
+		t.Errorf("not one Commit now button per project:\n%s", page)
+	}
+	before := len(f.h.st.Items)
+	if _, err := f.h.CommitDone("proj"); err == nil || !strings.Contains(err.Error(), "nothing to commit") {
+		t.Errorf("clean folder: %v", err)
+	}
+	if len(f.h.st.Items) != before {
+		t.Error("a task was started with nothing to commit")
+	}
+	writeFile(t, f.root, "a.txt", "changed by hand\n")
+	if _, err := f.h.CommitDone("proj"); err != nil {
+		t.Fatal(err)
+	}
+	task := f.commitTask()
+	if task == nil || len(task.CommitFor) != 0 || len(task.CommitFiles) != 1 || task.CommitFiles[0] != "a.txt" {
+		t.Fatalf("task %+v", task)
+	}
+	if _, err := f.h.CommitDone("proj"); err == nil {
+		t.Error("a second commit task started")
+	}
+	page = f.page("projects", "")
+	if !strings.Contains(page, "commit task <a href=\"/items/"+task.ID+"\">") || !strings.Contains(page, "disabled") {
+		t.Errorf("the button doesn't say a task is going:\n%s", page)
+	}
+}
+
+// W-E957 checks 2, 4: with commit per item on, a file an item's own commit missed is
+// committed by "Commit now", its message naming the session that changed it; a file a
+// running item holds stays out and stays uncommitted.
+func TestCommitNowPerItemOn(t *testing.T) {
+	f := newCommitFixture(t)
+	// An earlier item, ended and committed, whose record lists b.txt; b.txt was left uncommitted.
+	f.h.mu.Lock()
+	old := &Item{ID: "W-OLD1", Project: f.h.st.project("proj").ID, Title: "Old", Status: StDone, Files: []string{"b.txt"}, Sessions: []string{"sess-old"}, Commit: "x"}
+	f.h.st.Items = append(f.h.st.Items, old)
+	f.h.mu.Unlock()
+	writeFile(t, f.root, "b.txt", "b missed\n")
+	running, rw := f.item("proj", "shared.txt")
+	writeFile(t, f.root, "shared.txt", "running item's change\n")
+
+	out, err := f.h.CommitDone("proj")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "shared.txt") {
+		t.Errorf("the reply doesn't say shared.txt is left out: %s", out)
+	}
+	task := f.commitTask()
+	if task == nil || len(task.CommitFiles) != 1 || task.CommitFiles[0] != "b.txt" {
+		t.Fatalf("task %+v", task)
+	}
+	tw, packet := f.startTask(task)
+	for _, want := range []string{"b.txt", "W-OLD1", "sess-old", "shared.txt", running.ID, rw.SessionID, "intent-kit/record/sessions/"} {
+		if !strings.Contains(packet, want) {
+			t.Errorf("packet lacks %q", want)
+		}
+	}
+	// A commit holding the running item's file is refused.
+	runGit(t, f.root, "add", "--", "b.txt", "shared.txt")
+	runGit(t, f.root, "commit", "-q", "-m", "Commit missed changes\n\nSessions: sess-old", "--trailer", "Session: "+tw.SessionID)
+	f.end(task, tw, "done", "Committed.")
+	if task.Status != StHeld || !strings.Contains(task.HoldReason, "shared.txt") {
+		t.Fatalf("task %s: %s", task.Status, task.HoldReason)
+	}
+	runGit(t, f.root, "reset", "-q", "--soft", "HEAD~1")
+	runGit(t, f.root, "reset", "-q", "--", "shared.txt")
+	runGit(t, f.root, "commit", "-q", "-m", "Commit missed changes\n\nSessions: sess-old (W-OLD1, b.txt)", "--trailer", "Session: "+tw.SessionID)
+	f.end(task, tw, "done", "Committed again.")
+	if task.Status != StDone {
+		t.Fatalf("task %s: %s", task.Status, task.HoldReason)
+	}
+	if st := runGit(t, f.root, "status", "--porcelain"); !strings.Contains(st, "shared.txt") || strings.Contains(st, "b.txt") {
+		t.Errorf("status after: %s", st)
+	}
+}
+
+// W-E957 check 3: with commit per item off, "Commit now" takes the waiting done items and
+// other uncommitted changes in one commit, and the items no longer show "not committed".
+func TestCommitNowByHandWithOthers(t *testing.T) {
+	f := newCommitFixture(t)
+	f.h.SetCommitPerItem("proj", "off")
+	a, wa := f.item("proj", "a.txt")
+	writeFile(t, f.root, "a.txt", "a2\n")
+	f.end(a, wa, "done", "A done.")
+	writeFile(t, f.root, "new.txt", "nobody reserved this\n")
+	if _, err := f.h.CommitDone("proj"); err != nil {
+		t.Fatal(err)
+	}
+	task := f.commitTask()
+	if task == nil || len(task.CommitFor) != 1 || strings.Join(task.CommitFiles, ",") != "a.txt,new.txt" {
+		t.Fatalf("task %+v", task)
+	}
+	tw, packet := f.startTask(task)
+	if !strings.Contains(packet, "new.txt") || !strings.Contains(packet, wa.SessionID) {
+		t.Errorf("packet:\n%s", packet)
+	}
+	runGit(t, f.root, "add", "--", "a.txt", "new.txt")
+	runGit(t, f.root, "commit", "-q", "-m", "Commit "+a.ID+" and other changes\n\nSessions: "+wa.SessionID+", sess-x", "--trailer", "Session: "+tw.SessionID)
+	f.end(task, tw, "done", "Committed.")
+	if task.Status != StDone || a.Uncommitted || a.Commit == "" {
+		t.Fatalf("task %s (%s); item uncommitted %v", task.Status, task.HoldReason, a.Uncommitted)
+	}
+	if txt := f.h.commitText(a); strings.Contains(txt, "not committed") {
+		t.Errorf("item still shows not committed: %s", txt)
+	}
+}
+
+// A task started with no done items whose worker finds nothing to commit ends, not held.
+func TestCommitNowNothingFound(t *testing.T) {
+	f := newCommitFixture(t)
+	writeFile(t, f.root, "a.txt", "x\n")
+	if _, err := f.h.CommitDone("proj"); err != nil {
+		t.Fatal(err)
+	}
+	task := f.commitTask()
+	tw, _ := f.startTask(task)
+	f.end(task, tw, "done", "Nothing of it should be committed.")
+	if task.Status != StDone {
+		t.Fatalf("task %s: %s", task.Status, task.HoldReason)
+	}
+}
+
+// dirtyFiles lists both sides of a staged rename, and only the project folder's files,
+// relative to it.
+func TestDirtyFiles(t *testing.T) {
+	f := newCommitFixture(t)
+	runGit(t, f.root, "mv", "a.txt", "renamed.txt")
+	writeFile(t, f.root, "new.txt", "n\n")
+	got, err := dirtyFiles(f.root)
+	if err != nil || strings.Join(got, ",") != "a.txt,new.txt,renamed.txt" {
+		t.Errorf("top folder: %v %v", got, err)
+	}
+	sub := filepath.Join(f.root, "sub")
+	os.Mkdir(sub, 0o700)
+	writeFile(t, sub, "in.txt", "i\n")
+	got, err = dirtyFiles(sub)
+	if err != nil || strings.Join(got, ",") != "in.txt" {
+		t.Errorf("subfolder: %v %v", got, err)
+	}
+}

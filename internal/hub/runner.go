@@ -116,25 +116,31 @@ func (h *Hub) launch(it *Item) error {
 		if w != nil && w.State != WEnded {
 			w.State, w.EndedAt = WEnded, now()
 			h.releaseAll(w.Name)
+			h.wakeWaiters()
 		}
 		w = &Worker{Name: workerName(func(n string) bool { return h.st.worker(n) != nil }), Item: it.ID,
 			Token: token(), SessionID: uuid(), CreatedAt: now()}
 		h.st.Workers = append(h.st.Workers, w)
 		it.Worker = w.Name
 		kind, message = "start", Packet(p, it, w.Name)
-		if len(it.CommitFor) > 0 {
+		if it.isCommitTask() {
 			message = h.commitTaskPacket(p, it, w)
 			it.CommitBase = gitHead(p.Path)
 		}
 	}
 	run := &Run{ID: h.st.next("run"), Worker: w.Name, Item: it.ID, Project: p.ID, Kind: kind, Model: model, StartedAt: now()}
-	if _, err := h.startProcess(p, run, w.SessionID, kind == "resume", h.agentEnv(w.Token, w.Name, "worker"), message, it.ID, h.settle); err != nil {
+	if _, err := h.startProcess(p, run, w.SessionID, kind == "resume", h.agentEnv(w.Token, w.Name, "worker"), message, nil, it.ID, h.settle); err != nil {
 		return err
 	}
 	w.State, w.Runs = WRunning, w.Runs+1
 	it.Status, it.Pending, it.HoldReason = StRunning, "", ""
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, fmt.Sprintf("%s: %s of worker %s (%s)", run.ID, kind, w.Name, model))
+	// A review turn queued before the hub's line was added holds the owner's prompt alone.
+	if it.ReviewDue && kind == "resume" && (message == ReviewTurn || message == ReviewPrompt) {
+		it.ReviewDue, it.ReviewRun = false, run.ID
+		h.st.log(it.ID, run.ID+": review turn sent (the owner's prompt, I-25ZF, then the hub's line asking for a new report)")
+	}
 	if it.CommitDue && kind == "resume" {
 		it.CommitDue, it.CommitRun = false, run.ID
 		h.st.log(it.ID, run.ID+": commit turn sent")
@@ -148,7 +154,9 @@ type finishFunc func(r *Run, pr *proc, gotResult bool, errTail []string)
 
 // startProcess starts one headless claude run in the project folder and supervises it;
 // finish is called when it ends. Callers hold h.mu.
-func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, env []string, message, item string, finish finishFunc) (*proc, error) {
+// images are content blocks sent after the message's text (a steward's turn carries the
+// owner's images this way); nil for none.
+func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, env []string, message string, images []map[string]any, item string, finish finishFunc) (*proc, error) {
 	guard, err := h.guardArgs()
 	if err != nil {
 		return nil, err
@@ -184,15 +192,27 @@ func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, en
 		logf.Close()
 		return nil, err
 	}
+	if h.job != nil {
+		h.job.prepare(cmd) // starts suspended until it is in the hub's job
+	}
 	if err := cmd.Start(); err != nil {
 		logf.Close()
 		return nil, err
+	}
+	if h.job != nil {
+		// A run that can't be put in the job isn't let run: it could outlive the hub.
+		if err := h.job.adopt(cmd.Process); err != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			logf.Close()
+			return nil, err
+		}
 	}
 	pr := &proc{cmd: cmd, item: item}
 	h.procs[run.ID] = pr
 	h.st.Runs = append(h.st.Runs, run)
 	h.wg.Add(1)
-	go h.supervise(run.ID, pr, stdin, stdout, stderr, logf, message, p.Path, finish)
+	go h.supervise(run.ID, pr, stdin, stdout, stderr, logf, message, images, p.Path, finish)
 	return pr, nil
 }
 
@@ -225,7 +245,7 @@ func (h *Hub) agentEnv(tok, name, role string) []string {
 }
 
 // supervise drives one run to its end, then settles its outcome.
-func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, stderr io.Reader, logf *os.File, message, root string, finish finishFunc) {
+func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, stderr io.Reader, logf *os.File, message string, images []map[string]any, root string, finish finishFunc) {
 	defer h.wg.Done()
 	var logMu sync.Mutex
 	writeLog := func(v any) {
@@ -234,8 +254,22 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		logf.Write(append(data, '\n'))
 		logMu.Unlock()
 	}
-	writeLog(map[string]any{"_hub": "sent", "text": message})
-	first, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": message}})
+	var content any = message
+	sent := map[string]any{"_hub": "sent", "text": message}
+	if len(images) > 0 {
+		blocks := []map[string]any{{"type": "text", "text": message}}
+		n := 0
+		for _, b := range images {
+			blocks = append(blocks, b)
+			if b["type"] == "image" {
+				n++
+			}
+		}
+		content = blocks
+		sent["images"] = n // the log says how many; the images themselves stay in chat-images
+	}
+	writeLog(sent)
+	first, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
 	if _, err := stdin.Write(append(first, '\n')); err != nil {
 		writeLog(map[string]any{"_hub": "error", "text": "writing the first turn: " + err.Error()})
 	}
@@ -407,8 +441,27 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	hold := func(outcome, why string) {
 		r.Outcome, r.Detail = outcome, why
 		it.Status, it.HoldReason = StHeld, why
+		it.Waits = nil // a held item waits for the owner, not for files (R-G9EB)
+		// nor to start; its expected files still count for others (R-TSNS)
+		it.StartWaits, it.NeedsHold = nil, ""
 		w.State = WHeld
+		it.HoldFull, it.HoldOf = "", ""
 		h.st.log(it.ID, r.ID+" "+outcome+": "+why)
+	}
+	// A hold reason that quotes the worker's report, its final message, a command or an error
+	// is built twice: shortened, as the reason, and whole, kept beside it for the owner to
+	// expand (R-8T7F, expand.go). The whole text is kept only when something was cut.
+	holdCut := func(outcome string, build func(c cutter) string) {
+		cut := false
+		why := build(func(s string, n int, code bool) string {
+			short := cutShort(s, n, code)
+			cut = cut || len([]rune(strings.Join(strings.Fields(s), " "))) > n
+			return short
+		})
+		hold(outcome, why)
+		if full := tidyFull(build(cutFull)); cut && full != why {
+			it.HoldFull, it.HoldOf = full, why
+		}
 	}
 	for i, f := range r.Refusals {
 		known := false
@@ -421,9 +474,10 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		// A guard block whose report to the hub was lost shows up only as a refusal: one that
 		// carries the guard's message, or one with no reason given (from the turn's
 		// permission_denials). The guard is deterministic, so checking the command again
-		// tells which it was. Auto mode's own refusals say so and are left alone.
+		// tells which it was. Auto mode's own refusals say so and are left alone. While the
+		// guard is off (R-5YFH) it blocked nothing, so a refusal is never read as its block.
 		hookLike := f.Kind == "unknown" || strings.Contains(f.Reason, "command guard")
-		if !known && hookLike && (f.Tool == "Bash" || f.Tool == "PowerShell") {
+		if !known && hookLike && !h.st.Settings.GuardOff && (f.Tool == "Bash" || f.Tool == "PowerShell") {
 			var in struct{ Command string }
 			if json.Unmarshal([]byte(f.Input), &in) == nil && in.Command != "" {
 				if v := guardCheck(in.Command, f.Tool); !v.Allow {
@@ -434,13 +488,13 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		}
 	}
 	// What else the worker did, added to a hold reason so the owner sees all of it.
-	also := func() string {
+	also := func(c cutter) string {
 		var b strings.Builder
 		if open > 0 {
 			fmt.Fprintf(&b, ". %d question(s) from the worker also wait for your answer", open)
 		}
 		if it.Report != "" {
-			fmt.Fprintf(&b, ". The worker then reported %s: %s", it.ReportStatus, oneLine(it.Report, 300))
+			fmt.Fprintf(&b, ". The worker then reported %s: %s", it.ReportStatus, c(it.Report, 300, false))
 		}
 		return b.String()
 	}
@@ -463,22 +517,35 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	// reported done (R-KVHS, R-SP1X). A question still waiting can be answered as usual.
 	case len(r.GuardBlocks) > 0:
 		g := r.GuardBlocks[0]
-		why := fmt.Sprintf("the command guard blocked %d command(s); the first, by rule %s: %s", len(r.GuardBlocks), g.Rule, oneLine(g.Command, 200))
-		hold("guard block", why+also()+". The hub doesn't retry; reply to say how to go on, or stop the item.")
+		holdCut("guard block", func(c cutter) string {
+			return fmt.Sprintf("the command guard blocked %d command(s); the first, by rule %s: %s", len(r.GuardBlocks), g.Rule, c(g.Command, 200, true)) +
+				also(c) + ". The hub doesn't retry; reply to say how to go on, or stop the item."
+		})
 	case len(r.Refusals) > 0:
 		f := r.Refusals[0]
-		hold("refused", fmt.Sprintf("%d tool call(s) were refused (%s: %s %s)", len(r.Refusals), f.Kind, f.Tool, oneLine(f.Input, 160))+
-			also()+". The hub doesn't retry; reply to say how to go on, or stop the item.")
+		holdCut("refused", func(c cutter) string {
+			return fmt.Sprintf("%d tool call(s) were refused (%s: %s %s)", len(r.Refusals), f.Kind, f.Tool, c(f.Input, 160, true)) +
+				also(c) + ". The hub doesn't retry; reply to say how to go on, or stop the item."
+		})
 	case open > 0:
 		r.Outcome, r.Detail = "parked", fmt.Sprintf("%d question(s) wait for the owner", open)
 		it.Status, w.State = StParked, WParked
 		h.st.log(it.ID, r.ID+" parked: waiting for the owner's answer")
 	case pr.timeout.Load():
 		hold("timed out", fmt.Sprintf("the run went over the time limit (%s) and was ended", h.cfg.RunTimeout))
+	// A file found outside the estimate whose wait would deadlock holds the item (R-TSNS, expect.go).
+	case it.NeedsHold != "":
+		needs := it.NeedsHold
+		holdCut("needs a file", func(c cutter) string { return needs + also(c) })
+	// An estimate that overlaps other work: the item waits to start (expect.go).
+	case h.settleStartWait(r, it, w):
 	// A commit task (commit.go, R-8HK1) has no review turn: its done is checked for the commit.
-	case it.ReportStatus == "done" && len(it.CommitFor) > 0:
+	case it.ReportStatus == "done" && it.isCommitTask():
 		h.settleCommitTask(r, it, w, hold)
-	// Where the project commits per item, the commit turn (R-766K, commit.go); the
+	// The first done gets the review turn (R-KA7S, review.go); the report after it settles the item.
+	case it.ReportStatus == "done" && it.ReviewRun == "":
+		h.sendReview(r, it, w)
+	// Then, where the project commits per item, the commit turn (R-766K, commit.go); the
 	// done after it is checked for the commit before the item ends.
 	case it.ReportStatus == "done" && it.CommitRun != "":
 		h.settleCommit(r, it, w, hold)
@@ -490,12 +557,20 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		r.Outcome, r.Detail = "failed", oneLine(it.Report, 200)
 		h.endItem(it, StFailed)
 		h.st.log(it.ID, r.ID+" failed")
-	case it.ReportStatus == "blocked":
-		hold("blocked", "the worker reported it is blocked: "+oneLine(it.Report, 400))
+	// A run that crashed is held for the owner even if it waited for files: nothing is
+	// retried on its own (R-KVHS).
 	case !gotResult:
-		hold("crashed", "the run ended without finishing its turn (exit "+strconv.Itoa(r.Exit)+"): "+oneLine(strings.Join(errTail, " "), 300))
+		holdCut("crashed", func(c cutter) string {
+			return "the run ended without finishing its turn (exit " + strconv.Itoa(r.Exit) + "): " + c(strings.Join(errTail, "\n"), 300, true)
+		})
+	// A worker waiting for files another worker holds is blocked, not held (R-G9EB, wait.go),
+	// even if it also reported blocked: the wait is what blocks it. Only waits made in this
+	// run count; settleWaiting drops older ones.
+	case h.settleWaiting(r, it, w):
+	case it.ReportStatus == "blocked":
+		holdCut("blocked", func(c cutter) string { return "the worker reported it is blocked: " + c(it.Report, 400, false) })
 	default:
-		hold("no report", "the run ended without a report: "+oneLine(r.Result, 300))
+		holdCut("no report", func(c cutter) string { return "the run ended without a report: " + c(r.Result, 300, false) })
 	}
 }
 

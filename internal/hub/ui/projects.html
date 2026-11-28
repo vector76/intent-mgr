@@ -1,8 +1,14 @@
 {{template "top" .}}
 <h1>Projects</h1>
 {{if .Projects}}
-<table><tr><th>Name</th><th>Folder</th><th>Commit per item</th></tr>
+<table><tr><th>Name</th><th>Folder</th><th>Commit by hand</th><th>Commit per item</th></tr>
 {{range .Projects}}<tr><td>{{.Name}}</td><td class="mono">{{.Path}}</td>
+<td>{{with index $.CommitTasks .Name}}{{if .Task}}<span class="st running">committing</span> commit task <a href="/items/{{.Task}}">{{.Task}}</a> is going
+  <button class="small" disabled title="A commit task is already going for this project">Commit now</button>
+  {{else}}<form method="post" action="/ui/projects/{{.Project}}/commit-done" class="inline">
+  <input type="hidden" name="back" value="/projects"><button class="small">Commit now</button>
+  {{if .Items}}<span class="meta">{{len .Items}} done item(s) waiting</span>{{end}}
+</form>{{end}}{{end}}</td>
 <td><form method="post" action="/ui/projects/{{.Name}}/commit-per-item" class="inline" id="commit-{{.Name}}">
   <input type="hidden" name="back" value="/projects">
   {{if .CommitByHand}}<span class="st held">off</span> done items wait to be committed together
@@ -11,7 +17,8 @@
   <input type="hidden" name="commit_per_item" value="off"> <button class="small">Turn off</button>{{end}}
 </form></td></tr>{{end}}
 </table>
-<p class="meta">Commit per item is each project's own setting. With it off, done items show as done but not committed, and the Inbox has a button that commits them together in one commit.</p>
+<p class="meta">Commit per item is each project's own setting. With it off, done items show as done but not committed, and the Inbox has a button that commits them together in one commit.
+"Commit now" works either way: it starts a commit task that commits every uncommitted change in the project's folder in one commit (done items waiting, and changes nobody committed), leaving out what work items still going hold or changed.</p>
 {{else}}<p class="meta">No projects yet.</p>{{end}}
 <h2>Add a project</h2>
 <form method="post" action="/ui/projects" class="card">
@@ -32,5 +39,22 @@
   <label>Workers' questions and follow-ups go to the steward (your chat messages always do)</label>
   <select name="steward"><option value="">{{if .StewardOn}}on{{else}}off{{end}} (unchanged)</option><option value="on">on</option><option value="off">off</option></select>
   <div class="row"><button class="primary">Save</button></div>
+</form>
+<h2 id="guard">Command guard</h2>
+<form method="post" action="/ui/guard" class="card">
+  <input type="hidden" name="back" value="/projects">
+  {{if .GuardOff}}
+  <p><span class="st held">off</span> <strong>The command guard is off{{if .GuardSince}} (since {{when .GuardSince}}){{end}}.</strong> No agent's shell commands are checked, in any project, the steward's included. Auto mode still applies.</p>
+  {{if .GuardMissing}}<p class="flash err">The guard can't be installed ({{.GuardMissing}}). Runs started while it is off have no guard at all, and turning it back on reaches them only when they next start.</p>{{end}}
+  <input type="hidden" name="guard" value="on">
+  {{else}}
+  <p><span class="st done">on</span> The command guard is on{{if .GuardSince}} (since {{when .GuardSince}}){{end}}: destructive shell commands of every agent are blocked, in every project.</p>
+  <input type="hidden" name="guard" value="off">
+  {{end}}
+  <p class="meta">The switch is for the whole hub and takes effect at once: agents already running follow it from their next command, with no restart.</p>
+  <label>Your owner token (the "token" in hub.json in {{.DataDir}}; it changes each time the hub starts). Only the owner can switch the guard.</label>
+  <input type="password" name="token" autocomplete="current-password" style="width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px;">
+  <div class="row"><button class="primary">{{if .GuardOff}}Turn the guard on{{else}}Turn the guard off{{end}}</button></div>
+  {{if .GuardHistory}}<details><summary>Changes ({{len .GuardHistory}})</summary><ul>{{range .GuardHistory}}<li><span class="meta">{{when .At}}</span> {{.Text}}</li>{{end}}</ul></details>{{end}}
 </form>
 {{template "bottom" .}}

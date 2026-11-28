@@ -4,12 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
+<script>
+// Light, dark or follow the system: the owner's choice is kept in this browser
+// (localStorage "imgr-theme" = "light" or "dark"; absent means follow the system).
+// Set before the styles load, so a page doesn't flash the wrong mode.
+(function () {
+  var t = null;
+  try { t = localStorage.getItem("imgr-theme"); } catch (e) {}
+  if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  // "Show archived" on the work list (R-QQZ1): kept in this browser too (localStorage
+  // "imgr-show-archived" = "1"; absent means archived items are left out).
+  var a = null;
+  try { a = localStorage.getItem("imgr-show-archived"); } catch (e) {}
+  if (a === "1") document.documentElement.setAttribute("data-show-archived", "");
+})();
+</script>
 <style>
-:root { --bg:#fbfaf8; --fg:#1d1d1b; --muted:#6b6862; --line:#e3e0da; --card:#fff; --accent:#2f5d8a; --warn:#8a4b0f; --warnbg:#fdf3e7; --ok:#2e6b3a; --okbg:#eef6ef; --errbg:#fbecec; --err:#8a1f1f; }
-@media (prefers-color-scheme: dark) { :root { --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; } }
+/* Light is the base; dark applies when chosen, or when the system is dark and light isn't chosen. */
+:root { color-scheme:light; --bg:#fbfaf8; --fg:#1d1d1b; --muted:#6b6862; --line:#e3e0da; --card:#fff; --accent:#2f5d8a; --onaccent:#fff; --warn:#8a4b0f; --warnbg:#fdf3e7; --ok:#2e6b3a; --okbg:#eef6ef; --errbg:#fbecec; --err:#8a1f1f; --info:#1e3f60; --infobg:#dce7f3; --run:#43307a; --runbg:#e8e2f5; --ownerbg:#e7eef7; --ownerline:#cfdcec; }
+:root[data-theme=dark] { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; } }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { display:flex; gap:20px; align-items:baseline; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+/* The navigation stays at the top of the window however far a page scrolls (R-BRE9). Its background
+   is solid so text scrolling beneath doesn't show through; anchors land below it (--navh, set below). */
+html { scroll-padding-top:calc(var(--navh, 52px) + 8px); }
+header { position:sticky; top:0; z-index:10; background:var(--bg); display:flex; gap:6px 20px; align-items:baseline; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
 header b { font-size:16px; }
 header a { color:var(--muted); text-decoration:none; }
 header a.on, header a:hover { color:var(--fg); }
@@ -31,23 +51,27 @@ code, .mono { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
 textarea, input[type=text], select { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
 textarea { min-height:80px; }
 button { font:inherit; padding:5px 12px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
-button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+button.primary { background:var(--accent); border-color:var(--accent); color:var(--onaccent); }
 form.inline { display:inline; }
 .row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
 table { width:100%; border-collapse:collapse; }
 td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+/* A row action (Archive, Unarchive) is a small button centred in its cell, no taller than a line of
+   text, so rows with one are the same height as rows without (R-QQZ1). */
+td.row-action { vertical-align:middle; padding-top:0; padding-bottom:0; white-space:nowrap; }
+button.small { font-size:12px; line-height:16px; padding:1px 8px; border-radius:5px; vertical-align:middle; }
+button.small:hover { border-color:var(--muted); }
 th { color:var(--muted); font-weight:500; font-size:13px; }
 .st { font-size:12px; padding:1px 7px; border-radius:10px; background:var(--line); white-space:nowrap; }
-.st.parked, .st.proposed { background:#dce7f3; color:#1e3f60; }
-.st.held, .st.failed { background:var(--warnbg); color:var(--warn); }
+.st.parked, .st.proposed, .st.waiting { background:var(--infobg); color:var(--info); }
+.st.held, .st.failed, .st.blocked { background:var(--warnbg); color:var(--warn); }
 .st.done { background:var(--okbg); color:var(--ok); }
-.st.running { background:#e8e2f5; color:#43307a; }
+.st.running { background:var(--runbg); color:var(--run); }
 .flash { padding:8px 12px; border-radius:6px; margin:8px 0; white-space:pre-wrap; }
 .flash.ok { background:var(--okbg); color:var(--ok); }
 .flash.err { background:var(--errbg); color:var(--err); }
 .msg { margin:10px 0; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); max-width:88%; }
-.msg.owner { margin-left:auto; background:#e7eef7; border-color:#cfdcec; }
-@media (prefers-color-scheme: dark) { .msg.owner { background:#1f2a36; border-color:#2c3b4c; } }
+.msg.owner { margin-left:auto; background:var(--ownerbg); border-color:var(--ownerline); }
 .msg.hub { background:var(--warnbg); border-color:var(--line); }
 .msg .meta { margin-bottom:4px; }
 .chatbox { position:sticky; bottom:0; background:var(--bg); padding:10px 0; }
@@ -57,7 +81,43 @@ th { color:var(--muted); font-weight:500; font-size:13px; }
 .log .k-refused, .log .k-error { color:var(--err); }
 #stale { display:none; position:fixed; bottom:12px; right:12px; background:var(--card); border:1px solid var(--line); padding:8px 12px; border-radius:8px; }
 details summary { cursor:pointer; color:var(--muted); }
+/* A long text shortened at first, with "Show all" to expand it in place (R-8T7F, expand.go). */
+.expand { margin:6px 0; }
+.expand > .md { margin:0 0 4px; }
+.expand > .full, .expand.open > .short { display:none; }
+.expand.open > .full { display:block; }
+.st.archived { background:var(--line); color:var(--muted); }
+tr.archived { display:none; }
+:root[data-show-archived] tr.archived { display:table-row; opacity:.75; }
+:root[data-show-archived] .no-archived-shown { display:none; }
 label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
+.theme { margin-left:auto; display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; align-self:center; }
+.theme button { border:0; border-radius:0; padding:2px 10px; font-size:13px; background:transparent; color:var(--muted); }
+.theme button + button { border-left:1px solid var(--line); }
+.theme button[aria-pressed=true] { background:var(--line); color:var(--fg); }
+/* The padlock beside the robot: whether the command guard is on (R-5YFH). */
+.lock { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; margin-right:-12px; }
+.lock:hover { text-decoration:none; filter:brightness(1.1); }
+.lock.locked { background:var(--ok); }
+/* A fixed dark red, the same in both themes (not the theme's error red, which is light in dark mode). */
+.lock.unlocked { background:#8a1f1f; }
+/* The robot at the right of the header: whether any Claude run is going on (R-N8PX). */
+.bot { position:relative; align-self:center; }
+.bot > button { display:inline-flex; align-items:center; gap:4px; border:1px solid transparent; background:transparent; padding:2px 6px; color:var(--muted); opacity:.6; }
+.bot > button:hover, .bot.open > button { border-color:var(--line); opacity:1; }
+.bot svg { width:20px; height:20px; display:block; }
+.bot .n { font-size:13px; font-weight:600; }
+.bot.busy > button, .bot.soon > button { opacity:1; color:var(--run); background:var(--runbg); }
+.bot.busy svg { animation:botpulse 1.6s ease-in-out infinite; }
+@keyframes botpulse { 50% { transform:translateY(-1px); opacity:.7; } }
+@media (prefers-reduced-motion: reduce) { .bot.busy svg { animation:none; } }
+.bot .pop { display:none; position:absolute; right:0; top:calc(100% + 6px); width:340px; max-width:90vw; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.12); z-index:20; }
+.bot:hover .pop, .bot.open .pop { display:block; }
+/* A bridge over the gap under the icon, so moving the mouse onto the detail doesn't close it. */
+.bot .pop::before { content:""; position:absolute; left:0; right:0; top:-8px; height:8px; }
+.bot .pop .line { font-weight:600; margin-bottom:4px; }
+.bot .pop ul { margin:4px 0; padding-left:18px; }
+.bot .pop .meta { margin-top:6px; }
 </style>
 </head>
 <body>
@@ -67,6 +127,9 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
 <a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects &amp; settings</a>
+<span class="theme" role="group" aria-label="Colour mode"><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button><button type="button" data-theme-choice="system">Follow system</button></span>
+{{template "guardlock" .}}
+<span class="bot" id="bot"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Claude runs: checking" title=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="5.5"/><circle cx="12" cy="2.5" r="0.6" fill="currentColor"/><rect x="4" y="5.5" width="16" height="12" rx="3"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/><line x1="9" y1="14.5" x2="15" y2="14.5"/><line x1="2" y1="10" x2="2" y2="13"/><line x1="22" y1="10" x2="22" y2="13"/><line x1="8" y1="17.5" x2="8" y2="21"/><line x1="16" y1="17.5" x2="16" y2="21"/></svg><span class="n"></span></button><span class="pop"><span class="line">Checking whether anything is running…</span></span></span>
 </header>
 <main id="main">
 {{if .Msg}}<div class="flash ok">{{.Msg}}</div>{{end}}
@@ -77,13 +140,164 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 </main>
 <div id="stale">Updated. <a href="">Reload</a></div>
 <script>
+// Keep --navh equal to the navigation bar's height (it wraps onto more lines in a narrow
+// window), so a link to an anchor doesn't land under the bar.
+(function () {
+  var h = document.querySelector("body > header");
+  if (!h) return;
+  function set() { document.documentElement.style.setProperty("--navh", h.offsetHeight + "px"); }
+  set();
+  if (window.ResizeObserver) new ResizeObserver(set).observe(h); else window.addEventListener("resize", set);
+})();
+</script>
+<script>
+// The light/dark switch in the header. The choice takes effect at once, and other open
+// tabs follow it. The header isn't replaced by the live refresh, so the switch stays put.
+(function () {
+  var root = document.documentElement;
+  function current() { return root.getAttribute("data-theme") || "system"; }
+  function show() {
+    var bs = document.querySelectorAll("[data-theme-choice]");
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", bs[i].getAttribute("data-theme-choice") === current() ? "true" : "false");
+  }
+  function apply(t) {
+    if (t === "light" || t === "dark") root.setAttribute("data-theme", t); else root.removeAttribute("data-theme");
+    show();
+  }
+  var bs = document.querySelectorAll("[data-theme-choice]");
+  for (var i = 0; i < bs.length; i++) bs[i].addEventListener("click", function () {
+    var t = this.getAttribute("data-theme-choice");
+    try { if (t === "system") localStorage.removeItem("imgr-theme"); else localStorage.setItem("imgr-theme", t); } catch (e) {}
+    apply(t);
+  });
+  window.addEventListener("storage", function (e) { if (e.key === "imgr-theme" || e.key === null) apply(e.newValue); });
+  show();
+})();
+</script>
+<script>
+// The "Show archived" checkbox (R-QQZ1). Its choice is on the page's root element, which the
+// live refresh doesn't replace, and in localStorage, so it holds across refreshes, reloads
+// and other open tabs. imgrSyncArchived puts the box back in step after each refresh.
+(function () {
+  var root = document.documentElement;
+  function sync() {
+    var box = document.getElementById("show-archived");
+    if (box) box.checked = root.hasAttribute("data-show-archived");
+  }
+  function apply(on) {
+    if (on) root.setAttribute("data-show-archived", ""); else root.removeAttribute("data-show-archived");
+    sync();
+  }
+  document.addEventListener("change", function (e) {
+    if (!e.target || e.target.id !== "show-archived") return;
+    try { if (e.target.checked) localStorage.setItem("imgr-show-archived", "1"); else localStorage.removeItem("imgr-show-archived"); } catch (x) {}
+    apply(e.target.checked);
+  }, true);
+  window.addEventListener("storage", function (e) { if (e.key === "imgr-show-archived" || e.key === null) apply(e.newValue === "1"); });
+  window.imgrSyncArchived = sync;
+  sync();
+})();
+</script>
+<script>
+// The robot in the header (R-N8PX): muted when no Claude run is going on, coloured with the
+// number of live runs when some are, and its detail (on hover, or click to keep it open) lists
+// each run and says plainly whether the hub is safe to restart. Fed by the poll below.
+(function () {
+  var bot = document.getElementById("bot");
+  if (!bot) return;
+  var btn = bot.querySelector("button"), n = bot.querySelector(".n"), pop = bot.querySelector(".pop");
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = bot.classList.toggle("open");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (!bot.contains(e.target)) { bot.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+  });
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
+  window.imgrShowActivity = function (a) {
+    pop.textContent = "";
+    if (!a) {
+      bot.classList.remove("busy", "soon");
+      n.textContent = "?";
+      btn.setAttribute("aria-label", "Claude runs: the hub can't be reached");
+      pop.appendChild(el("div", "line", "The hub can't be reached."));
+      return;
+    }
+    var running = a.running || [], soon = a.soon || [];
+    bot.classList.toggle("busy", running.length > 0);
+    bot.classList.toggle("soon", running.length === 0 && soon.length > 0);
+    n.textContent = running.length > 0 ? String(running.length) : (soon.length > 0 ? "…" : "");
+    btn.setAttribute("aria-label", "Claude runs: " + a.line);
+    pop.appendChild(el("div", "line", a.line));
+    if (running.length) {
+      var ul = el("ul");
+      running.forEach(function (r) {
+        var li = el("li");
+        var what = r.kind === "worker" ? "Worker " + r.name : "Steward " + r.name;
+        if (r.item) {
+          what += " on ";
+          li.appendChild(document.createTextNode(what));
+          var link = el("a", null, r.item); link.href = "/items/" + encodeURIComponent(r.item);
+          li.appendChild(link);
+          if (r.title) li.appendChild(document.createTextNode(" (" + r.title + ")"));
+        } else {
+          li.appendChild(document.createTextNode(what + (r.project ? " of " + r.project : "")));
+        }
+        li.appendChild(document.createTextNode(", for " + r.for + " "));
+        var rl = el("a", "meta", r.run); rl.href = "/runs/" + encodeURIComponent(r.run);
+        li.appendChild(rl);
+        ul.appendChild(li);
+      });
+      pop.appendChild(ul);
+    }
+    if (soon.length) {
+      pop.appendChild(el("div", null, soon.length + " about to start:"));
+      var us = el("ul");
+      soon.forEach(function (s) { us.appendChild(el("li", null, s)); });
+      pop.appendChild(us);
+    }
+    if (a.queued) pop.appendChild(el("div", "meta", a.queued + " ready, waiting for a worker slot."));
+    if (a.stop) pop.appendChild(el("div", "meta", a.stop));
+  };
+})();
+</script>
+<script>
+// "Show all" and "Show less" on a shortened text (R-8T7F, expand.go). Which entries are expanded
+// is kept here, by each entry's key, and put back after each live refresh, so an expanded entry
+// stays expanded; the refresh doesn't run while a reply is being typed, so that isn't touched.
+(function () {
+  var open = {};
+  function show(box, on) {
+    box.classList.toggle("open", on);
+    var b = box.querySelector(".expand-toggle");
+    if (b) { b.textContent = on ? "Show less" : "Show all"; b.setAttribute("aria-expanded", on ? "true" : "false"); }
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".expand-toggle") : null;
+    if (!b) return;
+    var box = b.closest(".expand");
+    if (!box) return;
+    var on = !box.classList.contains("open");
+    var k = box.getAttribute("data-expand");
+    if (on) open[k] = true; else delete open[k];
+    show(box, on);
+  });
+  window.imgrSyncExpanded = function () {
+    var bs = document.querySelectorAll(".expand[data-expand]");
+    for (var i = 0; i < bs.length; i++) show(bs[i], !!open[bs[i].getAttribute("data-expand")]);
+  };
+})();
+</script>
+<script>
 // Live updates: when the hub says something changed, refresh the page's main part,
 // unless the owner is in the middle of typing.
 (function () {
   function typing() {
     var el = document.activeElement;
-    if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT") && el.value) return true;
-    var areas = document.querySelectorAll("textarea, input[type=text]");
+    // A focused checkbox or button isn't typing (its value is "on"), so ticking "Show archived" doesn't stop the refresh.
+    if (el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "checkbox" && el.type !== "radio" && el.type !== "submit" && el.type !== "hidden")) && el.value) return true;
+    var areas = document.querySelectorAll("textarea, input[type=text], input[type=password]");
     for (var i = 0; i < areas.length; i++) if (areas[i].value) return true;
     return false;
   }
@@ -97,18 +311,23 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       var doc = new DOMParser().parseFromString(html, "text/html");
       var m = doc.getElementById("main");
       if (m) document.getElementById("main").innerHTML = m.innerHTML;
+      if (window.imgrSyncArchived) window.imgrSyncArchived();
+      if (window.imgrSyncExpanded) window.imgrSyncExpanded();
       if (window.onRefreshed) window.onRefreshed();
     }).finally(function () { busy = false; });
   }
   // Ask every two seconds whether anything changed (no held-open connection, so any number
   // of tabs can be open); skip while the tab is hidden.
+  // The same answer carries what is running, for the robot in the header; the header isn't
+  // replaced by the refresh, and this runs even while the refresh waits for typing.
   var seen = null;
   function poll() {
     if (document.hidden) return;
     fetch("/ui/version", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (d) {
+      if (window.imgrShowActivity) window.imgrShowActivity(d.activity);
       if (seen !== null && d.version !== seen) refresh();
       seen = d.version;
-    }).catch(function () {});
+    }).catch(function () { if (window.imgrShowActivity) window.imgrShowActivity(null); });
   }
   poll();
   setInterval(poll, 2000);

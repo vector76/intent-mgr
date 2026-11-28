@@ -31,11 +31,14 @@ Don't run a new command that changes or deletes the project's real data in order
 const packetRules = `## Rules
 
 - Run each hub command as its own shell call: not chained with ` + "`&&`" + ` or ` + "`;`" + `, not piped. You never need to ` + "`cd`" + ` first; ` + "`imgr`" + ` works from any directory.
+- **Estimate first.** Before you change or reserve anything, read the code and record the files you expect to touch with ` + "`imgr expect PATH...`" + `. ` + "`imgr reserve`" + ` is refused until you have. If the hub says your estimate overlaps other work, end your turn without a report and without changing anything: your item waits to start, and you are started again, estimate kept, when that work has ended. If you later need a file outside the estimate, add it with ` + "`imgr expect`" + ` before you touch it, and do what the hub says: go on, or end your turn.
 - Before you change a file, reserve it with ` + "`imgr reserve`" + `. If it is held by someone else, leave it alone unless the work item says otherwise. Other workers may be changing other files in this same folder.
+- If you can't go on without a file someone else holds, don't idle and don't work around the reservation: do any part of the work that doesn't need it, then say so with ` + "`imgr wait PATH...`" + ` and end your turn without a report. Your work item shows as blocked; when the files are released they are reserved for you and you are started again.
 - Commit only when the hub tells you to. After your review, where the project commits each work item, the hub sends one more turn telling you to commit your item's changes, and how; don't commit before that, or in any other way. Never push or switch branches; the owner lands the work.
 - If you hand part of the work to a subagent, pass these rules and the escalation contract on to it.
 - If a hub command is refused or fails, still try ` + "`imgr report --status blocked`" + `, saying what went wrong.
-- When the work is finished, report it with ` + "`imgr report --status done`" + `: what you changed, in a sentence or two, and how you checked it against the acceptance checks.`
+- When the work is finished, report it with ` + "`imgr report --status done`" + `: what you changed, in a sentence or two, and how you checked it against the acceptance checks.
+- **After your first done report, you review your own work.** The hub sends one more turn in this session: a review prompt from the owner. Do the review, fix what it finds, then report again with ` + "`imgr report --status done`" + ` (or ` + "`blocked`" + ` or ` + "`failed`" + `), saying what the review found and what you changed. Your item ends only on that second report (followed, when the hub asks for it, by the commit turn and its report); if a turn ends without a report, the item is held for the owner as "no report".`
 
 // maxRecordText is how much of the project's decisions a packet carries in full.
 const maxRecordText = 30000
@@ -45,6 +48,8 @@ func Packet(p *Project, it *Item, workerName string) string {
 	var b strings.Builder
 	b.WriteString("<" + packetTag + ">\n")
 	fmt.Fprintf(&b, "You are worker %s, started by the Intent Manager hub. Do the work item below in the current directory (%s), then stop.\n\n", workerName, p.Path)
+	b.WriteString("**Your first step:** before you edit anything or reserve any file, read the code and record the files you expect to touch, " +
+		"with `imgr expect PATH...` (see the rules below). Other work items may be waiting on the same files.\n\n")
 	fmt.Fprintf(&b, "## Work item %s: %s\n\n%s\n\n", it.ID, it.Title, strings.TrimSpace(it.Goal))
 	fmt.Fprintf(&b, "### Acceptance checks (approved by the owner)\n\n%s\n\n", strings.TrimSpace(orNone(it.Checks)))
 	kit := hasKit(p.Path) || dirExists(filepath.Join(p.Path, "intent-kit", "plan"))

@@ -42,9 +42,14 @@ func HookMain(stdin io.Reader, stdout io.Writer) (code int) {
 	if in.ToolName != "Bash" && in.ToolName != "PowerShell" {
 		return 0 // not a shell tool: nothing to judge
 	}
+	// Check first and ask the hub only about a command the guard would deny: an allowed
+	// command costs no round trip, and a hub that can't be asked still means denied.
 	v := Check(in.ToolInput.Command, in.ToolName)
 	if v.Allow {
 		return 0
+	}
+	if switchedOff() {
+		return 0 // the owner turned the guard off for the whole hub (R-5YFH)
 	}
 	deny(stdout, v)
 	report(in.ToolName, in.ToolInput.Command, v)
@@ -76,6 +81,38 @@ func (v Verdict) Message() string {
 		b.WriteString("say so with `imgr report --status blocked`; the owner decides.")
 	}
 	return b.String()
+}
+
+// switchedOff asks the hub that started this run whether the owner has turned the guard off.
+// It is asked on every command, so a running agent follows the switch from its next command.
+// Only a clear "off" from the hub counts: no hub, an unreachable one, or any other answer
+// leaves the guard on (fails closed, R-ANHM).
+func switchedOff() bool {
+	url, tok := os.Getenv("IMGR_URL"), os.Getenv("IMGR_TOKEN")
+	if url == "" || tok == "" {
+		return false
+	}
+	req, err := http.NewRequest("GET", strings.TrimRight(url, "/")+"/v1/guard", nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	var out struct {
+		Result string `json:"result"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&out) != nil {
+		return false
+	}
+	return out.Result == "off"
 }
 
 // report tells the hub about a block, when the hub started this run. Best effort: the deny

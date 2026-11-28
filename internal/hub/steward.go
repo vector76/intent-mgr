@@ -8,7 +8,8 @@ import (
 )
 
 // The steward: one standing agent per project, the one the owner talks to (founding design
-// 4.4). It runs as a headless claude session, resumed for each turn. A turn carries what
+// 4.4). It runs as a headless claude session, resumed for each turn; the owner can start a
+// fresh chat, which is a fresh session, or resume a past one (chats.go). A turn carries what
 // has queued up since the last one: the owner's chat messages, and what workers sent up.
 // The owner's words are kept by the hub exactly; when the steward judges a message to be
 // intent, the hub writes the entry from those stored words (R-PMNJ).
@@ -23,14 +24,17 @@ func (h *Hub) stewardModel() string {
 	return defaultStewardModel
 }
 
-// stewardFor returns the project's steward, creating it on first use. Callers hold h.mu.
+// stewardFor returns the project's steward, creating it on first use, with its current chat.
+// Callers hold h.mu.
 func (h *Hub) stewardFor(p *Project) *Steward {
 	if s := h.st.steward(p.ID); s != nil {
+		h.ensureChat(s)
 		return s
 	}
 	name := "steward-" + strings.ToLower(regexp.MustCompile(`[^A-Za-z0-9]+`).ReplaceAllString(p.Name, "-"))
 	s := &Steward{Project: p.ID, Name: strings.TrimRight(name, "-"), Token: token(), SessionID: uuid(), State: "idle", CreatedAt: now()}
 	h.st.Stewards = append(h.st.Stewards, s)
+	h.ensureChat(s)
 	return s
 }
 
@@ -54,10 +58,16 @@ func (h *Hub) notifySteward(projectID, text string, fromOwner bool) {
 // The owner's side of the chat.
 // ======================================================================================
 
-// Chat takes a message from the owner to a project's steward.
-func (h *Hub) Chat(project, text string) (string, error) {
-	if strings.TrimSpace(text) == "" {
+// Chat takes a message from the owner to a project's steward, with any images attached to it
+// (R-A4XN). The text is kept exactly as typed; it may be empty when images are attached.
+// Images that can't be sent (too many, too large, not a type the chat takes) refuse the
+// whole message, saying why, so nothing is sent without them.
+func (h *Hub) Chat(project, text string, images ...ImageUpload) (string, error) {
+	if strings.TrimSpace(text) == "" && len(images) == 0 {
 		return "", refuse(400, "the message is empty")
+	}
+	if err := checkImages(images); err != nil {
+		return "", err
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -65,11 +75,27 @@ func (h *Hub) Chat(project, text string) (string, error) {
 	if p == nil {
 		return "", refuse(404, "no project %s", project)
 	}
-	m := &ChatMessage{ID: h.st.next("M"), Project: p.ID, From: "owner", Text: text, At: now()}
+	id := h.st.next("M")
+	imgs, err := h.saveChatImages(id, images)
+	if err != nil {
+		return "", fmt.Errorf("the images could not be kept, so nothing was sent: %v", err)
+	}
+	m := &ChatMessage{ID: id, Project: p.ID, Chat: h.stewardFor(p).Chat, From: "owner", Text: text, At: now(), Images: imgs}
 	h.st.Chat = append(h.st.Chat, m)
-	h.notifySteward(p.ID, fmt.Sprintf("Message %s from the owner:\n%s", m.ID, text), true)
+	note := ""
+	switch {
+	case len(imgs) > 0 && strings.TrimSpace(text) == "":
+		note = "[no text, only " + imagesNote(imgs) + ": they follow at the end of this turn]"
+	case len(imgs) > 0:
+		note = "\n[with " + imagesNote(imgs) + ": they follow at the end of this turn]"
+	}
+	h.notifySteward(p.ID, fmt.Sprintf("Message %s from the owner:\n%s%s", m.ID, text, note), true)
 	h.changed()
-	return fmt.Sprintf("%s sent to the steward of %s.", m.ID, p.Name), nil
+	with := ""
+	if len(imgs) > 0 {
+		with = " with " + imagesNote(imgs)
+	}
+	return fmt.Sprintf("%s sent to the steward of %s%s.", m.ID, p.Name, with), nil
 }
 
 // ChatReply is the steward's reply to one of the owner's messages, or 202 while pending.
@@ -91,7 +117,7 @@ func (h *Hub) ChatReply(id string) (string, error) {
 	return fmt.Sprintf("%s (%s):\n%s", r.ID, who, r.Text), nil
 }
 
-// ChatLog is the end of a project's chat.
+// ChatLog is the end of a project's current chat.
 func (h *Hub) ChatLog(project string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -99,27 +125,27 @@ func (h *Hub) ChatLog(project string) (string, error) {
 	if p == nil {
 		return "", refuse(404, "no project %s", project)
 	}
-	var msgs []*ChatMessage
-	for _, m := range h.st.Chat {
-		if m.Project == p.ID {
-			msgs = append(msgs, m)
-		}
-	}
-	if len(msgs) > 30 {
-		msgs = msgs[len(msgs)-30:]
-	}
-	if len(msgs) == 0 {
+	s := h.st.steward(p.ID)
+	if s == nil {
 		return "No messages yet. Talk to the steward with: imgr chat --project " + p.Name + " TEXT", nil
 	}
+	c := h.ensureChat(s)
+	msgs := h.chatMessages(c.ID)
 	var b strings.Builder
-	for _, m := range msgs {
-		tag := ""
-		if m.IntentID != "" {
-			tag = " [recorded as " + m.IntentID + "]"
-		}
-		fmt.Fprintf(&b, "%s %s, %s%s:\n%s\n\n", m.ID, m.From, m.At, tag, indent(m.Text))
+	fmt.Fprintf(&b, "%s, the current chat, started %s", c.ID, c.StartedAt)
+	if past := len(h.chatSummaries(p)) - 1; past > 0 {
+		fmt.Fprintf(&b, "; %s: imgr chats %s", plural(past, "past chat", "past chats"), p.Name)
 	}
-	if s := h.st.steward(p.ID); s != nil && s.State == "running" {
+	b.WriteString(".\n\n")
+	if len(msgs) == 0 {
+		b.WriteString("No messages yet in this chat. Talk to the steward with: imgr chat --project " + p.Name + " TEXT\n")
+	}
+	if len(msgs) > 30 {
+		fmt.Fprintf(&b, "(the last 30 of %d messages; all of them with: imgr chat-show %s)\n\n", len(msgs), c.ID)
+		msgs = msgs[len(msgs)-30:]
+	}
+	b.WriteString(formatChat(msgs))
+	if s.State == "running" {
 		b.WriteString("(the steward is working)\n")
 	}
 	return strings.TrimRight(b.String(), "\n"), nil
@@ -154,13 +180,17 @@ func (h *Hub) launchSteward(s *Steward) error {
 		kind, message = "start", StewardPacket(p, s.Name)+"\n\n"+body
 	}
 	var batch []string
+	var images []map[string]any // the images of the owner's messages in this turn, after its text
 	for _, m := range h.st.Chat {
-		if m.Project == p.ID && m.From == "owner" && m.Reply == "" && containsMsg(s.Inbox, m.ID) {
-			batch = append(batch, m.ID)
+		if m.Project == p.ID && m.From == "owner" && containsMsg(s.Inbox, m.ID) {
+			if m.Reply == "" {
+				batch = append(batch, m.ID)
+			}
+			images = append(images, h.imageBlocks(m)...)
 		}
 	}
 	run := &Run{ID: h.st.next("run"), Worker: s.Name, Project: p.ID, Kind: kind, Model: h.stewardModel(), StartedAt: now()}
-	if _, err := h.startProcess(p, run, s.SessionID, s.Runs > 0, h.agentEnv(s.Token, s.Name, "steward"), message, "", h.stewardSettle); err != nil {
+	if _, err := h.startProcess(p, run, s.SessionID, s.Runs > 0, h.agentEnv(s.Token, s.Name, "steward"), message, images, "", h.stewardSettle); err != nil {
 		return err
 	}
 	s.State, s.Inbox, s.Batch = "running", nil, batch
@@ -230,7 +260,11 @@ func (h *Hub) stewardSettle(r *Run, pr *proc, gotResult bool, errTail []string) 
 }
 
 func (h *Hub) addChat(project, from, text, run string) *ChatMessage {
-	m := &ChatMessage{ID: h.st.next("M"), Project: project, From: from, Text: text, At: now(), Run: run}
+	chat := ""
+	if p := h.st.project(project); p != nil {
+		chat = h.stewardFor(p).Chat
+	}
+	m := &ChatMessage{ID: h.st.next("M"), Project: project, Chat: chat, From: from, Text: text, At: now(), Run: run}
 	h.st.Chat = append(h.st.Chat, m)
 	return m
 }
@@ -278,21 +312,29 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 			h.mu.Unlock()
 			return "", refuse(409, "%s is already recorded as %s", m.ID, m.IntentID)
 		}
+		if strings.TrimSpace(m.Text) == "" {
+			h.mu.Unlock()
+			return "", refuse(400, "%s has no text, only images; an intent entry holds the owner's words, so there is nothing to capture", m.ID)
+		}
 		msgs = append(msgs, m)
 		words = append(words, m.Text)
 		stamps = append(stamps, m.At)
 	}
+	chats := map[string]bool{} // the chats the messages are in: the questions must be the steward's words there
+	for _, m := range msgs {
+		chats[m.Chat] = true
+	}
 	for _, q := range questions {
 		found := false
 		for _, m := range h.st.Chat {
-			if m.Project == p.ID && m.From == "steward" && strings.Contains(m.Text, q) {
+			if m.Project == p.ID && chats[m.Chat] && m.From == "steward" && strings.Contains(m.Text, q) {
 				found = true
 				break
 			}
 		}
 		if !found || strings.TrimSpace(q) == "" {
 			h.mu.Unlock()
-			return "", refuse(400, "this isn't quoted exactly from your earlier replies in this chat: %q", oneLine(q, 120))
+			return "", refuse(400, "this isn't quoted exactly from your earlier replies in the chat the message is in: %q", oneLine(q, 120))
 		}
 	}
 	root := p.Path

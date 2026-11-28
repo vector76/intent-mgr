@@ -167,6 +167,26 @@ func (h *Hub) Reserve(worker string, paths []string, reason string) (string, err
 		return "", err
 	}
 	root := h.st.project(it.Project).Path
+	// Estimate first (R-TSNS, expect.go): no reservation before the item's estimate is
+	// recorded and cleared, and none of a file outside it.
+	if !it.GoAhead && len(it.Expected) == 0 {
+		return "", refuse(409, "estimate first: before you reserve any file, read the code and record the files you expect "+
+			"to touch with imgr expect PATH... (work item %s has no estimate yet)", it.ID)
+	}
+	if !it.GoAhead {
+		return "", refuse(409, "work item %s %s, so it can't reserve files yet. End your turn now, without a report; "+
+			"you are started again when they have ended. (imgr expect checks again now.)", it.ID, h.startWaitText(it))
+	}
+	var outside []string
+	for _, p := range paths {
+		if key, disp := normPath(root, p); !it.expects(key) {
+			outside = append(outside, disp)
+		}
+	}
+	if len(outside) > 0 {
+		return "", refuse(409, "%s %s outside your estimate; add it first with imgr expect %s, then reserve it",
+			strings.Join(outside, ", "), isAre(len(outside)), strings.Join(outside, " "))
+	}
 	var b strings.Builder
 	for _, p := range paths {
 		key, disp := normPath(root, p)
@@ -217,14 +237,33 @@ func (h *Hub) Unreserve(worker string, paths []string) (string, error) {
 			kept = append(kept, r)
 		}
 		h.st.Reservations = kept
+		// A file released is no longer needed, so it leaves the estimate too: otherwise a
+		// worker waiting for it would wait until this item ends (expect.go).
+		if found {
+			ex := it.Expected[:0]
+			for _, e := range it.Expected {
+				if e.Key != key {
+					ex = append(ex, e)
+				}
+			}
+			it.Expected = ex
+		}
 		if found {
 			fmt.Fprintf(&b, "%s: released\n", disp)
 		} else {
 			fmt.Fprintf(&b, "%s: you didn't hold it\n", disp)
 		}
 	}
+	h.wakeWaiters()
 	h.changed()
 	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+func isAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
 }
 
 // ReadIntent shows requirements by ID, or the vision.

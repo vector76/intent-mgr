@@ -1,4 +1,19 @@
 {{template "top" .}}
+<style>
+.msgimgs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px; }
+.msgimgs img { display:block; max-width:100%; max-height:320px; border-radius:6px; border:1px solid var(--line); background:var(--bg); }
+.attached { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.attached:empty { display:none; }
+.thumb { position:relative; }
+.thumb img { display:block; height:72px; max-width:140px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
+.thumb button { position:absolute; top:-7px; right:-7px; padding:0 6px; line-height:18px; border-radius:10px; font-size:13px; }
+#imgerr:empty { display:none; }
+.chatbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:8px 0; }
+.chatbar form { margin:0; }
+.chatlist { margin:8px 0 12px; }
+.chatlist table { width:100%; border-collapse:collapse; }
+.chatlist td { padding:4px 6px; border-top:1px solid var(--line); vertical-align:top; }
+</style>
 {{if not .ChatProject}}
 <h1>Steward</h1>
 <p class="meta">Add a project first, on the <a href="/projects">Projects &amp; settings</a> page. Each project has its own steward.</p>
@@ -6,31 +21,161 @@
 <h1>Steward of {{.ChatProject.Name}}</h1>
 {{if gt (len .Projects) 1}}<div class="meta">Other projects: {{range .Projects}}{{if ne .ID $.ChatProject.ID}}<a href="/chat/{{.Name}}">{{.Name}}</a> {{end}}{{end}}</div>{{end}}
 <p class="meta">Your words are kept exactly as you write them. The steward records the ones that state or change what you want as intent, keeps the vision and requirements current, and proposes work items for you to approve.</p>
+{{if .ChatPast}}
+<div class="chatbar">
+  <strong>{{.ChatCur.ID}}, a past chat</strong>
+  <span class="meta">started {{when .ChatCur.StartedAt}}{{if .ChatCur.ClosedAt}}, closed {{when .ChatCur.ClosedAt}}{{end}} · {{.ChatTotal}} messages · read-only</span>
+  <form method="post" action="/ui/chat/resume">
+    <input type="hidden" name="project" value="{{.ChatProject.Name}}">
+    <input type="hidden" name="chat" value="{{.ChatCur.ID}}">
+    <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
+    <button class="primary" title="Make this chat current again; the steward resumes its session, with this conversation">Resume this chat</button>
+  </form>
+  <a href="/chat/{{.ChatProject.Name}}">Back to the current chat</a>
+</div>
+{{else}}
+<div class="chatbar">
+  {{if .ChatCur}}<strong>{{.ChatCur.ID}}</strong> <span class="meta">the current chat, started {{when .ChatCur.StartedAt}}{{if gt .ChatTotal .ChatShown}} · the last {{.ChatShown}} of {{.ChatTotal}} messages{{end}}</span>{{end}}
+</div>
+{{end}}
+{{if gt (len .ChatList) 1}}
+<details class="chatlist"{{if .ChatPast}} open{{end}}>
+  <summary>Past chats ({{len .ChatList}} chats in all)</summary>
+  <table>
+  {{range .ChatList}}
+  <tr>
+    <td>{{if .Current}}<a href="/chat/{{$.ChatProject.Name}}">{{.ID}}</a> (current){{else}}<a href="/chat/{{$.ChatProject.Name}}/{{.ID}}">{{.ID}}</a>{{end}}</td>
+    <td class="meta">started {{when .StartedAt}}</td>
+    <td class="meta">{{.Count}} messages</td>
+    <td>{{if .Count}}<span class="meta">{{if eq .LastFrom "owner"}}You{{else if eq .LastFrom "steward"}}Steward{{else}}Hub{{end}}, {{when .LastAt}}:</span> {{.Last}}{{end}}</td>
+  </tr>
+  {{end}}
+  </table>
+</details>
+{{end}}
 <div id="chat">
 {{range .ChatMsgs}}
 <div class="msg {{.From}}">
   <div class="meta">{{if eq .From "owner"}}You{{else if eq .From "steward"}}Steward{{else}}Hub{{end}} · {{.ID}} · {{when .At}}{{if .IntentID}} · recorded as {{.IntentID}}{{end}}{{if .Run}} · <a href="/runs/{{.Run}}">run</a>{{end}}</div>
-  {{if eq .From "owner"}}<div class="text">{{.Text}}</div>{{else}}<div class="md">{{md .Text}}</div>{{end}}
+  {{if eq .From "owner"}}{{if .Text}}<div class="text">{{.Text}}</div>{{end}}{{else}}<div class="md">{{md .Text}}</div>{{end}}
+  {{if .Images}}{{$id := .ID}}<div class="msgimgs">{{range .Images}}<a href="/chat-images/{{$id}}/{{.File}}" target="_blank" title="Open full size"><img src="/chat-images/{{$id}}/{{.File}}" alt="image attached to {{$id}}"></a>{{end}}</div>{{end}}
 </div>
 {{else}}
 <p class="meta">No messages yet. Say what you want; the steward takes it from there.</p>
 {{end}}
-{{if .StewardBusy}}<p class="meta">The steward is working…</p>{{else if .StewardQueued}}<p class="meta">The steward starts on this shortly…</p>{{end}}
+{{if .ChatPast}}{{else if .StewardBusy}}<p class="meta">The steward is working…</p>{{else if .StewardQueued}}<p class="meta">The steward starts on this shortly…</p>{{end}}
 </div>
-<form method="post" action="/ui/chat" class="chatbox" id="chatform">
+{{if not .ChatPast}}
+<form method="post" action="/ui/chat" class="chatbox" id="chatform" enctype="multipart/form-data"
+      data-max-bytes="10485760" data-max-count="4">
   <input type="hidden" name="project" value="{{.ChatProject.Name}}">
   <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
-  <textarea name="text" id="chattext" placeholder="Message the steward (Ctrl+Enter to send)"></textarea>
-  <div class="row"><button class="primary">Send</button></div>
+  <textarea name="text" id="chattext" placeholder="Message the steward (Ctrl+Enter to send; paste images with Ctrl+V)"></textarea>
+  <div class="attached" id="attached"></div>
+  <div class="flash err" id="imgerr"></div>
+  <div class="row">
+    <button class="primary">Send</button>
+    <button type="button" id="pickimg">Attach image…</button>
+    <input type="file" id="imgfile" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+    <span class="meta">Images: PNG, JPEG, GIF or WebP, up to 10 MB each and 4 per message.</span>
+    <button form="newchat" style="margin-left:auto" title="Start the steward in a new session, with a fresh context; this chat moves to the past chats">New chat</button>
+  </div>
 </form>
+<form method="post" action="/ui/chat/new" id="newchat">
+  <input type="hidden" name="project" value="{{.ChatProject.Name}}">
+  <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
+</form>
+{{end}}
 <script>
+// Images in the chat (R-A4XN). Attached images are kept here, outside the page's main part,
+// so the live refresh (which replaces that part) doesn't lose them; the strip under the box
+// is drawn again after each refresh. Listeners sit on the document for the same reason.
 (function () {
-  window.scrollTo(0, document.body.scrollHeight);
-  var t = document.getElementById("chattext");
-  if (t) t.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && t.value.trim()) document.getElementById("chatform").submit();
+  var types = {"image/png": 1, "image/jpeg": 1, "image/gif": 1, "image/webp": 1};
+  var images = []; // {file, url}
+  var errText = "";
+  function form() { return document.getElementById("chatform"); }
+  function mb(n) { return (n / 1048576).toFixed(1) + " MB"; }
+  function showErr(t) { errText = t; var e = document.getElementById("imgerr"); if (e) e.textContent = t; }
+  function draw() {
+    var box = document.getElementById("attached");
+    if (!box) return;
+    box.innerHTML = "";
+    images.forEach(function (im, i) {
+      var d = document.createElement("div"); d.className = "thumb";
+      var img = document.createElement("img"); img.src = im.url; img.alt = im.file.name || "pasted image"; img.title = (im.file.name || "pasted image") + ", " + mb(im.file.size);
+      var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Remove this image"; x.setAttribute("data-remove", i);
+      d.appendChild(img); d.appendChild(x); box.appendChild(d);
+    });
+    var e = document.getElementById("imgerr"); if (e) e.textContent = errText;
+  }
+  function add(files) {
+    var f = form(); if (!f) return;
+    var max = +f.getAttribute("data-max-bytes"), count = +f.getAttribute("data-max-count");
+    var probs = [];
+    files.forEach(function (file) {
+      var name = file.name || "the pasted image";
+      if (!types[file.type]) probs.push(name + " isn't a PNG, JPEG, GIF or WebP image" + (file.type ? " (it is " + file.type + ")" : ""));
+      else if (file.size > max) probs.push(name + " is " + mb(file.size) + ", over the limit of " + mb(max));
+      else if (images.length >= count) probs.push(name + " wasn't attached: a message can carry at most " + count + " images");
+      else images.push({file: file, url: URL.createObjectURL(file)});
+    });
+    showErr(probs.length ? "Not attached: " + probs.join("; ") + "." : "");
+    draw();
+  }
+  function clear() {
+    images.forEach(function (im) { URL.revokeObjectURL(im.url); });
+    images = []; showErr(""); draw();
+  }
+  document.addEventListener("paste", function (e) {
+    if (!e.target || e.target.id !== "chattext" || !e.clipboardData) return;
+    var files = [];
+    var items = e.clipboardData.items || [];
+    for (var i = 0; i < items.length; i++) if (items[i].kind === "file") { var f = items[i].getAsFile(); if (f) files.push(f); }
+    if (!files.length) return; // plain text pastes as usual
+    e.preventDefault();
+    add(files);
   });
-  window.onRefreshed = function () { window.scrollTo(0, document.body.scrollHeight); };
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t && t.hasAttribute && t.hasAttribute("data-remove")) {
+      var i = +t.getAttribute("data-remove");
+      URL.revokeObjectURL(images[i].url); images.splice(i, 1); showErr(""); draw();
+    } else if (t && t.id === "pickimg") {
+      document.getElementById("imgfile").click();
+    }
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "imgfile") { add(Array.prototype.slice.call(e.target.files)); e.target.value = ""; }
+  });
+  var sending = false;
+  function send() {
+    var f = form(), t = document.getElementById("chattext");
+    if (!f || sending) return;
+    if (!t.value.trim() && !images.length) return;
+    var fd = new FormData(f);
+    fd.delete("image");
+    images.forEach(function (im) { fd.append("image", im.file, im.file.name || "pasted"); });
+    sending = true;
+    fetch(f.action, {method: "POST", body: fd}).then(function (r) {
+      var u = new URL(r.url, location.href);
+      var err = u.searchParams.get("err");
+      if (!r.ok) err = err || ("the hub refused it (HTTP " + r.status + ")");
+      if (err) { showErr("Nothing was sent: " + err.replace(/^nothing was sent: /, "")); return; }
+      t.value = ""; clear();
+      location.href = u.pathname + u.search;
+    }).catch(function (e) {
+      showErr("Nothing was sent: the hub couldn't be reached (" + e + ").");
+    }).finally(function () { sending = false; });
+  }
+  document.addEventListener("submit", function (e) {
+    if (e.target && e.target.id === "chatform") { e.preventDefault(); send(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target && e.target.id === "chattext" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+  });
+  window.scrollTo(0, document.body.scrollHeight);
+  window.onRefreshed = function () { draw(); window.scrollTo(0, document.body.scrollHeight); };
 })();
 </script>
 {{end}}
