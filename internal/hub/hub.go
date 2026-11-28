@@ -48,6 +48,7 @@ type Hub struct {
 	quit          chan struct{}
 	statePath     string
 	guardSettings string // the settings file that installs the command guard
+	guardMissing  string // why the guard isn't installed, when it isn't
 }
 
 type hubError struct {
@@ -316,6 +317,35 @@ func (h *Hub) Approve(id string) (string, error) {
 	return fmt.Sprintf("%s approved; a worker starts when a slot is free.", it.ID), nil
 }
 
+// SetItemModel changes the model a work item's runs use from the next run on (R-53Y1);
+// "default" goes back to the hub's.
+func (h *Hub) SetItemModel(id, model string) (string, error) {
+	model = strings.TrimSpace(model)
+	if model == "" || strings.ContainsAny(model, " \t\r\n\"'") {
+		return "", refuse(400, "%q isn't a model name", model)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	it := h.st.item(id)
+	if it == nil {
+		return "", notFound("work item", id)
+	}
+	if it.Ended() {
+		return "", refuse(409, "%s is %s; its model no longer matters", it.ID, it.Status)
+	}
+	if model == "default" {
+		model = ""
+	}
+	it.Model = model
+	shown := model
+	if shown == "" {
+		shown = "the hub's (" + h.model() + ")"
+	}
+	h.st.log(it.ID, "model set to "+shown)
+	h.changed()
+	return fmt.Sprintf("%s's runs use %s from the next run on.", it.ID, shown), nil
+}
+
 func (h *Hub) StopItem(id string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -453,6 +483,15 @@ func (h *Hub) ItemText(id string) (string, error) {
 	var b strings.Builder
 	p := h.st.project(it.Project)
 	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, it.Status)
+	if it.ProposedBy != "" {
+		fmt.Fprintf(&b, "Proposed by the %s.\n", it.ProposedBy)
+	}
+	for _, f := range it.Flags {
+		fmt.Fprintf(&b, "Flagged by the steward: %s\n", f)
+	}
+	if it.Model != "" {
+		fmt.Fprintf(&b, "Model: %s\n", it.Model)
+	}
 	if it.HoldReason != "" {
 		fmt.Fprintf(&b, "Held because: %s\n", it.HoldReason)
 	}
@@ -470,6 +509,12 @@ func (h *Hub) ItemText(id string) (string, error) {
 	for _, q := range h.st.Questions {
 		if q.Item == it.ID {
 			fmt.Fprintf(&b, "\n%s asked by %s: %s\n", q.ID, q.Worker, oneLine(q.Text, 300))
+			if q.Restated != "" {
+				fmt.Fprintf(&b, "  the steward's restatement: %s\n", oneLine(q.Restated, 300))
+			}
+			if q.MergedInto != "" {
+				fmt.Fprintf(&b, "  merged into %s; its answer comes here too\n", q.MergedInto)
+			}
 			switch {
 			case q.IntentID != "":
 				fmt.Fprintf(&b, "  answered (%s): %s\n", q.IntentID, oneLine(q.Answer, 300))
@@ -492,7 +537,11 @@ func (h *Hub) ItemText(id string) (string, error) {
 	}
 	for _, f := range h.st.Followups {
 		if f.Item == it.ID {
-			fmt.Fprintf(&b, "\n%s proposed follow-up: %s\n", f.ID, f.Title)
+			fmt.Fprintf(&b, "\n%s proposed follow-up: %s", f.ID, f.Title)
+			if f.Status != "" {
+				fmt.Fprintf(&b, " (%s)", f.Status)
+			}
+			b.WriteString("\n")
 		}
 	}
 	runs := h.runsOf(it.ID)
@@ -500,6 +549,16 @@ func (h *Hub) ItemText(id string) (string, error) {
 		b.WriteString("\nRuns:\n")
 		for _, r := range runs {
 			fmt.Fprintf(&b, "  %s  %s  %s  %s %s\n", r.ID, r.Worker, r.Kind, r.Outcome, oneLine(r.Detail, 120))
+		}
+	}
+	first := true
+	for _, e := range h.st.History {
+		if e.Item == it.ID {
+			if first {
+				b.WriteString("\nHistory:\n")
+				first = false
+			}
+			fmt.Fprintf(&b, "  %s  %s\n", e.At, e.Text)
 		}
 	}
 	return strings.TrimRight(b.String(), "\n"), nil

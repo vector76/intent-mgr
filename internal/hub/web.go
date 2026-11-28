@@ -126,6 +126,9 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	})
 	post("/ui/items/{id}/approve", func(r *http.Request) (string, error) { return h.Approve(r.PathValue("id")) })
 	post("/ui/items/{id}/stop", func(r *http.Request) (string, error) { return h.StopItem(r.PathValue("id")) })
+	post("/ui/items/{id}/model", func(r *http.Request) (string, error) {
+		return h.SetItemModel(r.PathValue("id"), r.FormValue("model"))
+	})
 	post("/ui/items/{id}/reply", func(r *http.Request) (string, error) { return h.Reply(r.PathValue("id"), formText(r, "text")) })
 	post("/ui/questions/{id}/answer", func(r *http.Request) (string, error) {
 		return h.Answer(r.PathValue("id"), formText(r, "answer"))

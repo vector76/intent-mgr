@@ -34,8 +34,9 @@ func (h *Hub) stewardFor(p *Project) *Steward {
 	return s
 }
 
-// notifySteward queues something for the project's steward. Owner messages always go;
-// what workers send goes unless the owner turned that off. Callers hold h.mu.
+// notifySteward queues something for the project's steward. The owner's words (chat,
+// answers, replies, overturns) always go; what workers send goes unless the owner turned
+// that off (D-5PMA 3, R-PW58). Callers hold h.mu.
 func (h *Hub) notifySteward(projectID, text string, fromOwner bool) {
 	if !fromOwner && h.st.Settings.StewardOff {
 		return
@@ -544,5 +545,5 @@ func (h *Hub) tellStewardOwnerWords(project, what, intentID, words string) {
 	}
 	h.notifySteward(project, fmt.Sprintf("The owner %s (%s):\n%s\n\n"+
 		"Bring the vision and requirements up to date if this changes them (commit with imgr commit-docs), "+
-		"and flag work items it affects (imgr flag-item). It is already recorded; don't capture it again.", what, where, words), false)
+		"and flag work items it affects (imgr flag-item). It is already recorded; don't capture it again.", what, where, words), true)
 }

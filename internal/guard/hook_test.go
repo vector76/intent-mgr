@@ -35,3 +35,16 @@ func TestHook(t *testing.T) {
 		}
 	}
 }
+
+// The steward has no item to report on, so its block message says to tell the owner.
+func TestMessageByRole(t *testing.T) {
+	v := Verdict{Rule: "core.git:reset-hard", Reason: "discards changes"}
+	t.Setenv("IMGR_ROLE", "worker")
+	if m := v.Message(); !strings.Contains(m, "imgr report --status blocked") {
+		t.Errorf("worker: %s", m)
+	}
+	t.Setenv("IMGR_ROLE", "steward")
+	if m := v.Message(); strings.Contains(m, "imgr report") || !strings.Contains(m, "tell the owner in your reply") {
+		t.Errorf("steward: %s", m)
+	}
+}

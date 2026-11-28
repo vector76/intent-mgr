@@ -5,7 +5,7 @@
 {{range .Questions}}
 <div class="card ask">
   <div class="meta">{{.Q.ID}} from {{.Q.Worker}} on <a href="/items/{{.Q.Item}}">{{.Q.Item}}</a> ({{.Title}}), {{when .Q.AskedAt}}</div>
-  {{if .Q.Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Q.Restated}}</div><details><summary>The worker's own words</summary><div class="md">{{md .Q.Text}}</div></details>
+  {{if .Q.Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Q.Restated}}</div><div class="meta">The worker's own words:</div><div class="md">{{md .Q.Text}}</div>
   {{else}}<div class="md">{{md .Q.Text}}</div>{{end}}
   {{if .Q.Recommendation}}<div class="meta">Recommends:</div><div class="md">{{md .Q.Recommendation}}</div>{{end}}
   {{if .Q.CaptureError}}<div class="flash err">Your answer is saved but was not recorded as intent: {{.Q.CaptureError}}. Answer again to retry.</div>{{end}}

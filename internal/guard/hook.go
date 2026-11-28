@@ -69,8 +69,12 @@ func (v Verdict) Message() string {
 	if v.Instead != "" {
 		fmt.Fprintf(&b, " Instead: %s.", strings.TrimSuffix(v.Instead, "."))
 	}
-	b.WriteString(" Don't try to get around this with another command or a script. If the work can't go on without it, " +
-		"say so with `imgr report --status blocked`; the owner decides.")
+	b.WriteString(" Don't try to get around this with another command or a script. If the work can't go on without it, ")
+	if os.Getenv("IMGR_ROLE") == "steward" {
+		b.WriteString("tell the owner in your reply; the owner decides.") // the steward has no item to report on
+	} else {
+		b.WriteString("say so with `imgr report --status blocked`; the owner decides.")
+	}
 	return b.String()
 }
 

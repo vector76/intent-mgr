@@ -111,6 +111,24 @@ func fakeClaude(mode string) int {
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "g1", "name": "Bash", "input": map[string]any{"command": "rm -rf /"}}}}})
 		denials = []any{map[string]any{"tool_use_id": "g1", "tool_name": "Bash", "tool_input": map[string]any{"command": "rm -rf /"}}}
 		say(client("report", "--status", "done", "Did it another way."))
+	case mode == "refusedone" && !resume:
+		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "t1", "name": "Bash", "input": map[string]any{"command": "rm -rf data"}}}}})
+		emit(map[string]any{"type": "system", "subtype": "permission_denied", "tool_use_id": "t1", "decision_reason_type": "classifier", "decision_reason": "deletes data"})
+		say(client("report", "--status", "done", "Worked around it."))
+	case mode == "guardask" && !resume:
+		body, _ := json.Marshal(map[string]any{"tool": "Bash", "command": "git reset --hard", "rule": "core.git:reset-hard", "reason": "discards changes"})
+		req, _ := http.NewRequest("POST", os.Getenv("IMGR_URL")+"/v1/blocks", bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+os.Getenv("IMGR_TOKEN"))
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			resp.Body.Close()
+		}
+		say(client("ask", "May I discard the local changes?"))
+	case mode == "guardlost" && !resume:
+		// the guard denied the call but its report never reached the hub: only the turn's
+		// permission_denials show it
+		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "g1", "name": "Bash", "input": map[string]any{"command": "git reset --hard"}}}}})
+		denials = []any{map[string]any{"tool_use_id": "g1", "tool_name": "Bash", "tool_input": map[string]any{"command": "git reset --hard"}}}
+		say(client("report", "--status", "done", "Done anyway."))
 	case mode == "noreport" && resume:
 		say(client("report", "--status", "done", "Finished after the reply."))
 	case mode == "noreport":
@@ -826,4 +844,171 @@ func TestGuardBlockHoldsTheItem(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), `"args": [`) || !strings.Contains(string(data), `"guard"`) || !strings.Contains(string(data), "Bash|PowerShell") {
 		t.Errorf("guard settings: %s %v", data, err)
 	}
+}
+
+// A refusal holds the item even when the worker carried on and reported done (R-SP1X).
+func TestRefusalThenDoneIsHeld(t *testing.T) {
+	th := newTestHub(t, "refusedone")
+	id := th.addItem(makeProject(t, false))
+	it := th.waitStatus(id, StHeld, StDone)
+	if it.Status != StHeld || !strings.Contains(it.HoldReason, "refused (auto mode classifier: Bash") ||
+		!strings.Contains(it.HoldReason, "reported done: Worked around it.") {
+		t.Fatalf("%s: %s", it.Status, it.HoldReason)
+	}
+}
+
+// A guard block holds the item even when the worker then asked a question; the question
+// can still be answered (R-KVHS).
+func TestGuardBlockThenQuestionIsHeld(t *testing.T) {
+	th := newTestHub(t, "guardask")
+	id := th.addItem(makeProject(t, false))
+	it := th.waitStatus(id, StHeld, StParked)
+	if it.Status != StHeld || !strings.Contains(it.HoldReason, "rule core.git:reset-hard") ||
+		!strings.Contains(it.HoldReason, "1 question(s) from the worker also wait") {
+		t.Fatalf("%s: %s", it.Status, it.HoldReason)
+	}
+	if inbox := th.must("GET", "/v1/inbox", nil); !strings.Contains(inbox, "May I discard") || !strings.Contains(inbox, "core.git:reset-hard") {
+		t.Errorf("inbox:\n%s", inbox)
+	}
+	th.must("POST", "/v1/questions/Q-1/answer", map[string]any{"answer": "No, stash them."})
+}
+
+// A block whose report to the hub was lost is still recognized and holds the item.
+func TestLostGuardReportStillHolds(t *testing.T) {
+	th := newTestHub(t, "guardlost")
+	id := th.addItem(makeProject(t, false))
+	it := th.waitStatus(id, StHeld, StDone)
+	if it.Status != StHeld || !strings.Contains(it.HoldReason, "command guard blocked 1 command(s)") ||
+		!strings.Contains(it.HoldReason, "core.git:reset-hard") {
+		t.Fatalf("%s: %s", it.Status, it.HoldReason)
+	}
+}
+
+// Without the guard no run starts: the item is held with the reason (R-ANHM).
+func TestNoGuardNoRuns(t *testing.T) {
+	old := guardReady
+	guardReady = func() bool { return false }
+	defer func() { guardReady = old }()
+	if _, err := exec.LookPath(findPython()); err != nil {
+		t.Skip("python is needed for the intent-kit stubs")
+	}
+	t.Setenv("FAKECLAUDE_MODE", "noreport")
+	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", MaxWorkers: 2, Model: "fake",
+		Claude: os.Args[0], Imgr: os.Args[0], RunTimeout: 30 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := h.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { srv.Close(); h.Stop() }()
+	th := &testHub{h, t, t.TempDir()}
+	id := th.addItem(makeProject(t, false))
+	it := th.waitStatus(id, StHeld)
+	if !strings.Contains(it.HoldReason, "rules failed to load") || !strings.Contains(it.HoldReason, "no agent runs without it") {
+		t.Fatalf("hold: %s", it.HoldReason)
+	}
+	th.mu.Lock()
+	n := len(th.runsOf(id))
+	th.mu.Unlock()
+	if n != 0 {
+		t.Errorf("%d runs started without the guard", n)
+	}
+}
+
+// The owner's answers reach the steward even when workers' messages don't (D-5PMA 3).
+func TestOwnerWordsReachStewardWhenOff(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	root := makeProject(t, false)
+	th.must("POST", "/v1/projects", map[string]any{"path": root, "name": "p"})
+	th.must("POST", "/v1/settings", map[string]any{"steward": "off"})
+	th.mu.Lock()
+	p := th.st.Projects[0]
+	s := th.stewardFor(p)
+	s.State = "running" // keep the turn from starting, so the inbox can be read
+	th.tellStewardOwnerWords(p.ID, "answered Q-1", "I-T001", "JSON Lines.")
+	th.notifySteward(p.ID, "a worker's question", false)
+	n := len(s.Inbox)
+	th.mu.Unlock()
+	if n != 1 {
+		t.Errorf("steward inbox has %d, want only the owner's answer", n)
+	}
+}
+
+// The owner can change a work item's model after adding it (R-53Y1); imgr show says so.
+func TestSetItemModel(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	id := th.addItem(makeProject(t, false))
+	th.waitStatus(id, StHeld)
+	if out := th.must("POST", "/v1/items/"+id+"/model", map[string]any{"model": "opus"}); !strings.Contains(out, "use opus from the next run on") {
+		t.Fatalf("set: %s", out)
+	}
+	if m := th.item(id).Model; m != "opus" {
+		t.Fatalf("model %q", m)
+	}
+	show := th.must("GET", "/v1/items/"+id, nil)
+	if !strings.Contains(show, "Model: opus") || !strings.Contains(show, "History:") || !strings.Contains(show, "model set to opus") {
+		t.Errorf("show:\n%s", show)
+	}
+	th.must("POST", "/v1/items/"+id+"/model", map[string]any{"model": "default"})
+	if m := th.item(id).Model; m != "" {
+		t.Errorf("default left %q", m)
+	}
+	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "two words"}, ""); code != 400 {
+		t.Errorf("bad model name: %d", code)
+	}
+	th.must("POST", "/v1/items/"+id+"/stop", nil)
+	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "opus"}, ""); code != 409 {
+		t.Errorf("ended item: %d", code)
+	}
+	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "opus"}, th.workerToken()); code != 403 {
+		t.Errorf("a worker changed a model: %d", code)
+	}
+}
+
+// A follow-up becomes a proposed item or is set aside with a reason (R-PW58).
+func TestFollowupsProposedOrSetAside(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	id := th.addItem(makeProject(t, false))
+	th.waitStatus(id, StHeld)
+	th.mu.Lock()
+	it := th.st.item(id)
+	p := th.st.project(it.Project)
+	s := th.stewardFor(p)
+	s.State = "running"
+	th.st.Followups = append(th.st.Followups,
+		&Followup{ID: "FU-1", Item: id, Worker: it.Worker, Title: "Import too", Body: "Add import.", At: now()},
+		&Followup{ID: "FU-2", Item: id, Worker: it.Worker, Title: "Colours", Body: "Colour the output.", At: now()})
+	th.mu.Unlock()
+	if _, err := th.ProposeItem(s.Name, NewItem{Title: "Import", Goal: "Add import.", Checks: "import reads a file"}, "FU-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := th.SetAside(s.Name, "FU-2", ""); err == nil {
+		t.Error("set aside with no reason")
+	}
+	if _, err := th.SetAside(s.Name, "FU-2", "not asked for"); err != nil {
+		t.Fatal(err)
+	}
+	show := th.must("GET", "/v1/items/"+id, nil)
+	if !strings.Contains(show, "FU-1 proposed follow-up: Import too (proposed as W-") || !strings.Contains(show, "FU-2 proposed follow-up: Colours (set aside: not asked for)") {
+		t.Errorf("show:\n%s", show)
+	}
+	th.mu.Lock()
+	defer th.mu.Unlock()
+	for _, x := range th.st.Items {
+		if x.ProposedBy == "steward" && x.Status != StProposed {
+			t.Errorf("the item from a follow-up is %s, not proposed", x.Status)
+		}
+	}
+}
+
+func (th *testHub) workerToken() string {
+	th.mu.Lock()
+	defer th.mu.Unlock()
+	for _, w := range th.st.Workers {
+		return w.Token
+	}
+	th.t.Fatal("no worker")
+	return ""
 }

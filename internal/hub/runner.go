@@ -141,9 +141,13 @@ type finishFunc func(r *Run, pr *proc, gotResult bool, errTail []string)
 // startProcess starts one headless claude run in the project folder and supervises it;
 // finish is called when it ends. Callers hold h.mu.
 func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, env []string, message, item string, finish finishFunc) (*proc, error) {
+	guard, err := h.guardArgs()
+	if err != nil {
+		return nil, err
+	}
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--model", run.Model}
 	args = append(args, workerArgs...)
-	args = append(args, h.guardArgs()...)
+	args = append(args, guard...)
 	if resume {
 		args = append(args, "--resume", session)
 	} else {
@@ -381,7 +385,8 @@ func refusalKind(t string) string {
 }
 
 // settle decides a run's outcome and moves its item on. Callers hold h.mu.
-// A recorded question parks the item, whether or not a blocked report followed (E-S6F4).
+// A recorded question parks the item, whether or not a blocked report followed (E-S6F4),
+// unless a guard block or a refusal holds it.
 func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	it := h.st.item(r.Item)
 	w := h.st.worker(r.Worker)
@@ -398,11 +403,38 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		h.st.log(it.ID, r.ID+" "+outcome+": "+why)
 	}
 	for i, f := range r.Refusals {
+		known := false
 		for _, g := range r.GuardBlocks {
 			if f.Tool == g.Tool && strings.Contains(f.Input, jsonQuote(g.Command)) {
 				r.Refusals[i].Kind, r.Refusals[i].Reason = "command guard", g.Rule+": "+g.Reason
+				known = true
 			}
 		}
+		// A guard block whose report to the hub was lost shows up only as a refusal: one that
+		// carries the guard's message, or one with no reason given (from the turn's
+		// permission_denials). The guard is deterministic, so checking the command again
+		// tells which it was. Auto mode's own refusals say so and are left alone.
+		hookLike := f.Kind == "unknown" || strings.Contains(f.Reason, "command guard")
+		if !known && hookLike && (f.Tool == "Bash" || f.Tool == "PowerShell") {
+			var in struct{ Command string }
+			if json.Unmarshal([]byte(f.Input), &in) == nil && in.Command != "" {
+				if v := guardCheck(in.Command, f.Tool); !v.Allow {
+					r.GuardBlocks = append(r.GuardBlocks, GuardBlock{Tool: f.Tool, Command: in.Command, Rule: v.Rule, Reason: v.Reason, At: now()})
+					r.Refusals[i].Kind, r.Refusals[i].Reason = "command guard", v.Rule+": "+v.Reason
+				}
+			}
+		}
+	}
+	// What else the worker did, added to a hold reason so the owner sees all of it.
+	also := func() string {
+		var b strings.Builder
+		if open > 0 {
+			fmt.Fprintf(&b, ". %d question(s) from the worker also wait for your answer", open)
+		}
+		if it.Report != "" {
+			fmt.Fprintf(&b, ". The worker then reported %s: %s", it.ReportStatus, oneLine(it.Report, 300))
+		}
+		return b.String()
 	}
 	stopping := false
 	select {
@@ -419,17 +451,20 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	case pr.notAuto != "":
 		hold("not auto mode", fmt.Sprintf("the run reported permission mode %q, not auto, so it was stopped. "+
 			"Workers only run in auto mode; check that the model (%s) supports it.", pr.notAuto, r.Model))
+	// A block or refusal holds the item whatever the worker did next: asked a question or
+	// reported done (R-KVHS, R-SP1X). A question still waiting can be answered as usual.
+	case len(r.GuardBlocks) > 0:
+		g := r.GuardBlocks[0]
+		why := fmt.Sprintf("the command guard blocked %d command(s); the first, by rule %s: %s", len(r.GuardBlocks), g.Rule, oneLine(g.Command, 200))
+		hold("guard block", why+also()+". The hub doesn't retry; reply to say how to go on, or stop the item.")
+	case len(r.Refusals) > 0:
+		f := r.Refusals[0]
+		hold("refused", fmt.Sprintf("%d tool call(s) were refused (%s: %s %s)", len(r.Refusals), f.Kind, f.Tool, oneLine(f.Input, 160))+
+			also()+". The hub doesn't retry; reply to say how to go on, or stop the item.")
 	case open > 0:
 		r.Outcome, r.Detail = "parked", fmt.Sprintf("%d question(s) wait for the owner", open)
 		it.Status, w.State = StParked, WParked
 		h.st.log(it.ID, r.ID+" parked: waiting for the owner's answer")
-	case len(r.GuardBlocks) > 0:
-		g := r.GuardBlocks[0]
-		why := fmt.Sprintf("the command guard blocked %d command(s); the first, by rule %s: %s", len(r.GuardBlocks), g.Rule, oneLine(g.Command, 200))
-		if it.Report != "" {
-			why += fmt.Sprintf(". The worker then reported %s: %s", it.ReportStatus, oneLine(it.Report, 300))
-		}
-		hold("guard block", why+". The hub doesn't retry; reply to say how to go on, or stop the item.")
 	case pr.timeout.Load():
 		hold("timed out", fmt.Sprintf("the run went over the time limit (%s) and was ended", h.cfg.RunTimeout))
 	case it.ReportStatus == "done":
@@ -442,10 +477,6 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		h.st.log(it.ID, r.ID+" failed")
 	case it.ReportStatus == "blocked":
 		hold("blocked", "the worker reported it is blocked: "+oneLine(it.Report, 400))
-	case len(r.Refusals) > 0:
-		f := r.Refusals[0]
-		hold("refused", fmt.Sprintf("%d tool call(s) were refused (%s: %s %s) and the run ended without a report. "+
-			"The hub doesn't retry; reply to say how to go on, or stop the item.", len(r.Refusals), f.Kind, f.Tool, oneLine(f.Input, 160)))
 	case !gotResult:
 		hold("crashed", "the run ended without finishing its turn (exit "+strconv.Itoa(r.Exit)+"): "+oneLine(strings.Join(errTail, " "), 300))
 	default:

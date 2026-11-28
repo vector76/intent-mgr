@@ -45,6 +45,10 @@
 {{if .History}}<h2>History</h2><div class="log">{{range .History}}<div><span class="k">{{when .At}}</span>{{.Text}}</div>{{end}}</div>{{end}}
 
 {{with .Item}}{{if not (or (eq .Status "done") (eq .Status "failed") (eq .Status "stopped"))}}
+<form method="post" action="/ui/items/{{.ID}}/model" class="row">
+<input type="hidden" name="back" value="/items/{{.ID}}">
+<label style="margin:0">Model for its next runs</label><input type="text" name="model" value="{{if .Model}}{{.Model}}{{else}}default{{end}}" style="width:12em">
+<button>Set the model</button></form>
 <form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
 <input type="hidden" name="back" value="/items/{{.ID}}"><button>Stop the item</button></form>{{end}}{{end}}
 {{template "bottom" .}}
