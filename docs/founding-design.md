@@ -4,8 +4,9 @@
 intent-mgr process (server, UI backend and orchestrator); "intent-mgr" means the whole tool.*
 
 **Naming convention** [owner: one convention, adopted early; the split below is suggested]:
-- folder, repo, Go module path, binary and CLI: `intent-mgr` (with a dash)
-- the binary is built from `cmd/intent-mgr/`
+- folder, repo and Go module path: `intent-mgr` (with a dash)
+- the binary and its command-line client: `imgr`, built from `cmd/imgr/` (section 7;
+  D-PM95)
 - Go package name, wherever one is needed: `intentmgr` (Go package names are a single
   lowercase word, with no dashes or underscores)
 
@@ -194,7 +195,8 @@ the checks pass. [suggested]
 - **UI**: a browser. Simple server-rendered HTML with small live updates (htmx-style
   partials over server-sent events) rather than a single-page app. [owner: keep it
   simple; the htmx approach is suggested] The terminal pane is the exception and uses
-  xterm.js over a websocket.
+  xterm.js over a websocket. *Built instead with plain JavaScript (I-HHXT) that polls
+  for changes every two seconds (D-PM95).*
 - **Runners**: they supervise the `claude` processes, hold the checkout, install the
   project's hooks (the command guard), report hook events to the hub, and expose
   a real terminal into any agent as an escape hatch. [suggested]
@@ -338,7 +340,7 @@ through a **thin command-line client**. [owner: I-43D4, I-F74Q]
 - **Agents don't call the REST API directly, and there is no MCP server.** [owner:
   I-9TVS, I-F74Q] An agent's only route to a REST endpoint is a shell command, and JSON
   inside shell quoting is fragile, most of all on Windows. [suggested]
-- **The client is the hub's own binary** (`intent-mgr ask`, `intent-mgr reserve`, ...).
+- **The client is the hub's own binary** (`imgr ask`, `imgr reserve`, ...).
   It reads its token and identity from the environment the hub sets at launch, takes
   long text on standard input, and prints plain results. [suggested]
 - **The client is checked against the OpenAPI description in the build**, and the goal
@@ -642,8 +644,16 @@ The recommended contract text, from E-S6F4 (three parts marked *new* are unteste
     - a project can't allowlist itself
     - a single-use code that releases one exact blocked command
     - a check that the hook is still installed
+
+    *As ported (D-9H1N, provisional): a command that can't be analyzed is blocked,
+    never asked about, and a timeout blocks; the agent is told the rule and DCG's
+    alternative where it has one; scripts embedded in a command are checked by a
+    smaller set of the guard's own rules, not DCG's parsers. There are no allowlists,
+    no configuration and no single-use codes, so nothing can be downgraded or
+    allowlisted, and nothing checks that the hook is still installed.*
 - **Credentials** [owner: "makes sense"]:
-  - Workers commit but never push, and runners hold no push credentials.
+  - Workers commit but never push, and runners hold no push credentials. *For now
+    workers don't commit at all (I-HHXT, D-5J0K), since landing isn't built.*
   - Only the hub pushes, after the owner approves.
   - Runners authenticate to the hub with a token.
   - The hub listens on localhost and the Hyper-V network only, until remote access is
@@ -825,10 +835,12 @@ settled, and it includes a basic web UI. [owner: I-G4SX] The rest of this outlin
    `inbox`; `answer`, which records the owner's words verbatim as an intent entry before
    the worker gets them; `digest` of decisions made on the owner's behalf; and the
    worker's final report.
-6. **Advisory reservations:** reserve, release, list, with expiry. More than one worker
+6. **Advisory reservations:** reserve, release, list. Workers' reservations have no
+   expiry (4.8); guests' reservations, which expire, are left out. More than one worker
    at a time, up to a set limit (4.8).
 7. **A basic web UI on the same API**, served by the hub as server-rendered pages with
-   small live updates (htmx over server-sent events, 4.2). Its pages: work items and their
+   small live updates (htmx over server-sent events, 4.2; built with plain JavaScript
+   polling, D-PM95). Its pages: work items and their
    status, the inbox with a box to answer, the digest, and a live view of a worker's run.
    It does only what the command line can do. Answering in the browser records the
    owner's words exactly as `answer` does. No terminal pane, no visual polish, no login

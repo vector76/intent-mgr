@@ -21,7 +21,7 @@ One binary, `imgr`, is both the hub and its command-line client.
 - **Refusals, a run without a report, a blocked report or a run outside auto mode** hold
   the item for you. The hub never retries on its own; you reply or stop the item.
 
-## Milestone 2 (in progress)
+## Milestone 2
 
 - **The steward**: one agent per project that you talk to, in the UI's Steward page or
   with `imgr chat --project NAME TEXT`. The hub keeps your words exactly; the steward

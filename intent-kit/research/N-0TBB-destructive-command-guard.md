@@ -8,7 +8,7 @@ for: [I-DYV8, I-2CS7]
 
 **Summary:** DCG is a hook for AI coding agents that blocks destructive shell commands
 before they run. It is a large Rust program with a regex core, syntax-tree analysis of
-embedded scripts, more than fifty rule packs, native Windows support and a stated
+embedded scripts, 104 rule packs with 2,048 rules (counted from its source at v0.17.2, D-9H1N), native Windows support and a stated
 failure policy. It describes itself as a guard against honest mistakes, not a defence
 against an adversary, and it does not inspect script files an agent writes and then runs.
 Its license withholds all rights from OpenAI and Anthropic and their agents.
