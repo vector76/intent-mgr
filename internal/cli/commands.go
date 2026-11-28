@@ -225,17 +225,6 @@ var Commands = []Command{
 			"session that contributed in the commit's message. Works whether commit per item is on or off, and when no\n" +
 			"done items are waiting. With nothing to commit, it says so and starts no task."},
 	{Name: "projects", Role: "owner", Summary: "List the projects.", Method: "GET", Path: "/v1/projects"},
-	{Name: "add", Role: "owner", Summary: "Add a work item: a goal, its acceptance checks and the requirements it cites.",
-		Method: "POST", Path: "/v1/items", Positional: "[GOAL]", TextField: "goal",
-		Flags: []Flag{
-			{Name: "project", Arg: "NAME", Required: true, Desc: "the project it belongs to"},
-			{Name: "title", Arg: "TITLE", Required: true, Desc: "short title"},
-			{Name: "cites", Arg: "IDS", List: true, Desc: "requirement IDs it cites, comma-separated"},
-			{Name: "checks", Arg: "TEXT", Desc: "acceptance checks, as observable behavior"},
-			{Name: "checks-file", Arg: "PATH", Key: "checks", FromFile: true, Desc: "acceptance checks from a file"},
-			{Name: "model", Arg: "MODEL", Desc: "model for the worker (default: the hub's)"},
-			{Name: "approve", Bool: true, Desc: "approve the acceptance checks now, so work can start"},
-		}},
 	{Name: "items", Role: "owner,steward", Summary: "List the work items; archived ones only with --archived.", Method: "GET", Path: "/v1/items",
 		Flags: []Flag{{Name: "archived", Bool: true, Desc: "list archived items too, marked as archived"}}},
 	{Name: "show", Role: "owner,steward", Summary: "Show one work item: its checks, runs, questions, decisions and report.",

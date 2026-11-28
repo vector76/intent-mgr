@@ -65,13 +65,13 @@ PATH: workers get the hub's own binary on theirs.
 
 ```
 imgr add-project PATH --name NAME
-imgr add --project NAME --title TITLE --cites R-XXXX --checks-file checks.md --approve --file goal.md
+imgr chat --project NAME "what you want"     # the steward proposes work items; only it creates them
+imgr approve W-XXXX                      # approve a proposed item's checks, so work can start
 imgr inbox                               # questions and held items
 imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker resumes
 imgr reply W-XXXX "how to go on"         # for a held item
 imgr digest                              # decisions made on your behalf
 imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
-imgr chat --project NAME "what you want"     # talk to the steward; waits for its reply
 imgr chat-log NAME                       # the conversation so far
 imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 ```

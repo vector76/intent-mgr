@@ -4,7 +4,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -260,9 +259,7 @@ func TestWaitEndToEnd(t *testing.T) {
 	th.st.Workers = append(th.st.Workers, &Worker{Name: "old-heron", Item: "W-HOLD", State: WHeld})
 	th.st.Reservations = append(th.st.Reservations, &Reservation{Key: "shared.go", Path: "shared.go", Holder: "old-heron", Item: "W-HOLD", At: now()})
 	th.mu.Unlock()
-	out := th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": "Change shared", "goal": "Change shared.go.",
-		"checks": "shared.go changed", "approve": true})
-	id := regexp.MustCompile(`W-[0-9A-Z]{4}`).FindString(out)
+	id := th.newItem(NewItem{Project: "notes", Title: "Change shared", Goal: "Change shared.go.", Checks: "shared.go changed", Approve: true})
 	th.waitStatus(id, StBlocked)
 
 	want := "waiting on W-HOLD, which is held for you"

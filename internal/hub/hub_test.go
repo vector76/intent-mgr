@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -308,8 +309,18 @@ func (th *testHub) waitStatus(id string, want ...string) Item {
 
 func (th *testHub) addItem(root string) string {
 	th.must("POST", "/v1/projects", map[string]any{"path": root, "name": "notes"})
-	out := th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": "Add export", "goal": "Add `export [PATH]`.",
-		"checks": "export writes every note", "cites": []string{"R-AB12"}, "approve": true})
+	return th.newItem(NewItem{Project: "notes", Title: "Add export", Goal: "Add `export [PATH]`.",
+		Checks: "export writes every note", Cites: []string{"R-AB12"}, Approve: true})
+}
+
+// newItem adds a work item for a test, in the hub's own process: the hub offers no route for
+// the owner to add one (R-5NJS), only the steward's proposal. It returns the item's ID.
+func (th *testHub) newItem(n NewItem) string {
+	th.t.Helper()
+	out, err := th.AddItem(n)
+	if err != nil {
+		th.t.Fatalf("adding %q: %v", n.Title, err)
+	}
 	return strings.Fields(out)[2]
 }
 
@@ -1105,4 +1116,56 @@ func (th *testHub) workerToken() string {
 	}
 	th.t.Fatal("no worker")
 	return ""
+}
+
+// Only the steward creates work items (R-5NJS): the Inbox & work page has no form for adding
+// one, the form's old web handler and the owner's POST /v1/items are refused and create
+// nothing, the route is gone from the OpenAPI description, and the steward's proposal still
+// shows on the page as proposed, for the owner to approve.
+func TestOnlyTheStewardCreatesItems(t *testing.T) {
+	th, approved, stok := reviseHub(t)
+	items := func() int {
+		th.mu.Lock()
+		defer th.mu.Unlock()
+		return len(th.st.Items)
+	}
+	before := items()
+
+	home := th.page("/")
+	for _, bad := range []string{"Add a work item", `action="/ui/items"`, `id="add-item"`} {
+		if strings.Contains(home, bad) {
+			t.Errorf("the Inbox & work page still has %q", bad)
+		}
+	}
+
+	resp := postForm(t, th.URL()+"/ui/items", url.Values{"back": {"/"}, "project": {"notes"}, "title": {"x"},
+		"goal": {"g"}, "checks": {"c"}, "approve": {"on"}}, th.OwnerToken())
+	if resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST /ui/items: HTTP %d, want 404 or 405", resp.StatusCode)
+	}
+	if code, out := th.call("POST", "/v1/items", map[string]any{"project": "notes", "title": "x", "goal": "g",
+		"checks": "c", "approve": true}, ""); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		t.Errorf("POST /v1/items with the owner's token: %d %s, want 404 or 405", code, out)
+	}
+	if n := items(); n != before {
+		t.Fatalf("%d work items, want %d: a refused call created one", n, before)
+	}
+
+	paths := OpenAPI("http://x")["paths"].(map[string]any)
+	if pi, _ := paths["/v1/items"].(map[string]any); pi["post"] != nil || pi["get"] == nil {
+		t.Errorf("OpenAPI /v1/items: %v, want only get", pi)
+	}
+
+	id := th.propose(stok)
+	if id == approved || items() != before+1 {
+		t.Fatalf("the steward's proposal made no new item (%s)", id)
+	}
+	home = th.page("/")
+	if !regexp.MustCompile(`href="/items/` + id + `">` + id + `</a></td><td><span class="st proposed">`).MatchString(home) {
+		t.Errorf("the proposed item %s isn't listed as proposed on the Inbox & work page", id)
+	}
+	th.must("POST", "/v1/items/"+id+"/approve", nil)
+	if st := th.item(id).Status; st == StProposed {
+		t.Errorf("%s is still proposed after the owner approved it", id)
+	}
 }

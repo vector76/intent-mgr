@@ -207,8 +207,8 @@ func TestUIChatImageLimits(t *testing.T) {
 	}
 
 	// Any other form over its limit.
-	form := "title=x&goal=" + strings.Repeat("g", 2<<20)
-	if loc := uiPost(h, "/ui/items", "application/x-www-form-urlencoded", strings.NewReader(form)); !strings.Contains(loc, "too large") {
+	form := "text=" + strings.Repeat("g", 2<<20)
+	if loc := uiPost(h, "/ui/items/W-1/reply", "application/x-www-form-urlencoded", strings.NewReader(form)); !strings.Contains(loc, "too large") {
 		t.Errorf("oversized form: %s", loc)
 	}
 }

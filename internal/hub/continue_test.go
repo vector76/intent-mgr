@@ -84,9 +84,7 @@ func TestContinueFromTheUI(t *testing.T) {
 	th := newTestHub(t, "noreport")
 	root := makeProject(t, true)
 	id := th.addItem(root)
-	out := th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": "Second", "goal": "Another.",
-		"checks": "it is done", "approve": true})
-	id2 := strings.Fields(out)[2]
+	id2 := th.newItem(NewItem{Project: "notes", Title: "Second", Goal: "Another.", Checks: "it is done", Approve: true})
 	th.waitStatus(id, StHeld)
 	th.waitStatus(id2, StHeld)
 	for _, p := range []string{"/", "/items/" + id} {
@@ -176,8 +174,7 @@ func TestContinueRefused(t *testing.T) {
 	}
 
 	// proposed: not approved yet
-	out := th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": "Other", "goal": "g", "checks": "c"})
-	pid := strings.Fields(out)[2]
+	pid := th.newItem(NewItem{Project: "notes", Title: "Other", Goal: "g", Checks: "c"})
 	// ready comes last: the scheduler may start it at once, so it may already be running
 	for _, st := range []string{StProposed, StRunning, StParked, StDone, StStopped, StReady} {
 		th.mu.Lock()

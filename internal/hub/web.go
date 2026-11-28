@@ -196,14 +196,6 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 		}
 		return h.Chat(r.FormValue("project"), formText(r, "text"), ups...)
 	})
-	post("/ui/items", func(r *http.Request) (string, error) {
-		var cites []string
-		for _, c := range strings.FieldsFunc(r.FormValue("cites"), func(c rune) bool { return c == ',' || c == ' ' }) {
-			cites = append(cites, c)
-		}
-		return h.AddItem(NewItem{Project: r.FormValue("project"), Title: r.FormValue("title"), Goal: formText(r, "goal"),
-			Checks: formText(r, "checks"), Model: r.FormValue("model"), Cites: cites, Approve: r.FormValue("approve") == "on"})
-	})
 	post("/ui/items/{id}/approve", func(r *http.Request) (string, error) { return h.Approve(r.PathValue("id")) })
 	post("/ui/items/{id}/stop", func(r *http.Request) (string, error) { return h.StopItem(r.PathValue("id")) })
 	post("/ui/items/{id}/archive", func(r *http.Request) (string, error) { return h.Archive([]string{r.PathValue("id")}) })

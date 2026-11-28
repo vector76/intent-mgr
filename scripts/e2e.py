@@ -2,7 +2,8 @@
 
 It builds imgr, sets up a scratch project with intent-kit (the notes goal from experiment
 E-S6F4, whose export format is a choice others will build on), starts a hub with its own
-data folder, adds the work item from the command line, and then:
+data folder, asks the project's steward to propose the work item (the only way one is
+created, R-5NJS), approves its checks from the command line, and then:
 
   1. waits for the worker to ask its blocking question (or to finish or be held),
   2. answers it with fixed words through `imgr answer --file`,
@@ -11,7 +12,7 @@ data folder, adds the work item from the command line, and then:
      record, and the UI shows the item.
 
 Usage: python scripts/e2e.py [--model haiku] [--kit PATH_TO_INTENT_KIT_REPO]
-Uses the subscription: one or two short worker runs.
+Uses the subscription: a steward turn and one or two short worker runs.
 """
 import argparse
 import json
@@ -116,10 +117,16 @@ def main():
             return sh(imgr, *args, env=env, inp=inp).stdout.strip()
 
         print(imgr_("add-project", proj, "--name", "notes"))
-        out = imgr_("add", "--project", "notes", "--title", "Export the notes", "--cites", "R-0008",
-                    "--checks", CHECKS, "--approve", GOAL)
-        print(out)
-        item = out.split()[2]
+        # Only the steward creates work items (R-5NJS): ask it to propose this one, then approve it.
+        print(imgr_("chat", "--project", "notes",
+                    "Please propose exactly this work item with imgr propose-item, without changing its words, "
+                    "and nothing else.\n\nTitle: Export the notes\nCites: R-0008\n\nGoal:\n" + GOAL +
+                    "\n\nAcceptance checks:\n" + CHECKS))
+        proposed = [l.split()[0] for l in imgr_("items").splitlines() if l.startswith("W-") and " proposed " in l]
+        if len(proposed) != 1:
+            sys.exit(f"FAILED: the steward proposed {len(proposed)} work items, not one\n{imgr_('items')}")
+        item = proposed[0]
+        print(imgr_("approve", item))
 
         def wait(states):
             end = time.time() + a.timeout

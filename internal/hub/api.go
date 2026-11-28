@@ -199,15 +199,6 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) { return h.CommitDone(c.id) }},
 	{"GET", "/v1/projects", "List projects.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.ProjectsText(), nil }},
-	{"POST", "/v1/items", "Add a work item.", "owner",
-		[]Field{f("project", "string", "project name", true), f("title", "string", "short title", true),
-			f("goal", "string", "the goal", true), f("cites", "array", "requirement IDs", false),
-			f("checks", "string", "acceptance checks", false), f("model", "string", "worker model", false),
-			f("approve", "boolean", "approve the checks now", false)},
-		func(h *Hub, c *call) (string, error) {
-			return h.AddItem(NewItem{Project: c.str("project"), Title: c.str("title"), Goal: c.str("goal"),
-				Checks: c.str("checks"), Model: c.str("model"), Cites: c.list("cites"), Approve: c.flag("approve")})
-		}},
 	{"GET", "/v1/items", "List work items; archived ones only when asked for.", "owner,steward",
 		[]Field{f("archived", "boolean", "list archived items too, marked as archived (a query parameter: ?archived=true)", false)},
 		func(h *Hub, c *call) (string, error) { return h.ItemsListText(c.project, c.flag("archived")), nil }},

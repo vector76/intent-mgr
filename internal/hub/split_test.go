@@ -53,7 +53,7 @@ func TestSplitLayout(t *testing.T) {
 	th := newTestHub(t, "noreport")
 	th.must("POST", "/v1/projects", map[string]any{"path": makeProject(t, true), "name": "notes"})
 	th.must("POST", "/v1/projects", map[string]any{"path": makeProject(t, true), "name": "other"})
-	id := strings.Fields(th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": "Split", "goal": "g", "checks": "c"}))[2]
+	id := th.newItem(NewItem{Project: "notes", Title: "Split", Goal: "g", Checks: "c"})
 
 	// Every right-panel page has the chat on the left, the tabs over the right, and the right
 	// page's own content there.
@@ -62,9 +62,9 @@ func TestSplitLayout(t *testing.T) {
 		"/digest":      "Decided on your behalf",
 		"/projects":    "Add a project",
 		"/items/" + id: id + ":",
-		"/chat/notes":  `id="add-item"`,
-		"/chat/other":  `id="add-item"`,
-		"/chat":        `id="add-item"`,
+		"/chat/notes":  "<h1>Inbox</h1>",
+		"/chat/other":  "<h1>Inbox</h1>",
+		"/chat":        "<h1>Inbox</h1>",
 	} {
 		code, page := th.pageWith(path, nil)
 		if code != 200 {

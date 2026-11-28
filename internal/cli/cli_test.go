@@ -54,7 +54,7 @@ func TestBuildUsageErrors(t *testing.T) {
 		{"answer", nil, "missing QUESTION"},
 		{"reserve", nil, "missing PATH"},
 		{"whoami", []string{"extra"}, "unexpected argument"},
-		{"add", []string{"--project", "p", "--title", "t", "--checks", "a", "--checks-file", "b", "goal"}, "not both"},
+		{"propose-item", []string{"--title", "t", "--checks", "a", "--checks-file", "b", "goal"}, "not both"},
 	} {
 		_, err := build(*Find(c.cmd), c.args, strings.NewReader(""))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -72,9 +72,16 @@ func TestBuildIDAndLists(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(r.Body["paths"], []string{"a.go", "b/c.go"}) || r.Body["reason"] != "export" {
 		t.Fatalf("reserve: %v %v", r, err)
 	}
-	r, err = build(*Find("add"), []string{"--project", "p", "--title", "t", "--cites", "R-1, R-2", "--approve", "the goal"}, strings.NewReader(""))
-	if err != nil || !reflect.DeepEqual(r.Body["cites"], []string{"R-1", "R-2"}) || r.Body["approve"] != true || r.Body["goal"] != "the goal" {
-		t.Fatalf("add: %v %v", r, err)
+	r, err = build(*Find("propose-item"), []string{"--title", "t", "--cites", "R-1, R-2", "the goal"}, strings.NewReader(""))
+	if err != nil || !reflect.DeepEqual(r.Body["cites"], []string{"R-1", "R-2"}) || r.Body["goal"] != "the goal" {
+		t.Fatalf("propose-item: %v %v", r, err)
+	}
+	r, err = build(*Find("archive"), []string{"--all-ended"}, strings.NewReader(""))
+	if err != nil || r.Body["all_ended"] != true {
+		t.Fatalf("archive --all-ended: %v %v", r, err)
+	}
+	if Find("add") != nil {
+		t.Error("imgr add is still offered: only the steward proposes work items (R-5NJS)")
 	}
 	r, err = build(*Find("read-intent"), nil, strings.NewReader(""))
 	if err != nil || !reflect.DeepEqual(r.Body["ids"], []string{}) {

@@ -315,7 +315,8 @@ func (h *Hub) AddProject(path, name string) (string, error) {
 	return fmt.Sprintf("Project %s added: %s%s", name, abs, kit), nil
 }
 
-// NewItem is what the owner gives to add a work item.
+// NewItem is a work item to add. Only the steward's proposal (ProposeItem) adds one, never
+// approved (R-5NJS); Approve is for tests that need an approved item.
 type NewItem struct {
 	Project, Title, Goal, Checks, Model string
 	Cites                               []string
@@ -528,7 +529,7 @@ func (h *Hub) ItemsListText(project string, archived bool) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.st.Items) == 0 {
-		return "No work items yet. Add one with: imgr add --project NAME --title TITLE --checks TEXT GOAL"
+		return "No work items yet. The steward proposes them: talk to it in the chat, or with imgr chat --project NAME TEXT."
 	}
 	var b strings.Builder
 	hidden := 0

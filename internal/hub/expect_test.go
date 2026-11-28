@@ -245,9 +245,7 @@ func TestOverlapEndToEnd(t *testing.T) {
 	root := makeProject(t, false)
 	th.must("POST", "/v1/projects", map[string]any{"path": root, "name": "notes"})
 	add := func(title string) string {
-		out := th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": title, "goal": "Change shared.go.",
-			"checks": "shared.go changed", "approve": true})
-		return regexp.MustCompile(`W-[0-9A-Z]{4}`).FindString(out)
+		return th.newItem(NewItem{Project: "notes", Title: title, Goal: "Change shared.go.", Checks: "shared.go changed", Approve: true})
 	}
 	first := add("first")
 	th.waitStatus(first, StParked)
