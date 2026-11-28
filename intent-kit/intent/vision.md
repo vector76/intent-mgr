@@ -268,6 +268,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   decide whether to push or hand off to more scrutiny. (I-NY4J)
 - **Acceptance checks.** The agent poses them and only the owner approves them. (I-NY4J,
   I-5DAC)
+  Before approving, the owner gets a proposed item changed by asking the steward in the
+  chat: the steward can revise its goal, checks or title until it's approved, and the
+  item's history records each revision. A proposed item that isn't wanted can be
+  dropped, from the UI or by the steward with a reason. The item page says, beside the
+  approve button, that changes are asked for in the chat. (I-2AGK)
 - **The steward.** The owner talks to a top-level chat agent, the steward. (I-5DAC) It runs
   on Opus by default, changeable in settings like the worker model. It edits the vision,
   requirements and decisions directly and commits them, and never edits the owner's

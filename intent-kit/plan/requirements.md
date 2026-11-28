@@ -183,6 +183,12 @@ what workers send up, built without stopping for the owner's questions.
 - **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
   owner approves the checks. (I-5DAC, I-NY4J)
   *Status: partly built: the API is owner-only, but the UI's approve form takes no token, so an agent on the machine could approve checks.*
+- **R-YHG0** (target) Until the owner approves a proposed item's checks, the steward can
+  revise its goal, checks or title, and the item's history records each revision. A
+  proposed item can be dropped, by the owner from the UI or by the steward with a
+  reason. Beside the approve button, a proposed item's page says to ask the steward in
+  the chat to change the goal or checks. (I-2AGK)
+  *Status: not yet implemented: a proposed item can only be approved.*
 - **R-8T7F** (target) The inbox may show a shortened question or hold reason at first,
   so long ones don't flood the page, but the owner can expand each to its full text,
   with Markdown rendered, before answering. (I-GEZ7)
