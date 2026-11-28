@@ -21,6 +21,18 @@ One binary, `imgr`, is both the hub and its command-line client.
 - **Refusals, a run without a report, a blocked report or a run outside auto mode** hold
   the item for you. The hub never retries on its own; you reply or stop the item.
 
+## Milestone 2 (in progress)
+
+- **The steward**: one agent per project that you talk to, in the UI's Steward page or
+  with `imgr chat --project NAME TEXT`. The hub keeps your words exactly; the steward
+  picks the messages that are intent and the hub records them verbatim as intent
+  entries. It keeps the vision and requirements current, proposes work items for you to
+  approve, restates or merges workers' questions, turns follow-ups into proposed items,
+  and is told each answer you give.
+- **The command guard** (`imgr guard`, a PreToolUse hook on every run the hub starts)
+  fails closed and holds the item on a block. Its rules aren't in yet, so the hub doesn't
+  install it for now.
+
 ## Use
 
 ```
@@ -39,6 +51,8 @@ imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker r
 imgr reply W-XXXX "how to go on"         # for a held item
 imgr digest                              # decisions made on your behalf
 imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
+imgr chat --project NAME "what you want"     # talk to the steward; waits for its reply
+imgr chat-log NAME                       # the conversation so far
 imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 ```
 
@@ -48,3 +62,5 @@ imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
   stand-in for `claude`.
 - `python scripts/e2e.py`: the same loop with a real Haiku worker on a scratch project
   with intent-kit (uses a little of the subscription).
+- `python scripts/e2e_steward.py`: the steward with real runs: chat, capture, proposed
+  item, a worker's question, the answer.
