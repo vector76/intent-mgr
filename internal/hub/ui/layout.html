@@ -40,6 +40,12 @@ th { color:var(--muted); font-weight:500; font-size:13px; }
 .flash { padding:8px 12px; border-radius:6px; margin:8px 0; white-space:pre-wrap; }
 .flash.ok { background:var(--okbg); color:var(--ok); }
 .flash.err { background:var(--errbg); color:var(--err); }
+.msg { margin:10px 0; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); max-width:88%; }
+.msg.owner { margin-left:auto; background:#e7eef7; border-color:#cfdcec; }
+@media (prefers-color-scheme: dark) { .msg.owner { background:#1f2a36; border-color:#2c3b4c; } }
+.msg.hub { background:var(--warnbg); border-color:var(--line); }
+.msg .meta { margin-bottom:4px; }
+.chatbox { position:sticky; bottom:0; background:var(--bg); padding:10px 0; }
 .log div { padding:3px 0; border-bottom:1px dashed var(--line); }
 .log .k { display:inline-block; min-width:110px; color:var(--muted); font-size:13px; }
 .log .k-said { color:var(--fg); }
@@ -52,6 +58,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <body>
 <header>
 <b>Intent Manager</b>
+<a href="/chat" class="{{if eq .Active "chat"}}on{{end}}">Steward</a>
 <a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
 <a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects &amp; settings</a>

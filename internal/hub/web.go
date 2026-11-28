@@ -64,6 +64,12 @@ type page struct {
 	Run             *Run
 	RunLines        []LogLine
 	Reservations    []Reservation
+	ChatProject     *Project
+	ChatMsgs        []ChatMessage
+	StewardBusy     bool
+	StewardQueued   int
+	StewardModel    string
+	StewardOn       bool
 	DefaultModel    string
 	DigestCount     int
 	ServeModel      string
@@ -74,6 +80,8 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", h.uiPage("home"))
 	mux.HandleFunc("GET /digest", h.uiPage("digest"))
 	mux.HandleFunc("GET /projects", h.uiPage("projects"))
+	mux.HandleFunc("GET /chat", h.uiPage("chat"))
+	mux.HandleFunc("GET /chat/{id}", h.uiPage("chat"))
 	mux.HandleFunc("GET /items/{id}", h.uiPage("item"))
 	mux.HandleFunc("GET /runs/{id}", h.uiPage("run"))
 	mux.HandleFunc("GET /ui/version", h.uiVersion)
@@ -84,6 +92,10 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 			_ = r.ParseForm()
 			msg, err := do(r)
 			back := r.FormValue("back")
+			if strings.HasPrefix(back, "/chat") && err == nil {
+				http.Redirect(w, r, back, http.StatusSeeOther) // the message itself shows; no banner
+				return
+			}
 			if back == "" || !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
 				back = "/"
 			}
@@ -102,6 +114,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/settings", func(r *http.Request) (string, error) {
 		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"))
 	})
+	post("/ui/chat", func(r *http.Request) (string, error) { return h.Chat(r.FormValue("project"), formText(r, "text")) })
 	post("/ui/items", func(r *http.Request) (string, error) {
 		var cites []string
 		for _, c := range strings.FieldsFunc(r.FormValue("cites"), func(c rune) bool { return c == ',' || c == ' ' }) {
@@ -147,7 +160,8 @@ func (h *Hub) uiPage(name string) http.HandlerFunc {
 func (h *Hub) buildPage(name, id string) (*page, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays()}
+	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
+		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}
@@ -201,6 +215,32 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 		}
 	case "projects":
 		p.Title = "Projects"
+	case "chat":
+		p.Title = "Steward"
+		var pr *Project
+		if id != "" {
+			pr = h.st.project(id)
+			if pr == nil {
+				return nil, false
+			}
+		} else if len(h.st.Projects) > 0 {
+			pr = h.st.Projects[0]
+		}
+		if pr != nil {
+			pc := *pr
+			p.ChatProject, p.Title = &pc, "Steward of "+pr.Name
+			for _, m := range h.st.Chat {
+				if m.Project == pr.ID {
+					p.ChatMsgs = append(p.ChatMsgs, *m)
+				}
+			}
+			if len(p.ChatMsgs) > 200 {
+				p.ChatMsgs = p.ChatMsgs[len(p.ChatMsgs)-200:]
+			}
+			if s := h.st.steward(pr.ID); s != nil {
+				p.StewardBusy, p.StewardQueued = s.State == "running", len(s.Inbox)
+			}
+		}
 	case "item":
 		it := h.st.item(id)
 		if it == nil {

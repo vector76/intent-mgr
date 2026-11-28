@@ -1,6 +1,6 @@
 {{template "top" .}}
 {{with .Run}}
-<h1>{{.ID}}: {{.Kind}} of <span class="mono">{{.Worker}}</span> on <a href="/items/{{.Item}}">{{.Item}}</a></h1>
+<h1>{{.ID}}: {{.Kind}} of <span class="mono">{{.Worker}}</span>{{if .Item}} on <a href="/items/{{.Item}}">{{.Item}}</a>{{end}}</h1>
 <div class="meta">Model {{.Model}}{{if .PermissionMode}} · permission mode {{.PermissionMode}}{{end}}{{if .Version}} · Claude Code {{.Version}}{{end}} · started {{when .StartedAt}}{{if .EndedAt}} · ended {{when .EndedAt}}{{end}}</div>
 <div class="card"><b>Outcome:</b> {{if .Outcome}}{{.Outcome}} <span class="text">{{.Detail}}</span>{{else}}<span class="st running">running</span>{{end}}
 {{if .RecordSweep}}<div class="meta">Record: {{.RecordSweep}}</div>{{end}}</div>

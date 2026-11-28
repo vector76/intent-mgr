@@ -19,6 +19,10 @@
   <input type="text" name="model" placeholder="{{.DefaultModel}}">
   <label>Days after it ends that a work item is deleted from the hub (now {{.RetainDays}}). Items with decisions still to confirm are kept.</label>
   <input type="text" name="retain_days" placeholder="{{.RetainDays}}">
+  <label>The steward's model (now {{.StewardModel}}; "default" goes back to opus). It must support auto mode.</label>
+  <input type="text" name="steward_model" placeholder="{{.StewardModel}}">
+  <label>Workers' questions and follow-ups go to the steward (your chat messages always do)</label>
+  <select name="steward"><option value="">{{if .StewardOn}}on{{else}}off{{end}} (unchanged)</option><option value="on">on</option><option value="off">off</option></select>
   <div class="row"><button class="primary">Save</button></div>
 </form>
 {{template "bottom" .}}

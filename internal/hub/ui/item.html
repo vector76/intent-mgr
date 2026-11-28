@@ -2,6 +2,8 @@
 {{with .Item}}
 <h1>{{.ID}}: {{.Title}} <span class="st {{.Status}}">{{.Status}}</span></h1>
 <div class="meta">Project {{.ProjectName}}{{if .Worker}} · worker <span class="mono">{{.Worker}}</span>{{end}}{{if .Cites}} · cites {{range $i, $c := .Cites}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}</div>
+{{if .ProposedBy}}<div class="meta">Proposed by the {{.ProposedBy}}.</div>{{end}}
+{{range .Flags}}<div class="flash err">Flagged by the steward: {{.}}</div>{{end}}
 {{if .HoldReason}}<div class="card held"><div class="text">{{.HoldReason}}</div>
   <form method="post" action="/ui/items/{{.ID}}/reply">
     <input type="hidden" name="back" value="/items/{{.ID}}">
@@ -17,7 +19,9 @@
 {{end}}
 
 {{if .ItemQuestions}}<h2>Questions</h2>
-{{range .ItemQuestions}}<div class="card ask"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div><div class="text">{{.Text}}</div>
+{{range .ItemQuestions}}<div class="card ask"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div>{{if .Restated}}<div class="text"><b>The steward's restatement:</b> {{.Restated}}</div>{{end}}
+{{if .MergedInto}}<div class="meta">Merged into {{.MergedInto}}; its answer comes here too.</div>{{end}}
+<div class="text">{{.Text}}</div>
 {{if .IntentID}}<div class="text"><b>Answer</b> ({{.IntentID}}): {{.Answer}}</div>
 {{else}}<form method="post" action="/ui/questions/{{.ID}}/answer"><input type="hidden" name="back" value="/items/{{.Item}}">
 <textarea name="answer" placeholder="Your answer. It is recorded word for word as intent, then given to the worker.">{{.Answer}}</textarea>
@@ -31,7 +35,7 @@
 {{if eq .Status "unconfirmed"}}<a href="/digest">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
 
 {{if .ItemNotes}}<h2>Notes</h2>{{range .ItemNotes}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><div class="text">{{.Text}}</div></div>{{end}}{{end}}
-{{if .ItemFollowups}}<h2>Proposed follow-ups</h2>{{range .ItemFollowups}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><b>{{.Title}}</b><div class="text">{{.Body}}</div></div>{{end}}{{end}}
+{{if .ItemFollowups}}<h2>Proposed follow-ups</h2>{{range .ItemFollowups}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}{{if .Status}} · {{.Status}}{{end}}</div><b>{{.Title}}</b><div class="text">{{.Body}}</div></div>{{end}}{{end}}
 
 {{if .ItemRuns}}<h2>Runs</h2>
 <table><tr><th>Run</th><th>Kind</th><th>Outcome</th><th>Started</th></tr>

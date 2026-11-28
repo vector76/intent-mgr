@@ -604,7 +604,7 @@ func TestUIPolling(t *testing.T) {
 	if more := get(fmt.Sprintf("/ui/runs/run-1/lines?from=%d", int(next))); len(anyList(more["lines"])) != 0 {
 		t.Errorf("lines after the end: %v", more)
 	}
-	for _, p := range []string{"/", "/items/" + id, "/runs/run-1", "/digest", "/projects"} {
+	for _, p := range []string{"/", "/items/" + id, "/runs/run-1", "/digest", "/projects", "/chat"} {
 		resp, err := http.Get(th.URL() + p)
 		if err != nil || resp.StatusCode != 200 {
 			t.Errorf("%s: %v", p, err)

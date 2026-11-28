@@ -1,0 +1,37 @@
+{{template "top" .}}
+{{if not .ChatProject}}
+<h1>Steward</h1>
+<p class="meta">Add a project first, on the <a href="/projects">Projects &amp; settings</a> page. Each project has its own steward.</p>
+{{else}}
+<h1>Steward of {{.ChatProject.Name}}</h1>
+{{if gt (len .Projects) 1}}<div class="meta">Other projects: {{range .Projects}}{{if ne .ID $.ChatProject.ID}}<a href="/chat/{{.Name}}">{{.Name}}</a> {{end}}{{end}}</div>{{end}}
+<p class="meta">Your words are kept exactly as you write them. The steward records the ones that state or change what you want as intent, keeps the vision and requirements current, and proposes work items for you to approve.</p>
+<div id="chat">
+{{range .ChatMsgs}}
+<div class="msg {{.From}}">
+  <div class="meta">{{if eq .From "owner"}}You{{else if eq .From "steward"}}Steward{{else}}Hub{{end}} · {{.ID}} · {{when .At}}{{if .IntentID}} · recorded as {{.IntentID}}{{end}}{{if .Run}} · <a href="/runs/{{.Run}}">run</a>{{end}}</div>
+  <div class="text">{{.Text}}</div>
+</div>
+{{else}}
+<p class="meta">No messages yet. Say what you want; the steward takes it from there.</p>
+{{end}}
+{{if .StewardBusy}}<p class="meta">The steward is working…</p>{{else if .StewardQueued}}<p class="meta">The steward starts on this shortly…</p>{{end}}
+</div>
+<form method="post" action="/ui/chat" class="chatbox" id="chatform">
+  <input type="hidden" name="project" value="{{.ChatProject.Name}}">
+  <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
+  <textarea name="text" id="chattext" placeholder="Message the steward (Ctrl+Enter to send)"></textarea>
+  <div class="row"><button class="primary">Send</button></div>
+</form>
+<script>
+(function () {
+  window.scrollTo(0, document.body.scrollHeight);
+  var t = document.getElementById("chattext");
+  if (t) t.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && t.value.trim()) document.getElementById("chatform").submit();
+  });
+  window.onRefreshed = function () { window.scrollTo(0, document.body.scrollHeight); };
+})();
+</script>
+{{end}}
+{{template "bottom" .}}
