@@ -157,9 +157,11 @@ Summarized from intent-kit's PHILOSOPHY.md. That file is the fuller statement; r
   (a requirement), not on the intent entry, because the gap is between the intent and its
   realization. A requirement marked this way reads as roadmap and reconciles cleanly.
   [owner: I-V6FZ] The audit then reports only gaps that carry no such mark. [suggested]
-- [open: how a push appears in history. A squash, many commits with a tag at the
-  consistent point, or a branch merged back; the owner is conflicted, and a merge commit
-  would break linear history. I-V6FZ]
+- **How a push appears in history is a per-project option** (merge discipline): a
+  branch merged back, a tag that moves forward to the consistent point, linear, squash,
+  or something else. The tool doesn't impose one on everyone who uses it. [owner:
+  I-VVZK] [open: which one this project uses. The owner is conflicted, and a merge
+  commit would break linear history. I-V6FZ]
 - **A change as intent + spec + code together is for outside submissions.** Someone else
   proposing a change proposes it to intent, requirements and implementation at once, and
   plain code with no intent behind it is not accepted. The owner's own work is not
