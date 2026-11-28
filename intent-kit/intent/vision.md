@@ -216,7 +216,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   items that are retired are deleted after some time goes by. (I-HHXT)
   The list of work items doesn't grow without end on screen either: an ended item (done,
   stopped, failed and so on) can be archived, and a checkbox shows or hides archived
-  items. (I-XCM4)
+  items. (I-XCM4) When the hub has only one project, the work item table has no project
+  column. (I-PRM8)
 - **The worker model is an option the tool provides**, not fixed; Sonnet by default.
   (I-HHXT)
 - **Workers don't decide when to commit.** (I-HHXT, I-FFT4) They don't commit eagerly,

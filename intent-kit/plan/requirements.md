@@ -138,6 +138,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   control fits the list without making its rows taller. (I-XCM4, I-2JJ7)
   *Status: partly built: archiving works, but the Archive and Unarchive buttons are full
   size and make their rows taller than the others.*
+- **R-X38C** (target) When the hub has only one project, the table of work items shows no
+  project column; with two or more projects it shows it. (I-PRM8)
+  *Status: not yet implemented.*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
