@@ -86,6 +86,12 @@ var Routes = []Route{
 	{"GET", "/v1/whoami", "Who the caller is.", "owner,worker,steward", nil,
 		func(h *Hub, c *call) (string, error) { return h.Whoami(c.worker) }},
 
+	{"POST", "/v1/blocks", "The command guard reports a command it refused (called by imgr guard, not the client).", "worker,steward",
+		[]Field{f("tool", "string", "Bash or PowerShell", true), f("command", "string", "the command", true),
+			f("rule", "string", "the rule that fired", true), f("reason", "string", "why", false)},
+		func(h *Hub, c *call) (string, error) {
+			return h.RecordBlock(c.worker, GuardBlock{Tool: c.str("tool"), Command: c.str("command"), Rule: c.str("rule"), Reason: c.str("reason")})
+		}},
 	{"POST", "/v1/capture", "Record the owner's chat messages as one intent entry, from their stored words.", "steward",
 		[]Field{f("messages", "array", "message IDs", true), f("slug", "string", "short name for the entry", true),
 			f("questions", "array", "the steward's words they answer, quoted exactly", false), f("tags", "array", "tags", false)},

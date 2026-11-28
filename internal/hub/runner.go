@@ -351,6 +351,12 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	h.poke()
 }
 
+// jsonQuote is how a string appears inside JSON, without the quotes.
+func jsonQuote(s string) string {
+	data, _ := json.Marshal(s)
+	return string(data[1 : len(data)-1])
+}
+
 func hasRefusal(rs []Refusal, t [2]string) bool {
 	for _, r := range rs {
 		if r.Tool == t[0] && r.Input == t[1] {
@@ -391,6 +397,13 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		w.State = WHeld
 		h.st.log(it.ID, r.ID+" "+outcome+": "+why)
 	}
+	for i, f := range r.Refusals {
+		for _, g := range r.GuardBlocks {
+			if f.Tool == g.Tool && strings.Contains(f.Input, jsonQuote(g.Command)) {
+				r.Refusals[i].Kind, r.Refusals[i].Reason = "command guard", g.Rule+": "+g.Reason
+			}
+		}
+	}
 	stopping := false
 	select {
 	case <-h.quit:
@@ -410,6 +423,13 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		r.Outcome, r.Detail = "parked", fmt.Sprintf("%d question(s) wait for the owner", open)
 		it.Status, w.State = StParked, WParked
 		h.st.log(it.ID, r.ID+" parked: waiting for the owner's answer")
+	case len(r.GuardBlocks) > 0:
+		g := r.GuardBlocks[0]
+		why := fmt.Sprintf("the command guard blocked %d command(s); the first, by rule %s: %s", len(r.GuardBlocks), g.Rule, oneLine(g.Command, 200))
+		if it.Report != "" {
+			why += fmt.Sprintf(". The worker then reported %s: %s", it.ReportStatus, oneLine(it.Report, 300))
+		}
+		hold("guard block", why+". The hub doesn't retry; reply to say how to go on, or stop the item.")
 	case pr.timeout.Load():
 		hold("timed out", fmt.Sprintf("the run went over the time limit (%s) and was ended", h.cfg.RunTimeout))
 	case it.ReportStatus == "done":

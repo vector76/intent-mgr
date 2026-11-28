@@ -209,7 +209,11 @@ func (h *Hub) stewardSettle(r *Run, pr *proc, gotResult bool, errTail []string) 
 		from, text = "steward", strings.TrimSpace(r.Result)
 		r.Outcome = "replied"
 	}
-	if len(r.Refusals) > 0 {
+	if len(r.GuardBlocks) > 0 {
+		g := r.GuardBlocks[0]
+		text += fmt.Sprintf("\n\n(Hub: the command guard blocked %d of the steward's commands this turn, first by rule %s: %s.)",
+			len(r.GuardBlocks), g.Rule, oneLine(g.Command, 160))
+	} else if len(r.Refusals) > 0 {
 		f := r.Refusals[0]
 		text += fmt.Sprintf("\n\n(Hub: %d of the steward's tool calls were refused this turn, first %s: %s %s.)",
 			len(r.Refusals), f.Kind, f.Tool, oneLine(f.Input, 160))
@@ -491,6 +495,25 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 		return "", refuse(500, "not committed: %s", lastLines(text+" "+cerr.Error(), 6))
 	}
 	return lastLines(text, 4), nil
+}
+
+// RecordBlock attaches a command-guard block to the caller's live run.
+func (h *Hub) RecordBlock(name string, g GuardBlock) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := len(h.st.Runs) - 1; i >= 0; i-- {
+		r := h.st.Runs[i]
+		if r.Worker == name && r.EndedAt == "" {
+			g.At = now()
+			r.GuardBlocks = append(r.GuardBlocks, g)
+			if r.Item != "" {
+				h.st.log(r.Item, "the command guard blocked a command ("+g.Rule+")")
+			}
+			h.changed()
+			return "recorded", nil
+		}
+	}
+	return "", refuse(409, "no live run for %s", name)
 }
 
 // ======================================================================================

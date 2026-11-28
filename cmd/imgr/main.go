@@ -5,10 +5,14 @@ import (
 	"os"
 
 	"intent-mgr/internal/cli"
+	"intent-mgr/internal/guard"
 	"intent-mgr/internal/hub"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "guard" {
+		os.Exit(guard.HookMain(os.Stdin, os.Stdout))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		os.Exit(hub.ServeMain(os.Args[2:]))
 	}

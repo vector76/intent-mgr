@@ -64,6 +64,11 @@ type Refusal struct {
 	Tool, Kind, Input, Reason string
 }
 
+// GuardBlock is a command the command guard refused during a run.
+type GuardBlock struct {
+	Tool, Command, Rule, Reason, At string
+}
+
 type Run struct {
 	ID, Worker, Item, Kind, Model string
 	Project                       string `json:",omitempty"`
@@ -75,7 +80,8 @@ type Run struct {
 	Result                        string    `json:",omitempty"`
 	CostUSD                       float64   `json:",omitempty"`
 	Log                           string
-	RecordSweep                   string `json:",omitempty"`
+	RecordSweep                   string       `json:",omitempty"`
+	GuardBlocks                   []GuardBlock `json:",omitempty"`
 }
 
 type Question struct {

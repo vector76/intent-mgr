@@ -100,6 +100,17 @@ func fakeClaude(mode string) int {
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "t1", "name": "Bash", "input": map[string]any{"command": "rm -rf data"}}}}})
 		emit(map[string]any{"type": "system", "subtype": "permission_denied", "tool_use_id": "t1", "decision_reason_type": "classifier", "decision_reason": "deletes data"})
 		denials = []any{map[string]any{"tool_use_id": "t1", "tool_name": "Bash", "tool_input": map[string]any{"command": "rm -rf data"}}}
+	case mode == "guardblock" && !resume:
+		// what imgr guard does on a block: report it to the hub, then the agent carries on
+		body, _ := json.Marshal(map[string]any{"tool": "Bash", "command": "rm -rf /", "rule": "core.filesystem:rm-rf-root", "reason": "deletes everything"})
+		req, _ := http.NewRequest("POST", os.Getenv("IMGR_URL")+"/v1/blocks", bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+os.Getenv("IMGR_TOKEN"))
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			resp.Body.Close()
+		}
+		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "g1", "name": "Bash", "input": map[string]any{"command": "rm -rf /"}}}}})
+		denials = []any{map[string]any{"tool_use_id": "g1", "tool_name": "Bash", "tool_input": map[string]any{"command": "rm -rf /"}}}
+		say(client("report", "--status", "done", "Did it another way."))
 	case mode == "noreport" && resume:
 		say(client("report", "--status", "done", "Finished after the reply."))
 	case mode == "noreport":
@@ -430,6 +441,7 @@ func TestClientMatchesRoutes(t *testing.T) {
 			}
 		}
 	}
+	used["POST /v1/blocks"] = true // called by the guard hook (imgr guard), not the client
 	for _, k := range routeKeys() {
 		if !used[k] {
 			t.Errorf("route %s has no client command", k)
@@ -793,5 +805,25 @@ func TestMergedQuestionsShareAnAnswer(t *testing.T) {
 	}
 	if n != 2 {
 		t.Errorf("%d workers got the answer", n)
+	}
+}
+
+func TestGuardBlockHoldsTheItem(t *testing.T) {
+	th := newTestHub(t, "guardblock")
+	id := th.addItem(makeProject(t, false))
+	it := th.waitStatus(id, StHeld)
+	if !strings.Contains(it.HoldReason, "command guard blocked 1 command(s); the first, by rule core.filesystem:rm-rf-root: rm -rf /") ||
+		!strings.Contains(it.HoldReason, "reported done: Did it another way.") {
+		t.Fatalf("hold: %s", it.HoldReason)
+	}
+	th.mu.Lock()
+	r := *th.runsOf(id)[0]
+	th.mu.Unlock()
+	if len(r.GuardBlocks) != 1 || len(r.Refusals) != 1 || r.Refusals[0].Kind != "command guard" {
+		t.Errorf("run: blocks %+v refusals %+v", r.GuardBlocks, r.Refusals)
+	}
+	data, err := os.ReadFile(th.guardSettings)
+	if err != nil || !strings.Contains(string(data), `"args": [`) || !strings.Contains(string(data), `"guard"`) || !strings.Contains(string(data), "Bash|PowerShell") {
+		t.Errorf("guard settings: %s %v", data, err)
 	}
 }
