@@ -197,6 +197,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
   binary. (I-PKWE) A JSON state file is fine for it. It must not grow indefinitely: work
   items that are retired are deleted after some time goes by. (I-HHXT)
+  The list of work items doesn't grow without end on screen either: an ended item (done,
+  stopped, failed and so on) can be archived, and a checkbox shows or hides archived
+  items. (I-XCM4)
 - **The worker model is an option the tool provides**, not fixed; Sonnet by default.
   (I-HHXT)
 - **Workers don't commit.** (I-HHXT)

@@ -114,6 +114,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   after it ends, unless decisions made in it still wait for the owner to confirm them
   (D-5J0K). The time is the owner's to set; the default is a provisional choice (D-5J0K). (I-HHXT)
   *Status: partly built: ended work items are deleted, but chat messages, steward runs and their logs never are.*
+- **R-QQZ1** (target) The owner can archive an ended work item (done, stopped, failed or
+  otherwise ended). Archived items are hidden from the work item lists unless a checkbox
+  to show them is ticked. Archiving changes nothing else about the item. (I-XCM4)
+  *Status: not yet implemented: every item is listed until the hub deletes it.*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
