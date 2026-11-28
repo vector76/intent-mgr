@@ -307,8 +307,10 @@ def program_written(path: Path) -> set[tuple[str, str]]:
 
 def parents(path: Path) -> list[str]:
     """Ids of the sessions this one's transcript says it was copied from (a fork, a compaction).
-    A session another one launched inherits no messages, so that link isn't one of these."""
-    out = []
+    A session another one launched inherits no messages, so that link isn't one of these. Nor is
+    a session's link to itself: compacting a conversation in place records the session it came from,
+    and that is the same session."""
+    out = [path.stem]
     with path.open(encoding="utf-8") as f:
         for line in f:
             if '"derived-from"' not in line:
@@ -322,7 +324,7 @@ def parents(path: Path) -> list[str]:
             for s in d.get("sessions") or []:
                 if isinstance(s, dict) and s.get("id") and s.get("via") != "launch" and s["id"] not in out:
                     out.append(s["id"])
-    return out
+    return out[1:]
 
 
 def inherited(path: Path, msgs) -> dict[tuple[str, str], str]:
