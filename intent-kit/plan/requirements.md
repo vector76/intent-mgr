@@ -83,7 +83,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   (done, stopped or failed), and a held or parked item's expected files still count. A file
   found later outside the estimate is added if no one else expects or holds it; otherwise
   the item waits only if that makes no cycle, and is held for the owner if it would.
-  (I-76GF, I-CRHT)
+  An item still waiting to start claims nothing: its expected files don't count against a
+  running item's claim. When what it waits for ends, it checks the claims again and
+  starts only if none of its files are claimed or expected by a running item; otherwise
+  it waits for those too. (I-76GF, I-CRHT, I-F97Q)
   *Status: not yet implemented: items reserve files as they go, with no estimate.*
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
   web UI on the same API: add a work item and approve its acceptance checks, read the

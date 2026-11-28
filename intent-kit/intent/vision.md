@@ -159,6 +159,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   for the owner if it would. A held or parked item's expected files keep blocking others.
   Waiting for an item to complete means waiting until it has ended (done, stopped or
   failed). (I-CRHT)
+  An item that is still waiting to start holds no claim: its expected files don't stop a
+  running item from claiming them, so waiting doesn't make a needless deadlock. When what
+  it waits for ends, it checks the claims again before starting, and waits on whoever
+  claimed its files in the meantime. (I-F97Q)
 - **A destructive-command guard, re-implemented from Jeffrey Emanuel's DCG.** As much of
   DCG as possible is re-implemented and integrated into the tool, with no hybrid of a
   separate Rust program and no outside dependency. (I-GH7J) A poor version of pattern
