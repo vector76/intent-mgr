@@ -204,6 +204,9 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 	if strings.TrimSpace(cmd) == "" {
 		return allow
 	}
+	if d == Posix {
+		cmd = pathConversions(cmd)
+	}
 	var p *parsed
 	switch d {
 	case PowerShell:
@@ -240,7 +243,32 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 	// level: inside a payload the outer shell may already have expanded them, and in control
 	// flow an assignment may not run.
 	resolveVars := d == Posix && depth == 0 && !controlFlow(p)
+	blockEnd := -1 // the last segment of the loop, conditional or group being read, if any
 	for i := range p.segments {
+		if resolveVars && i > blockEnd {
+			switch j := blockEndAt(p, i); {
+			case j >= 0:
+				// A loop or conditional may run its body any number of times, or not at all:
+				// a variable assigned anywhere in it is unknown from its start, and anything
+				// in it that could change variables at large stops resolution before it.
+				blockEnd = j
+				barrier := false
+				for k := i; k <= j && !barrier; k++ {
+					barrier = changesVars(resolve(&p.segments[k], d, nil, p.text), &p.segments[k], vars)
+				}
+				if barrier {
+					resolveVars = false
+					clear(vars)
+				} else {
+					for _, n := range assignedIn(p, i, j) {
+						delete(vars, n)
+					}
+				}
+			case j == -2:
+				resolveVars = false // a block with no end: don't guess
+				clear(vars)
+			}
+		}
 		if resolveVars && changesVars(resolve(&p.segments[i], d, nil, p.text), &p.segments[i], vars) {
 			// from here on a variable may hold anything
 			resolveVars = false
@@ -264,7 +292,7 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 
 		if info.assignOnly && resolveVars {
 			sep := p.segments[i].sep
-			unconditional := (i == 0 || p.segments[i-1].sep == ";" || p.segments[i-1].sep == "\n") &&
+			unconditional := i > blockEnd && (i == 0 || p.segments[i-1].sep == ";" || p.segments[i-1].sep == "\n") &&
 				sep != "|" && sep != "|&" && sep != "&"
 			for _, w := range p.segments[i].words {
 				k, v, ok := assignment(w)
@@ -480,6 +508,23 @@ func execMatches(list []string, name string) bool {
 
 var windowsShaped = regexp.MustCompile(`\b(?:Remove|Clear|Format|Set|New|Get|Invoke|Start|Stop|Copy|Move|Rename|Out|Write|Add|Initialize|Reset|Restore|Disable|Enable|Uninstall)-[A-Z][A-Za-z]+\b|(?i)\[\s*(?:system\s*\.\s*)?io\s*\.|\$env:|(?i)\b[a-z]:[\\/]|(?i)(?:^|[\s&|(])(?:rd|rmdir|del|erase|format|vssadmin|wmic|diskpart|bcdedit|cipher|wbadmin|takeown|icacls|reg)(?:\.exe)?\s+/|(?i)\b(?:powershell|pwsh|cmd)(?:\.exe)?\b|%[A-Za-z_]+%|\.Delete\s*\(\s*\$true`)
 
+// cygpathSub is Git Bash's path conversion of one literal path: `$(cygpath -m /tmp)`.
+var cygpathSub = regexp.MustCompile("\\$\\(\\s*cygpath(?:\\s+-[amuwlp]+)*\\s+([A-Za-z0-9_./~:-]+)\\s*\\)|`\\s*cygpath(?:\\s+-[amuwlp]+)*\\s+([A-Za-z0-9_./~:-]+)\\s*`")
+
+// pathConversions replaces each cygpath of a literal path with the path itself. cygpath
+// only changes how a path is spelled (Windows or POSIX), not which file it names, so every
+// rule then judges the real path: `$(cygpath -m /tmp)/x` is /tmp/x, a temp path, while
+// `$(cygpath -m /etc)/passwd` is still /etc/passwd. Workers on Windows write it often.
+func pathConversions(cmd string) string {
+	if !strings.Contains(cmd, "cygpath") {
+		return cmd
+	}
+	return cygpathSub.ReplaceAllStringFunc(cmd, func(m string) string {
+		sm := cygpathSub.FindStringSubmatch(m)
+		return sm[1] + sm[2]
+	})
+}
+
 // mktemp with no directory of its own (no -p, no --tmpdir=, no template with a slash)
 var mktempSub = regexp.MustCompile("^(?:\\$\\(|`)\\s*mktemp(?:\\s+(?:-[dqtu]+|[^\\s/)`-][^\\s/)`]*))*\\s*(?:\\)|`)$")
 
@@ -517,8 +562,20 @@ func changesVars(info *cmdInfo, seg *segment, vars map[string]string) bool {
 	} else if info.args[0].quoted {
 		return true
 	}
+	if strings.ToLower(info.name) == "cd" {
+		// a cd to a literal place changes only PWD and OLDPWD; the directory itself is
+		// tracked separately, for relative paths
+		for _, w := range info.args[1:] {
+			if w.dynamic {
+				return true
+			}
+		}
+		delete(vars, "PWD")
+		delete(vars, "OLDPWD")
+		return len(info.assigns) > 0
+	}
 	switch strings.ToLower(info.name) {
-	case "read", "unset", "export", "declare", "typeset", "local", "readonly", "eval", "source", ".", "cd",
+	case "read", "unset", "export", "declare", "typeset", "local", "readonly", "eval", "source", ".",
 		"pushd", "popd", "shopt", "alias", "mapfile", "readarray", "getopts", "let", "trap", "set", "command",
 		"builtin", "exec", "enable", "hash", "unalias":
 		return true
@@ -540,8 +597,9 @@ func redirTargets(seg *segment) []word {
 	return out
 }
 
-// controlFlow: the command has if/for/while/case/functions or groups, where assignments
-// may not run in order.
+// controlFlow: the command has functions, subshells, case or traps, where assignments may
+// run out of order or not at all. Loops, conditionals and groups are read block by block
+// (blockEndAt).
 func controlFlow(p *parsed) bool {
 	for _, s := range p.segments {
 		if s.sep == "(" || s.sep == ")" {
@@ -549,7 +607,7 @@ func controlFlow(p *parsed) bool {
 		}
 		if len(s.words) > 0 {
 			switch s.words[0].val {
-			case "if", "then", "elif", "else", "fi", "for", "while", "until", "do", "done", "case", "esac", "select", "function", "{", "}", "trap":
+			case "case", "esac", "function", "trap":
 				return true
 			}
 			if strings.HasSuffix(s.words[0].val, "()") {
@@ -558,6 +616,53 @@ func controlFlow(p *parsed) bool {
 		}
 	}
 	return false
+}
+
+var blockOpen = map[string]bool{"if": true, "for": true, "while": true, "until": true, "select": true, "{": true}
+var blockClose = map[string]bool{"fi": true, "done": true, "}": true}
+
+// blockEndAt returns the last segment of the loop, conditional or group that segment i
+// opens: -1 if it opens none, -2 if it has no end.
+func blockEndAt(p *parsed, i int) int {
+	first := func(k int) string {
+		if len(p.segments[k].words) == 0 {
+			return ""
+		}
+		return p.segments[k].words[0].val
+	}
+	if !blockOpen[first(i)] {
+		return -1
+	}
+	depth := 0
+	for k := i; k < len(p.segments); k++ {
+		if w := first(k); blockOpen[w] {
+			depth++
+		} else if blockClose[w] {
+			depth--
+		}
+		if depth <= 0 {
+			return k
+		}
+	}
+	return -2
+}
+
+// assignedIn lists every variable a block may assign: NAME=... anywhere in it, and the loop
+// variables of for and select. Counting too many only leaves fewer variables known.
+func assignedIn(p *parsed, i, j int) []string {
+	var out []string
+	for k := i; k <= j; k++ {
+		ws := p.segments[k].words
+		for n, w := range ws {
+			if name, _, ok := assignment(w); ok {
+				out = append(out, name)
+			}
+			if (w.val == "for" || w.val == "select") && n+1 < len(ws) {
+				out = append(out, ws[n+1].val)
+			}
+		}
+	}
+	return out
 }
 
 // tempEnv returns the temp-directory variables of this environment that really point at a

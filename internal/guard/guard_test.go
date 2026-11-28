@@ -93,6 +93,26 @@ func TestTempVariables(t *testing.T) {
 		`printf x > "$OTHER/notes.json"`: Denied,
 		`rm -rf "$TEMP"`:                 Denied,
 		`rm -rf "$TEMP/build"`:           Allowed,
+		// both blocked in a real run (W-JT8J): cygpath only respells a path
+		`cd /c/p; T=$(cygpath -m /tmp); rm -rf "$T"/imgrhome "$T"/imgrtest.exe "$T"/t-*.html; git status --short`:                                            Allowed,
+		"cat > \"$(cygpath -m /tmp)/report.txt\" <<'EOF'\nLight/dark switch added.\nEOF\nimgr report --status done --file \"$(cygpath -m /tmp)/report.txt\"": Allowed,
+		`T=$(cygpath -m /etc); rm -rf "$T"/ssh`:           Denied,
+		`echo x > "$(cygpath -w ~/.ssh)/authorized_keys"`: Denied,
+		`rm -rf "$(cygpath -m "$HOME")"`:                  Denied,
+		// a literal cd and a finished loop don't hide what a variable holds; a loop that may
+		// assign it, or anything that may change variables, does
+		`cd /c/p; T=/tmp; rm -rf "$T"/a`:                        Allowed,
+		`for p in a b; do echo $p; done; T=/tmp; rm -rf "$T"/a`: Allowed,
+		`T=/tmp; for T in / x; do echo; done; rm -rf "$T"/a`:    Denied,
+		`T=/tmp; while true; do rm -rf "$T"/a; T=/; done`:       Denied,
+		`T=/tmp; if x; then T=/; fi; rm -rf "$T"`:               Denied,
+		`T=/tmp; for x in 1 2; do rm -rf "$T"/a; read T; done`:  Denied,
+		`cd "$D"; T=/tmp; rm -rf "$T"/a`:                        Denied,
+		`for x in 1; do T=/tmp; done; rm -rf "$T"/a`:            Denied,
+		`T=/tmp; { T=/; }; rm -rf "$T"`:                         Denied,
+		`T=/tmp; f() { T=/; }; f; rm -rf "$T"`:                  Denied,
+		`T=/tmp; (T=/); rm -rf "$T"/a`:                          Denied,
+		`for p in / /digest; do curl -s http://127.0.0.1:7499$p | grep -c x; done; T=$(cygpath -m /tmp); rm -rf "$T"/imgrhome`: Allowed,
 	} {
 		if r := e.Evaluate(cmd, Posix); r.Decision != want {
 			t.Errorf("%q: got %v %s, want %v", cmd, r.Decision, r.RuleID(), want)
