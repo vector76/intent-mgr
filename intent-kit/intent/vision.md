@@ -203,6 +203,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   on Opus by default, changeable in settings like the worker model. It edits the vision,
   requirements and decisions directly and commits them, and never edits the owner's
   intent entries. It proposes work items and their acceptance checks. (I-5DAC)
+  The owner can paste images into the chat's text box, and they reach the steward.
+  (I-GY1Z)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 
@@ -257,6 +259,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
+- **Images in the intent record.** An intent entry is the owner's words, in a repository
+  meant to be publishable. When a message captured as intent carried a pasted image,
+  whether the image belongs in the entry, and how, is open (I-GY1Z).
 - **Intent rolling forward, against the kit's branch rule.** The intent-kit rules
   generated into this repository say a change is its intent, spec and code landed
   together, that entries travel with their branch, and that an abandoned branch takes its

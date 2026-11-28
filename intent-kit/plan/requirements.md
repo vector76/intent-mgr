@@ -108,6 +108,9 @@ what workers send up, built without stopping for the owner's questions.
 - **R-V2RN** (hard) The owner talks to one steward per project, in a chat in the UI and
   with `imgr chat`. (I-5DAC, I-ANND)
   *Status: built.*
+- **R-A4XN** (target) The owner can paste images into the steward chat's text box in the
+  UI, and the steward receives them with the message. (I-GY1Z)
+  *Status: not yet implemented: the chat takes text only.*
 - **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
   intent entry made from chat is written by the hub from those stored words, never
   retyped by the steward; the steward only chooses which messages state, refine or
