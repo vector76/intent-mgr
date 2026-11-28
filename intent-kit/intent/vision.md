@@ -134,8 +134,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   better than poor behaviour with no visible reason. (I-5JSM)
   An indicator in the UI, perhaps a robot icon at the upper right, shows whether any
   Claude run is going on, and so whether the hub is safe to stop and restart. (I-HCAP)
-  The form for adding a work item, on the inbox and work page, is collapsible and
-  collapsed by default, since it is seldom used. (I-8WMW)
+  The UI has no form for adding a work item: the only way a work item is created is
+  through the steward. (I-VEWZ)
   The inbox can show a question shortened at first, but the owner can always expand it
   to the full text, with Markdown rendered, to answer it. (I-GEZ7)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
