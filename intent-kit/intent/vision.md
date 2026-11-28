@@ -235,7 +235,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The owner can paste images into the chat's text box, and they reach the steward.
   (I-GY1Z)
   The owner can start a fresh chat with the steward, to save the steward's context. Past
-  chats go to a list where they can be read and resumed. (I-GVWH)
+  chats go to a list where they can be read and resumed. (I-GVWH) The New chat button sits
+  near the bottom of the steward page, so it is in reach after a long chat without
+  scrolling back up. (I-MWWC)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 

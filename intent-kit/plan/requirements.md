@@ -144,8 +144,10 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built.*
 - **R-CT5X** (target) The owner can start a fresh steward chat, which starts the steward
   in a new session with a fresh context. Past chats are kept in a list, each readable and
-  resumable; one chat per project is current at a time. (I-GVWH)
-  *Status: not yet implemented: each project has one chat and one steward session, for good.*
+  resumable; one chat per project is current at a time. (I-GVWH) The New chat button is
+  near the bottom of the steward page, in reach after a long chat without scrolling up.
+  (I-MWWC)
+  *Status: built but not yet committed; the New chat button is at the top of the page.*
 - **R-A4XN** (target) The owner can paste images into the steward chat's text box in the
   UI, and the steward receives them with the message. (I-GY1Z)
   *Status: not yet implemented: the chat takes text only.*
