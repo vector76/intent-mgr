@@ -191,6 +191,10 @@ what workers send up, built without stopping for the owner's questions.
 - **R-5PVE** (target) The steward keeps the vision, requirements and decisions current
   and commits them through the kit's tools. It never edits an intent entry. (I-5DAC)
   *Status: partly built: never editing an intent entry rests on the steward's instructions alone, and it has no command for recording a new decision.*
+- **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
+  decisions made from it land in one commit, not one for the entry and another for the
+  documents. (I-1XZX)
+  *Status: not yet implemented: each capture commits its entry at once, and the documents follow in a second commit.*
 - **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
   owner approves the checks. (I-5DAC, I-NY4J)
   *Status: partly built: the API is owner-only, but the UI's approve form takes no token, so an agent on the machine could approve checks.*
