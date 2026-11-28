@@ -149,7 +149,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   aimed at AI labs building DCG's ideas into their own products, not at a third party using
   Claude Code for their own tool. (I-NDC3) DCG's rules are ported, as many of its rule
   packs as fit. When the guard can't parse a command it blocks it and holds the work
-  item. (I-5DAC, I-9VVC) N-0TBB describes DCG.
+  item. (I-5DAC, I-9VVC) N-0TBB describes DCG. A switch on the settings page turns the
+  guard on or off for every project, taking effect immediately if possible. (I-GEAK)
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
   the project level, and that is this tool's posture. (I-XHX9, I-GH7J)

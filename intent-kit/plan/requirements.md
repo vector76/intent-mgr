@@ -136,6 +136,10 @@ what workers send up, built without stopping for the owner's questions.
 - **R-ANHM** (hard) The guard fails closed: a command it can't analyze, or an error of its
   own, blocks the command. (I-DYV8, I-5DAC)
   *Status: partly built: no run starts without the guard, but what Claude Code does when the hook times out or can't start isn't verified.*
+- **R-5YFH** (target) A switch on the UI's settings page turns the command guard on or off
+  for the whole hub, every project and every running agent, taking effect at once where
+  possible. (I-GEAK)
+  *Status: not yet implemented: the guard is always on, and no run starts without it.*
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
