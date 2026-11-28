@@ -567,6 +567,9 @@ func (h *Hub) CommitDone(project string) (string, error) {
 	if p == nil {
 		return "", notFound("project", project)
 	}
+	if why := h.handCommitBlocked(); why != "" { // only while no runs are working (I-Y0ZD, handcommit.go)
+		return "", refuse(409, "%s. No commit task was started", why)
+	}
 	if t := h.commitTaskOf(p.ID); t != nil {
 		return "", refuse(409, "commit task %s for %s is still %s; wait for it to end", t.ID, p.Name, statusLabel(t.Status))
 	}

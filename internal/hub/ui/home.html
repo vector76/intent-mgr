@@ -82,8 +82,9 @@
   {{else}}<div class="meta">Project {{.Project}} commits by hand: {{len .Items}} done work item(s) not committed</div>
   <div class="text">{{range $i, $id := .Items}}{{if $i}}, {{end}}<a href="/items/{{$id}}">{{$id}}</a>{{end}}</div>
   <form method="post" action="/ui/projects/{{.Project}}/commit-done" class="row">
-    <input type="hidden" name="back" value="/"><button class="primary">Commit them together</button>
-    <span class="meta">A commit task makes one commit, its message listing every work item and every session that contributed.</span>
+    <input type="hidden" name="back" value="/">{{if $.CommitBlocked}}<button class="primary" disabled title="{{$.CommitBlocked}}">Commit them together</button>
+    <span class="meta">{{$.CommitBlocked}}.</span>{{else}}<button class="primary">Commit them together</button>
+    <span class="meta">A commit task makes one commit, its message listing every work item and every session that contributed.</span>{{end}}
   </form>{{end}}
 </div>
 {{end}}

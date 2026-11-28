@@ -119,6 +119,7 @@ type page struct {
 	GuardMissing    string                      // why the guard can't be installed, if it can't
 	GuardHistory    []Event                     // each change of the switch
 	CommitTasks     map[string]uncommittedGroup // per project name: its commit task going and done items waiting (commit.go, R-8HK1)
+	CommitBlocked   string                      // why a hand commit can't start now: runs are working (handcommit.go, I-Y0ZD); "" when it can
 	Quota           QuotaView                   // the quota-pace throttle's state: the header's icon, the notes (quota.go)
 	QuotaURL        string                      // the usage dashboard's address in force
 	QuotaDefaultURL string
@@ -461,6 +462,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 	}
 	switch name {
 	case "home":
+		p.CommitBlocked = h.handCommitBlocked()
 		for _, q := range h.st.Questions {
 			if it := h.st.item(q.Item); q.Open() && it != nil && !it.Ended() {
 				p.Questions = append(p.Questions, uiQuestion{*q, it.Title})
@@ -521,6 +523,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		}
 	case "projects":
 		p.Title = "Projects"
+		p.CommitBlocked = h.handCommitBlocked()
 		p.GuardHistory = h.guardHistory()
 		p.CommitTasks = map[string]uncommittedGroup{}
 		for _, pr := range h.st.Projects {
