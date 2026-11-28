@@ -124,8 +124,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The steward chat and the rest of the UI sit side by side, because the owner keeps
   needing the inbox while talking to the steward: the steward is always visible on the
   left, and the right side switches between Inbox & work, Decided for you, and Projects
-  & settings. The two halves are about evenly split and each scrolls on its own.
-  (I-G0WG)
+  & settings. The two halves start about evenly split, the owner can drag the divider to
+  change the split, and each half scrolls on its own. (I-G0WG, I-KYDV) When the window is
+  too narrow for both, tabs switch between the steward and the others. (I-KYDV)
   Pages update live without interrupting the owner: an update doesn't wait for the owner
   to stop typing, and doesn't disturb what they're typing or the images they've
   attached. The owner doesn't expect many tabs to be open, so a held-open connection per
