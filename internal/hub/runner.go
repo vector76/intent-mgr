@@ -67,7 +67,8 @@ func (h *Hub) scheduler() {
 }
 
 // schedule starts runs for ready items while slots are free. While the quota-pace throttle
-// holds runs back (quota.go), no worker run starts; the stewards' turns start all the same.
+// holds runs back (quota.go), only the runs it lets through start (quotaPasses: commits, and
+// resumes with the owner's answer or reply); the stewards' turns start all the same.
 func (h *Hub) schedule() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -78,10 +79,10 @@ func (h *Hub) schedule() {
 	}
 	held := h.quotaHolds()
 	for _, it := range h.st.Items {
-		if held || h.workerRuns() >= h.maxWorkers() {
+		if h.workerRuns() >= h.maxWorkers() {
 			break
 		}
-		if it.Status != StReady {
+		if it.Status != StReady || held && !quotaPasses(it) {
 			continue
 		}
 		if err := launchRun(h, it); err != nil {
@@ -138,7 +139,7 @@ func (h *Hub) launch(it *Item) error {
 		return err
 	}
 	w.State, w.Runs = WRunning, w.Runs+1
-	it.Status, it.Pending, it.HoldReason = StRunning, "", ""
+	it.Status, it.Pending, it.HoldReason, it.AnswerDue = StRunning, "", "", false
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, fmt.Sprintf("%s: %s of worker %s (%s)", run.ID, kind, w.Name, model))
 	// A review turn queued before the hub's line was added holds the owner's prompt alone.

@@ -79,12 +79,11 @@ func (h *Hub) activity(at time.Time) Activity {
 		return a.Running[i].Run < a.Running[j].Run
 	})
 	free := h.maxWorkers() - h.workerRuns()
-	held := h.quotaHolds()
 	for _, it := range h.st.Items {
 		if it.Status != StReady {
 			continue
 		}
-		if held {
+		if h.quotaWaits(it) {
 			a.Throttled++
 		} else if free > 0 {
 			a.Soon = append(a.Soon, fmt.Sprintf("worker for %s: %s", it.ID, it.Title))

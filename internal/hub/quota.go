@@ -137,15 +137,27 @@ func (h *Hub) quotaView() QuotaView {
 			v.Reason += ": " + strings.Join(parts, "; ")
 		}
 		v.Title = "New worker runs wait: " + v.Reason +
-			". They start once the dashboard allows slack release; runs already going carry on, and the steward isn't held back."
+			". They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back."
 	}
 	return v
+}
+
+// quotaPasses says whether an item's next run starts even while the throttle holds runs back
+// (R-S53C, I-7EDS, I-YF83): a commit task, an item's commit turn, and a worker's resume with the
+// owner's answer to its question or reply to its held item. A fresh start and a code-review turn wait.
+func quotaPasses(it *Item) bool {
+	return it.isCommitTask() || it.CommitDue || it.AnswerDue
+}
+
+// quotaWaits says whether a ready item waits for the dashboard now. Callers hold h.mu.
+func (h *Hub) quotaWaits(it *Item) bool {
+	return it.Status == StReady && !quotaPasses(it) && h.quotaHolds()
 }
 
 // quotaWaitText is what an item that would start now, but waits for the dashboard, shows; empty
 // when it doesn't wait for it. Callers hold h.mu.
 func (h *Hub) quotaWaitText(it *Item) string {
-	if it.Status != StReady || !h.quotaHolds() {
+	if !h.quotaWaits(it) {
 		return ""
 	}
 	return h.quotaView().Reason

@@ -52,7 +52,8 @@ func (h *Hub) Continue(id string) (string, error) {
 	} else {
 		it.Pending = wrapHub(b.String())
 	}
-	it.Status, it.HoldReason = StReady, ""
+	// No new words from the owner: it waits for the quota throttle like any run (R-S53C).
+	it.Status, it.HoldReason, it.AnswerDue = StReady, "", false
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, "the owner let it continue, with no new instructions (nothing recorded as intent); it was held because: "+oneLine(reason, 300))
 	h.changed()

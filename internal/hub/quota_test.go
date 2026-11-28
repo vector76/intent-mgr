@@ -415,3 +415,192 @@ func TestReadQuota(t *testing.T) {
 		t.Error("accepted ftp")
 	}
 }
+
+// throttledHub is a limitHub (the scheduler called by hand, a run standing in for claude)
+// whose quota throttle holds runs back: the dashboard doesn't allow slack release.
+func throttledHub(t *testing.T) *Hub {
+	h := limitHub(t, t.TempDir())
+	h.mu.Lock()
+	h.st.Settings.QuotaThrottle = true
+	h.quota = quotaReading{At: time.Now(), Held: true}
+	h.mu.Unlock()
+	return h
+}
+
+// readyKinds puts one ready item of each kind in h: a fresh start, a code-review turn, a
+// commit task, a commit turn and a resume with the owner's answer.
+func readyKinds(h *Hub, root string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.st.Projects = append(h.st.Projects, &Project{ID: "P-1", Name: "notes", Path: root})
+	add := func(it *Item) {
+		it.Project, it.Title, it.Status = "P-1", "waiting", StReady
+		h.st.Items = append(h.st.Items, it)
+	}
+	add(&Item{ID: "W-FRSH"})
+	add(&Item{ID: "W-REVW", ReviewDue: true, Pending: ReviewTurn, Worker: "amber-heron"})
+	add(&Item{ID: "W-CTSK", CommitTask: true})
+	add(&Item{ID: "W-CDUE", CommitDue: true, Pending: "commit now", Worker: "amber-heron"})
+	add(&Item{ID: "W-ANSW", AnswerDue: true, Pending: "The owner has answered.", Worker: "amber-heron"})
+}
+
+func itemStatus(h *Hub, id string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.st.item(id).Status
+}
+
+// W-NDNF checks 1 to 5: while the throttle holds, commit tasks, commit turns and resumes after
+// the owner's answer start when a slot is free; fresh starts and code-review turns wait, say
+// so, and are all the throttle's count holds.
+func TestQuotaLetsCommitsAndAnswersThrough(t *testing.T) {
+	h := throttledHub(t)
+	h.cfg.MaxWorkers = 5
+	readyKinds(h, t.TempDir())
+	h.schedule()
+	for id, want := range map[string]string{"W-FRSH": StReady, "W-REVW": StReady,
+		"W-CTSK": StRunning, "W-CDUE": StRunning, "W-ANSW": StRunning} {
+		if got := itemStatus(h, id); got != want {
+			t.Errorf("%s is %s while throttled, want %s", id, got, want)
+		}
+	}
+	for _, id := range []string{"W-FRSH", "W-REVW"} {
+		show, err := h.ItemText(id)
+		if err != nil || !strings.Contains(show, "Waiting to start: the usage dashboard doesn't allow slack release") {
+			t.Errorf("%s doesn't say it waits for the quota pace:\n%s", id, show)
+		}
+	}
+	if a := h.Activity(); a.Throttled != 2 || len(a.Soon) != 0 || a.Queued != 0 {
+		t.Errorf("activity: throttled %d, soon %v, queued %d; want 2 throttled", a.Throttled, a.Soon, a.Queued)
+	}
+}
+
+// What the throttle lets through still waits for a worker slot, and isn't counted as held back.
+func TestQuotaPassingItemsWaitForASlot(t *testing.T) {
+	h := throttledHub(t)
+	h.cfg.MaxWorkers = 1
+	root := t.TempDir()
+	fill(h, root, 1, 0)
+	h.mu.Lock()
+	h.st.Items = append(h.st.Items,
+		&Item{ID: "W-CTSK", Project: "P-1", Title: "commit", Status: StReady, CommitTask: true},
+		&Item{ID: "W-FRSH", Project: "P-1", Title: "fresh", Status: StReady})
+	h.mu.Unlock()
+	h.schedule()
+	if s := itemStatus(h, "W-CTSK"); s != StReady {
+		t.Errorf("the commit task started with no slot free: %s", s)
+	}
+	if a := h.Activity(); a.Throttled != 1 || a.Queued != 1 {
+		t.Errorf("activity: throttled %d, queued %d; want 1 and 1", a.Throttled, a.Queued)
+	}
+	if show, _ := h.ItemText("W-CTSK"); strings.Contains(show, "Waiting to start:") {
+		t.Errorf("the commit task says it waits for the quota pace:\n%s", show)
+	}
+	// the slot frees: the commit task starts, the fresh start still waits
+	h.mu.Lock()
+	delete(h.procs, "run-0")
+	h.mu.Unlock()
+	h.schedule()
+	if s, f := itemStatus(h, "W-CTSK"), itemStatus(h, "W-FRSH"); s != StRunning || f != StReady {
+		t.Errorf("once a slot is free: commit task %s, fresh start %s", s, f)
+	}
+}
+
+// Check 3: answering a parked worker's question marks its resume as one the throttle lets
+// through.
+func TestQuotaAnswerResumeMarked(t *testing.T) {
+	h := throttledHub(t)
+	h.mu.Lock()
+	h.st.Projects = append(h.st.Projects, &Project{ID: "P-1", Name: "notes", Path: t.TempDir()})
+	it := &Item{ID: "W-PARK", Project: "P-1", Title: "parked", Status: StParked, Worker: "amber-heron"}
+	h.st.Items = append(h.st.Items, it)
+	h.st.Questions = append(h.st.Questions, &Question{ID: "Q-1", Item: it.ID, Worker: "amber-heron",
+		Text: "Which?", Answer: "This one.", IntentID: "I-TEST"})
+	ok := h.queueResume(it)
+	marked := it.AnswerDue
+	h.mu.Unlock()
+	if !ok || !marked {
+		t.Fatalf("queueResume: %v, marked %v", ok, marked)
+	}
+	h.schedule()
+	if s := itemStatus(h, "W-PARK"); s != StRunning {
+		t.Errorf("the answered worker didn't resume while throttled: %s", s)
+	}
+}
+
+// Check 6: with the throttle off, or the dashboard giving no verdict, every kind starts.
+func TestQuotaOffOrUnavailableStartsAll(t *testing.T) {
+	for name, set := range map[string]func(h *Hub){
+		"off":         func(h *Hub) { h.st.Settings.QuotaThrottle = false },
+		"unavailable": func(h *Hub) { h.quota.Unavailable = "no verdict" },
+		"stale":       func(h *Hub) { h.quota.At = time.Now().Add(-time.Hour) },
+		"release":     func(h *Hub) { h.quota.Held = false },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := throttledHub(t)
+			h.cfg.MaxWorkers = 5
+			readyKinds(h, t.TempDir())
+			h.mu.Lock()
+			set(h)
+			h.mu.Unlock()
+			h.schedule()
+			for _, id := range []string{"W-FRSH", "W-REVW", "W-CTSK", "W-CDUE", "W-ANSW"} {
+				if s := itemStatus(h, id); s != StRunning {
+					t.Errorf("%s is %s", id, s)
+				}
+			}
+			if a := h.Activity(); a.Throttled != 0 {
+				t.Errorf("throttled count %d", a.Throttled)
+			}
+		})
+	}
+}
+
+// Q-3: the owner's reply to a held item gets through the throttle like an answer, for a worker
+// that resumes and for one that starts afresh with the reply in its packet's history.
+func TestQuotaReplyGoesThrough(t *testing.T) {
+	h := throttledHub(t)
+	h.mu.Lock()
+	h.st.Projects = append(h.st.Projects, &Project{ID: "P-1", Name: "notes", Path: t.TempDir()}) // no intent-kit: kept in the hub
+	h.st.Items = append(h.st.Items,
+		&Item{ID: "W-HELD", Project: "P-1", Title: "held", Status: StHeld, HoldReason: "no report", Worker: "amber-heron"},
+		&Item{ID: "W-NEW1", Project: "P-1", Title: "held before a run", Status: StHeld, HoldReason: "guard"})
+	h.st.Workers = append(h.st.Workers, &Worker{Name: "amber-heron", Item: "W-HELD", SessionID: "s", State: WParked, Runs: 1})
+	h.mu.Unlock()
+	for _, id := range []string{"W-HELD", "W-NEW1"} {
+		if _, err := h.Reply(id, "Go on."); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if show, _ := h.ItemText("W-HELD"); strings.Contains(show, "Waiting to start:") {
+		t.Errorf("the replied-to item says it waits for the quota pace:\n%s", show)
+	}
+	h.schedule()
+	for _, id := range []string{"W-HELD", "W-NEW1"} {
+		if s := itemStatus(h, id); s != StRunning {
+			t.Errorf("%s didn't start after the owner's reply while throttled: %s", id, s)
+		}
+	}
+}
+
+// "Continue" with no new words from the owner waits for the throttle, even for an item whose
+// answer was queued before it was held.
+func TestQuotaContinueWaits(t *testing.T) {
+	h := throttledHub(t)
+	h.mu.Lock()
+	h.st.Projects = append(h.st.Projects, &Project{ID: "P-1", Name: "notes", Path: t.TempDir()})
+	h.st.Items = append(h.st.Items, &Item{ID: "W-HELD", Project: "P-1", Title: "held", Status: StHeld,
+		HoldReason: "no report", Worker: "amber-heron", AnswerDue: true})
+	h.st.Workers = append(h.st.Workers, &Worker{Name: "amber-heron", Item: "W-HELD", SessionID: "s", State: WParked, Runs: 1})
+	h.mu.Unlock()
+	if _, err := h.Continue("W-HELD"); err != nil {
+		t.Fatal(err)
+	}
+	h.schedule()
+	if s := itemStatus(h, "W-HELD"); s != StReady {
+		t.Errorf("continue with no new words started while throttled: %s", s)
+	}
+	if a := h.Activity(); a.Throttled != 1 {
+		t.Errorf("throttled count %d, want 1", a.Throttled)
+	}
+}

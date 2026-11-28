@@ -66,6 +66,10 @@ type Item struct {
 	ReviewDue                      bool   `json:",omitempty"`
 	ReviewRun                      string `json:",omitempty"`
 	FirstReportStatus, FirstReport string `json:",omitempty"`
+	// The next run carries the owner's words, the answers to the worker's questions or a reply
+	// to the held item, so the quota throttle lets it through (quota.go, R-S53C). Cleared when
+	// the run starts.
+	AnswerDue bool `json:",omitempty"`
 	// When the owner archived it (archive.go, R-QQZ1): only an ended item, and only the
 	// lists change; empty when it isn't archived.
 	ArchivedAt string `json:",omitempty"`

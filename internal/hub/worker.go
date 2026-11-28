@@ -402,7 +402,7 @@ func (h *Hub) queueResume(it *Item) bool {
 	b.WriteString(h.overturnsFor(it))
 	fmt.Fprintf(&b, "\nAnything the answer doesn't cover is your call: decide it and record it with `imgr propose-decision`. "+
 		"Carry on with work item %s.", it.ID)
-	it.Pending = wrapHub(b.String())
+	it.Pending, it.AnswerDue = wrapHub(b.String()), true
 	it.Status, it.HoldReason = StReady, ""
 	h.poke()
 	return true
@@ -450,7 +450,8 @@ func (h *Hub) Reply(id, text string) (string, error) {
 	} else {
 		it.Pending = wrapHub(msg)
 	}
-	it.Status, it.HoldReason = StReady, ""
+	// The owner's reply gets through the quota throttle like an answer (Q-3 on W-NDNF).
+	it.Status, it.HoldReason, it.AnswerDue = StReady, "", true
 	it.ReportStatus, it.Report = "", ""
 	h.st.log(it.ID, "owner replied"+recorded(intentID))
 	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("replied about held work item %s (held because: %s)", it.ID, oneLine(reason, 300)), intentID, text)
