@@ -40,7 +40,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   *Status: partly built: only the start-up event is checked; a run that never sends one, or a status event reporting another mode mid-run, isn't caught.*
 - **R-SP1X** (hard) A refused tool call is a block, not an error: the hub records it and
   holds the item for the owner, and never retries on its own. (I-H7N9; E-E79Q)
-  *Status: partly built: a refusal followed by the worker reporting done or failed ends the item instead of holding it.*
+  *Status: built.*
 - **R-8C50** (hard) A worker's blocking question returns at once; the worker stops, the
   item is parked, and when the owner answers, the same session is resumed with the
   answer. (I-Z63A, I-GH7J; E-GNFJ, E-S6F4)
@@ -68,7 +68,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   web UI on the same API: add a work item and approve its acceptance checks, read the
   inbox, answer, review the digest of provisional decisions, follow a run, and read the
   report. The UI does only what the command line does. (I-G4SX, I-NY4J)
-  *Status: partly built: the UI does more than the command line (it follows a run live and shows an item's history, the steward's flags and who proposed it).*
+  *Status: partly built: the UI follows a run live, while `imgr run` shows it once.*
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-QJMJ; E-QF07)
   *Status: built.*
@@ -82,7 +82,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   *Status: partly built: ended work items are deleted, but chat messages, steward runs and their logs never are.*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
-  *Status: partly built: a work item's model can be set only when it is added.*
+  *Status: built.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
@@ -115,7 +115,7 @@ what workers send up, built without stopping for the owner's questions.
   steward's restatement in the owner's terms beside the worker's own words; and each
   answer the owner gives is passed to the steward to bring the projections up to date.
   (I-5DAC, I-Z63A)
-  *Status: partly built: with the steward set to off, the owner's answers don't reach it either; the follow-up path has no test; the inbox page collapses the worker's own words under a restatement.*
+  *Status: built.*
 - **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC, I-HHXT)
   *Status: built.*
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
@@ -125,8 +125,8 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built; about 190 of DCG's own block cases are let through (D-9H1N, provisional).*
 - **R-ANHM** (hard) The guard fails closed: a command it can't analyze, or an error of its
   own, blocks the command. (I-DYV8, I-5DAC)
-  *Status: partly built: if the rules fail to load, workers run with no guard and nothing says so; what Claude Code does when the hook times out or can't start isn't verified.*
+  *Status: partly built: no run starts without the guard, but what Claude Code does when the hook times out or can't start isn't verified.*
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
-  *Status: partly built: a block followed by a question parks the item instead of holding it, a block the hub didn't hear about followed by a done report ends the item, and the block message tells the steward to use a worker-only command.*
+  *Status: built.*
