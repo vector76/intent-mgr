@@ -1,0 +1,49 @@
+# Intent Manager
+
+A personal hub that drives the Claude Code CLI headless through an intent-first method:
+intent, spec, plan, work, code, with every output traceable to the owner's words. The
+design is in [docs/founding-design.md](docs/founding-design.md); the current vision in
+[intent-kit/intent/vision.md](intent-kit/intent/vision.md).
+
+## Milestone 1
+
+One binary, `imgr`, is both the hub and its command-line client.
+
+- **The hub** (`imgr serve`) listens on 127.0.0.1, keeps its state in its data folder
+  (`intent-mgr` in the user's config folder, or `IMGR_HOME`), serves a REST API whose
+  OpenAPI description is at `/v1/openapi.json`, and a basic web UI at `/`.
+- **Workers** are headless `claude -p` runs in auto mode, with Git Bash as the shell and
+  `imgr` allowed by a permission rule. Each gets a goal packet (the work item, the
+  requirements it cites, the project's decisions, the escalation contract, and the
+  client's help text) and talks to the hub only through `imgr`.
+- **A blocking question** parks the item. Your answer is recorded word for word as an
+  intent entry in the project's intent-kit, then the same session is resumed with it.
+- **Refusals, a run without a report, a blocked report or a run outside auto mode** hold
+  the item for you. The hub never retries on its own; you reply or stop the item.
+
+## Use
+
+```
+go build -o bin/imgr.exe ./cmd/imgr
+bin/imgr.exe serve                       # leave it running; the UI is at the address it prints
+```
+
+The client finds the running hub through `hub.json` in the data folder. Put `bin/` on the PATH:
+workers get the hub's own binary on theirs.
+
+```
+imgr add-project PATH --name NAME
+imgr add --project NAME --title TITLE --cites R-XXXX --checks-file checks.md --approve --file goal.md
+imgr inbox                               # questions and held items
+imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker resumes
+imgr reply W-XXXX "how to go on"         # for a held item
+imgr digest                              # decisions made on your behalf
+imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
+```
+
+## Tests
+
+- `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a
+  stand-in for `claude`.
+- `python scripts/e2e.py`: the same loop with a real Haiku worker on a scratch project
+  with intent-kit (uses a little of the subscription).
