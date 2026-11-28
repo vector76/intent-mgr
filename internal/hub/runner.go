@@ -1,0 +1,527 @@
+package hub
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// The runner: it starts headless `claude -p` runs with stream-json, checks auto mode at
+// the start of each, records refusals as blocks, and decides each run's outcome from what
+// the worker told the hub. It never retries a run on its own.
+
+// workerArgs are the permission settings every run gets: auto mode, Git Bash only (the
+// PowerShell tool altered text passed as arguments, E-GNFJ), and the client allowed by
+// a rule so auto mode never judges it.
+var workerArgs = []string{"--permission-mode", "auto", "--disallowedTools", "PowerShell", "--allowedTools", "Bash(imgr *)"}
+
+type proc struct {
+	cmd     *exec.Cmd
+	item    string
+	once    sync.Once
+	stopped bool // the owner stopped the item
+	timeout atomic.Bool
+	notAuto string // the permission mode the run reported, when it wasn't auto
+}
+
+func (p *proc) kill() {
+	p.once.Do(func() {
+		if p.cmd.Process == nil {
+			return
+		}
+		if runtime.GOOS == "windows" {
+			_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(p.cmd.Process.Pid)).Run()
+		}
+		_ = p.cmd.Process.Kill()
+	})
+}
+
+func (h *Hub) scheduler() {
+	defer h.wg.Done()
+	tick := time.NewTicker(3 * time.Second)
+	defer tick.Stop()
+	for {
+		h.schedule()
+		select {
+		case <-h.quit:
+			return
+		case <-h.wake:
+		case <-tick.C:
+		}
+	}
+}
+
+// schedule starts runs for ready items while slots are free.
+func (h *Hub) schedule() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	select {
+	case <-h.quit:
+		return
+	default:
+	}
+	for _, it := range h.st.Items {
+		if len(h.procs) >= h.cfg.MaxWorkers {
+			return
+		}
+		if it.Status != StReady {
+			continue
+		}
+		if err := h.launch(it); err != nil {
+			it.Status, it.HoldReason = StHeld, "the run could not start: "+err.Error()
+			h.st.log(it.ID, "run could not start: "+err.Error())
+			h.changed()
+		}
+	}
+}
+
+// launch starts a run for a ready item: a resume of its worker's session when a message
+// is pending, otherwise a fresh worker with the goal packet. Callers hold h.mu.
+func (h *Hub) launch(it *Item) error {
+	p := h.st.project(it.Project)
+	model := it.Model
+	if model == "" {
+		model = h.cfg.Model
+	}
+	w := h.st.worker(it.Worker)
+	kind, message := "resume", it.Pending
+	if w == nil || w.State == WEnded || it.Pending == "" {
+		if w != nil && w.State != WEnded {
+			w.State, w.EndedAt = WEnded, now()
+			h.releaseAll(w.Name)
+		}
+		w = &Worker{Name: workerName(func(n string) bool { return h.st.worker(n) != nil }), Item: it.ID,
+			Token: token(), SessionID: uuid(), CreatedAt: now()}
+		h.st.Workers = append(h.st.Workers, w)
+		it.Worker = w.Name
+		kind, message = "start", Packet(p, it, w.Name)
+	}
+	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--model", model}
+	args = append(args, workerArgs...)
+	if kind == "start" {
+		args = append(args, "--session-id", w.SessionID)
+	} else {
+		args = append(args, "--resume", w.SessionID)
+	}
+	run := &Run{ID: h.st.next("run"), Worker: w.Name, Item: it.ID, Kind: kind, Model: model, StartedAt: now()}
+	run.Log = run.ID + ".jsonl"
+	logf, err := os.Create(dataPath(h.cfg.Dir, "runs", run.Log))
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(h.cfg.Claude, args...)
+	cmd.Dir = p.Path
+	cmd.Env = h.workerEnv(w)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		logf.Close()
+		return err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		logf.Close()
+		return err
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		logf.Close()
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		logf.Close()
+		return err
+	}
+	pr := &proc{cmd: cmd, item: it.ID}
+	h.procs[run.ID] = pr
+	h.st.Runs = append(h.st.Runs, run)
+	w.State, w.Runs = WRunning, w.Runs+1
+	it.Status, it.Pending, it.HoldReason = StRunning, "", ""
+	it.ReportStatus, it.Report = "", ""
+	h.st.log(it.ID, fmt.Sprintf("%s: %s of worker %s (%s)", run.ID, kind, w.Name, model))
+	h.changed()
+	h.wg.Add(1)
+	go h.supervise(run.ID, pr, stdin, stdout, stderr, logf, message, p.Path)
+	return nil
+}
+
+// childEnv is the hub's environment without what a parent Claude Code session sets.
+func childEnv() []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if k == "CLAUDECODE" || strings.HasPrefix(k, "CLAUDE_CODE_") || strings.HasPrefix(k, "CLAUDE_AGENT_SDK") ||
+			strings.HasPrefix(k, "IMGR_") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+func (h *Hub) workerEnv(w *Worker) []string {
+	env := childEnv()
+	dir := filepath.Dir(h.cfg.Imgr)
+	for i, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		if strings.EqualFold(k, "PATH") {
+			env[i] = k + "=" + dir + string(os.PathListSeparator) + v
+		}
+	}
+	return append(env, "IMGR_URL="+h.url, "IMGR_TOKEN="+w.Token, "IMGR_WORKER="+w.Name)
+}
+
+// supervise drives one run to its end, then settles its outcome.
+func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, stderr io.Reader, logf *os.File, message, root string) {
+	defer h.wg.Done()
+	var logMu sync.Mutex
+	writeLog := func(v any) {
+		data, _ := json.Marshal(v)
+		logMu.Lock()
+		logf.Write(append(data, '\n'))
+		logMu.Unlock()
+	}
+	writeLog(map[string]any{"_hub": "sent", "text": message})
+	first, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": message}})
+	if _, err := stdin.Write(append(first, '\n')); err != nil {
+		writeLog(map[string]any{"_hub": "error", "text": "writing the first turn: " + err.Error()})
+	}
+
+	var errTail []string
+	errDone := make(chan struct{})
+	go func() {
+		sc := bufio.NewScanner(stderr)
+		sc.Buffer(make([]byte, 1<<20), 1<<20)
+		for sc.Scan() {
+			errTail = append(errTail, sc.Text())
+			if len(errTail) > 20 {
+				errTail = errTail[1:]
+			}
+		}
+		close(errDone)
+	}()
+
+	timer := time.AfterFunc(h.cfg.RunTimeout, func() { pr.timeout.Store(true); pr.kill() })
+	var result map[string]any
+	var refusals []Refusal
+	tools := map[string][2]string{} // tool_use_id -> name, input
+	sc := bufio.NewScanner(stdout)
+	sc.Buffer(make([]byte, 16<<20), 16<<20)
+	closed := false
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(strings.TrimSpace(string(line))) == 0 {
+			continue
+		}
+		logMu.Lock()
+		logf.Write(append(append([]byte(nil), line...), '\n'))
+		logMu.Unlock()
+		var ev map[string]any
+		if json.Unmarshal(line, &ev) != nil {
+			continue
+		}
+		h.events.publish("run:"+runID, string(line))
+		typ, _ := ev["type"].(string)
+		sub, _ := ev["subtype"].(string)
+		switch {
+		case typ == "system" && sub == "init":
+			mode, _ := ev["permissionMode"].(string)
+			ver, _ := ev["claude_code_version"].(string)
+			h.mu.Lock()
+			if r := h.st.run(runID); r != nil {
+				r.PermissionMode, r.Version = mode, ver
+			}
+			h.changed()
+			h.mu.Unlock()
+			if mode != "auto" {
+				pr.notAuto = mode
+				pr.kill()
+			}
+		case typ == "assistant":
+			for _, b := range contentBlocks(ev) {
+				if b["type"] == "tool_use" {
+					id, _ := b["id"].(string)
+					name, _ := b["name"].(string)
+					in, _ := json.Marshal(b["input"])
+					tools[id] = [2]string{name, string(in)}
+				}
+			}
+		case typ == "system" && sub == "permission_denied":
+			id, _ := ev["tool_use_id"].(string)
+			kind, _ := ev["decision_reason_type"].(string)
+			reason, _ := ev["decision_reason"].(string)
+			t := tools[id]
+			refusals = append(refusals, Refusal{Tool: t[0], Input: t[1], Kind: refusalKind(kind), Reason: reason})
+		case typ == "result":
+			result = ev
+			if !closed {
+				stdin.Close()
+				closed = true
+			}
+		}
+	}
+	if !closed {
+		stdin.Close()
+	}
+	// The process should exit once its input is closed; don't wait forever.
+	done := make(chan error, 1)
+	go func() { <-errDone; done <- pr.cmd.Wait() }()
+	var werr error
+	select {
+	case werr = <-done:
+	case <-time.After(60 * time.Second):
+		pr.kill()
+		werr = <-done
+	}
+	timer.Stop()
+	if result != nil {
+		for _, d := range anyList(result["permission_denials"]) {
+			m, _ := d.(map[string]any)
+			id, _ := m["tool_use_id"].(string)
+			if !hasRefusal(refusals, tools[id]) {
+				name, _ := m["tool_name"].(string)
+				in, _ := json.Marshal(m["tool_input"])
+				refusals = append(refusals, Refusal{Tool: name, Input: string(in), Kind: "unknown"})
+			}
+		}
+	}
+	exit := 0
+	if werr != nil {
+		exit = -1
+		if ee, ok := werr.(*exec.ExitError); ok {
+			exit = ee.ExitCode()
+		}
+	}
+	writeLog(map[string]any{"_hub": "exit", "code": exit, "stderr": errTail})
+	logf.Close()
+
+	sweep := h.sweepRecord(root)
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.procs, runID)
+	r := h.st.run(runID)
+	r.EndedAt, r.Exit, r.Refusals, r.RecordSweep = now(), exit, refusals, sweep
+	if result != nil {
+		r.Result, _ = result["result"].(string)
+		r.CostUSD, _ = result["total_cost_usd"].(float64)
+	}
+	h.settle(r, pr, result != nil, errTail)
+	h.changed()
+	h.poke()
+}
+
+func hasRefusal(rs []Refusal, t [2]string) bool {
+	for _, r := range rs {
+		if r.Tool == t[0] && r.Input == t[1] {
+			return true
+		}
+	}
+	return false
+}
+
+func refusalKind(t string) string {
+	switch t {
+	case "classifier":
+		return "auto mode classifier"
+	case "safetyCheck":
+		return "safety check"
+	case "rule", "subcommandResults":
+		return "rule"
+	case "", "other", "asyncAgent":
+		return "needed approval"
+	}
+	return t
+}
+
+// settle decides a run's outcome and moves its item on. Callers hold h.mu.
+// A recorded question parks the item, whether or not a blocked report followed (E-S6F4).
+func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
+	it := h.st.item(r.Item)
+	w := h.st.worker(r.Worker)
+	open := 0
+	for _, q := range h.st.Questions {
+		if q.Item == it.ID && q.Worker == w.Name && q.Open() {
+			open++
+		}
+	}
+	hold := func(outcome, why string) {
+		r.Outcome, r.Detail = outcome, why
+		it.Status, it.HoldReason = StHeld, why
+		w.State = WHeld
+		h.st.log(it.ID, r.ID+" "+outcome+": "+why)
+	}
+	stopping := false
+	select {
+	case <-h.quit:
+		stopping = true
+	default:
+	}
+	switch {
+	case pr.stopped:
+		r.Outcome, r.Detail = "stopped", "stopped by the owner"
+	case stopping && open == 0:
+		hold("interrupted", "interrupted: the hub stopped while this item's worker was running. Reply to resume it.")
+		w.State = WInterrupted
+	case pr.notAuto != "":
+		hold("not auto mode", fmt.Sprintf("the run reported permission mode %q, not auto, so it was stopped. "+
+			"Workers only run in auto mode; check that the model (%s) supports it.", pr.notAuto, r.Model))
+	case open > 0:
+		r.Outcome, r.Detail = "parked", fmt.Sprintf("%d question(s) wait for the owner", open)
+		it.Status, w.State = StParked, WParked
+		h.st.log(it.ID, r.ID+" parked: waiting for the owner's answer")
+	case pr.timeout.Load():
+		hold("timed out", fmt.Sprintf("the run went over the time limit (%s) and was ended", h.cfg.RunTimeout))
+	case it.ReportStatus == "done":
+		r.Outcome, r.Detail = "done", oneLine(it.Report, 200)
+		h.endItem(it, StDone)
+		h.st.log(it.ID, r.ID+" done")
+	case it.ReportStatus == "failed":
+		r.Outcome, r.Detail = "failed", oneLine(it.Report, 200)
+		h.endItem(it, StFailed)
+		h.st.log(it.ID, r.ID+" failed")
+	case it.ReportStatus == "blocked":
+		hold("blocked", "the worker reported it is blocked: "+oneLine(it.Report, 400))
+	case len(r.Refusals) > 0:
+		f := r.Refusals[0]
+		hold("refused", fmt.Sprintf("%d tool call(s) were refused (%s: %s %s) and the run ended without a report. "+
+			"The hub doesn't retry; reply to say how to go on, or stop the item.", len(r.Refusals), f.Kind, f.Tool, oneLine(f.Input, 160)))
+	case !gotResult:
+		hold("crashed", "the run ended without finishing its turn (exit "+strconv.Itoa(r.Exit)+"): "+oneLine(strings.Join(errTail, " "), 300))
+	default:
+		hold("no report", "the run ended without a report: "+oneLine(r.Result, 300))
+	}
+}
+
+func contentBlocks(ev map[string]any) []map[string]any {
+	msg, _ := ev["message"].(map[string]any)
+	var out []map[string]any
+	for _, b := range anyList(msg["content"]) {
+		if m, ok := b.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func anyList(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+// LogLine is one readable line of a run, for the UI and `imgr run`.
+type LogLine struct {
+	Kind, Text string
+}
+
+// describe turns one stream-json event into readable lines.
+func describe(line []byte) []LogLine {
+	var ev map[string]any
+	if json.Unmarshal(line, &ev) != nil {
+		return nil
+	}
+	if hub, _ := ev["_hub"].(string); hub != "" {
+		switch hub {
+		case "sent":
+			t, _ := ev["text"].(string)
+			return []LogLine{{"hub", t}}
+		case "exit":
+			return []LogLine{{"exit", fmt.Sprint(ev["code"])}}
+		}
+		t, _ := ev["text"].(string)
+		return []LogLine{{"hub", t}}
+	}
+	typ, _ := ev["type"].(string)
+	sub, _ := ev["subtype"].(string)
+	switch typ {
+	case "system":
+		switch sub {
+		case "init":
+			return []LogLine{{"start", fmt.Sprintf("model %v, permission mode %v, session %v", ev["model"], ev["permissionMode"], ev["session_id"])}}
+		case "permission_denied":
+			return []LogLine{{"refused", fmt.Sprintf("%v: %v", ev["decision_reason_type"], ev["decision_reason"])}}
+		}
+		return nil
+	case "assistant":
+		var out []LogLine
+		sub := ""
+		if ev["parent_tool_use_id"] != nil {
+			sub = " (subagent)"
+		}
+		for _, b := range contentBlocks(ev) {
+			switch b["type"] {
+			case "text":
+				if t, _ := b["text"].(string); strings.TrimSpace(t) != "" {
+					out = append(out, LogLine{"said" + sub, t})
+				}
+			case "tool_use":
+				in := b["input"]
+				text := ""
+				if m, ok := in.(map[string]any); ok {
+					if c, ok := m["command"].(string); ok {
+						text = c
+					} else if f, ok := m["file_path"].(string); ok {
+						text = f
+					}
+				}
+				if text == "" {
+					data, _ := json.Marshal(in)
+					text = string(data)
+				}
+				out = append(out, LogLine{fmt.Sprintf("%v%s", b["name"], sub), text})
+			}
+		}
+		return out
+	case "user":
+		var out []LogLine
+		for _, b := range contentBlocks(ev) {
+			if b["type"] == "tool_result" && b["is_error"] == true {
+				out = append(out, LogLine{"error", toolResultText(b["content"])})
+			}
+		}
+		return out
+	case "result":
+		t, _ := ev["result"].(string)
+		return []LogLine{{"result", fmt.Sprintf("%v: %s", ev["subtype"], t)}}
+	}
+	return nil
+}
+
+func toolResultText(c any) string {
+	if s, ok := c.(string); ok {
+		return s
+	}
+	var b strings.Builder
+	for _, x := range anyList(c) {
+		if m, ok := x.(map[string]any); ok {
+			if t, ok := m["text"].(string); ok {
+				b.WriteString(t)
+			}
+		}
+	}
+	return b.String()
+}
+
+func readRunLog(path string) []LogLine {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var out []LogLine
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 16<<20), 16<<20)
+	for sc.Scan() {
+		out = append(out, describe(sc.Bytes())...)
+	}
+	return out
+}

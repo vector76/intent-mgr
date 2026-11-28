@@ -1,0 +1,653 @@
+// Package hub is the Intent Manager hub: the REST API, the runner that drives headless
+// Claude Code workers, the record-keeping into the project's intent-kit record, and the UI.
+package hub
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"intent-mgr/internal/cli"
+)
+
+// Config is how a hub runs.
+type Config struct {
+	Dir        string        // data folder: state.json, hub.json, runs/
+	Addr       string        // listen address; loopback only
+	MaxWorkers int           // runs at once
+	Model      string        // default model for workers
+	Claude     string        // the claude command
+	Imgr       string        // the client binary workers get on their PATH
+	RunTimeout time.Duration // a run longer than this is ended and its item held
+	Python     string        // runs the project's intent-kit tools
+}
+
+// Hub is one running hub.
+type Hub struct {
+	cfg        Config
+	mu         sync.Mutex
+	st         *State
+	ownerToken string
+	url        string
+	events     *broker
+	wake       chan struct{}
+	procs      map[string]*proc // run ID -> live process
+	wg         sync.WaitGroup
+	quit       chan struct{}
+	statePath  string
+}
+
+type hubError struct {
+	code int
+	msg  string
+}
+
+func (e *hubError) Error() string { return e.msg }
+
+func refuse(code int, format string, a ...any) error {
+	return &hubError{code, fmt.Sprintf(format, a...)}
+}
+
+func notFound(what, id string) error { return refuse(http.StatusNotFound, "no %s %s", what, id) }
+
+// New loads the hub's state from cfg.Dir. Workers that were running when the hub last
+// stopped are marked interrupted, and their items held for the owner.
+func New(cfg Config) (*Hub, error) {
+	if cfg.MaxWorkers <= 0 {
+		cfg.MaxWorkers = 2
+	}
+	if cfg.Model == "" {
+		cfg.Model = "sonnet"
+	}
+	if cfg.Claude == "" {
+		cfg.Claude = "claude"
+	}
+	if cfg.RunTimeout <= 0 {
+		cfg.RunTimeout = 60 * time.Minute
+	}
+	if cfg.Python == "" {
+		cfg.Python = findPython()
+	}
+	if err := os.MkdirAll(dataPath(cfg.Dir, "runs"), 0o700); err != nil {
+		return nil, err
+	}
+	h := &Hub{cfg: cfg, events: newBroker(), wake: make(chan struct{}, 1), procs: map[string]*proc{},
+		quit: make(chan struct{}), statePath: dataPath(cfg.Dir, "state.json")}
+	st, err := loadState(h.statePath)
+	if err != nil {
+		return nil, err
+	}
+	h.st = st
+	for _, w := range st.Workers {
+		if w.State == WRunning {
+			w.State = WInterrupted
+			if it := st.item(w.Item); it != nil && it.Status == StRunning {
+				it.Status = StHeld
+				it.HoldReason = "interrupted: the hub stopped while this item's worker was running. Reply to resume it."
+				st.log(it.ID, "worker "+w.Name+" interrupted (the hub stopped)")
+			}
+		}
+	}
+	for _, r := range st.Runs {
+		if r.EndedAt == "" {
+			r.EndedAt, r.Outcome, r.Detail = now(), "interrupted", "the hub stopped during the run"
+		}
+	}
+	h.ownerToken = token()
+	return h, h.save()
+}
+
+func findPython() string {
+	for _, p := range []string{"python", "python3", "py"} {
+		if path, err := exec.LookPath(p); err == nil {
+			return path
+		}
+	}
+	return "python"
+}
+
+// save writes the state; callers hold h.mu.
+func (h *Hub) save() error { return saveState(h.statePath, h.st) }
+
+// changed saves and tells the UI something changed; callers hold h.mu.
+func (h *Hub) changed() {
+	if err := h.save(); err != nil {
+		fmt.Fprintln(os.Stderr, "imgr serve: saving state:", err)
+	}
+	h.events.publish("changed", "")
+}
+
+func (h *Hub) poke() {
+	select {
+	case h.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Start listens and runs the scheduler. The returned URL is the hub's address.
+func (h *Hub) Start() (*http.Server, error) {
+	ln, err := net.Listen("tcp", h.cfg.Addr)
+	if err != nil {
+		return nil, err
+	}
+	h.url = "http://" + ln.Addr().String()
+	srv := &http.Server{Handler: h.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	h.wg.Add(1)
+	go h.scheduler()
+	return srv, nil
+}
+
+// URL is where the hub listens.
+func (h *Hub) URL() string { return h.url }
+
+// OwnerToken is the owner's bearer token for this hub process.
+func (h *Hub) OwnerToken() string { return h.ownerToken }
+
+// Stop ends the scheduler and kills live runs; their workers count as interrupted next time.
+func (h *Hub) Stop() {
+	close(h.quit)
+	h.mu.Lock()
+	for _, p := range h.procs {
+		p.kill()
+	}
+	h.mu.Unlock()
+	h.wg.Wait()
+}
+
+// ServeMain is `imgr serve`.
+func ServeMain(args []string) int {
+	fs := flag.NewFlagSet("imgr serve", flag.ContinueOnError)
+	port := fs.Int("port", 7420, "port on 127.0.0.1")
+	maxw := fs.Int("max-workers", 2, "how many workers may run at once")
+	model := fs.String("model", "sonnet", "default model for workers (must support auto mode)")
+	timeout := fs.Duration("run-timeout", 60*time.Minute, "a run longer than this is ended and its item held")
+	claude := fs.String("claude", envOr("IMGR_CLAUDE", "claude"), "the claude command")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "imgr serve:", err)
+		return 1
+	}
+	h, err := New(Config{Dir: cli.DataDir(), Addr: fmt.Sprintf("127.0.0.1:%d", *port), MaxWorkers: *maxw,
+		Model: *model, Claude: *claude, Imgr: exe, RunTimeout: *timeout})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "imgr serve:", err)
+		return 1
+	}
+	srv, err := h.Start()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "imgr serve:", err)
+		return 1
+	}
+	info := cli.HubInfo{URL: h.URL(), Token: h.OwnerToken(), PID: os.Getpid()}
+	data, _ := json.MarshalIndent(info, "", " ")
+	infoPath := filepath.Join(cli.DataDir(), "hub.json")
+	if err := os.WriteFile(infoPath, data, 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "imgr serve:", err)
+		return 1
+	}
+	fmt.Printf("Intent Manager hub at %s (data in %s). Stop with Ctrl+C.\n", h.URL(), cli.DataDir())
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt)
+	<-sig
+	fmt.Println("stopping: running workers will show as interrupted")
+	_ = srv.Close()
+	h.Stop()
+	_ = os.Remove(infoPath)
+	return 0
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+// ======================================================================================
+// Owner operations. Each takes the lock itself; the API and the UI both call these.
+// ======================================================================================
+
+func (h *Hub) AddProject(path, name string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", refuse(400, "bad path: %v", err)
+	}
+	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+		return "", refuse(400, "%s is not a folder", abs)
+	}
+	if name == "" {
+		name = filepath.Base(abs)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, p := range h.st.Projects {
+		if strings.EqualFold(p.Name, name) {
+			return "", refuse(409, "a project named %s already exists (%s)", name, p.Path)
+		}
+		if strings.EqualFold(p.Path, abs) {
+			return "", refuse(409, "%s is already the project %s", abs, p.Name)
+		}
+	}
+	p := &Project{ID: h.st.next("P"), Name: name, Path: abs, AddedAt: now()}
+	h.st.Projects = append(h.st.Projects, p)
+	h.changed()
+	kit := ""
+	if !hasKit(abs) {
+		kit = "\nNote: it has no intent-kit, so answers will be kept only in the hub, not recorded as intent."
+	}
+	return fmt.Sprintf("Project %s added: %s%s", name, abs, kit), nil
+}
+
+// NewItem is what the owner gives to add a work item.
+type NewItem struct {
+	Project, Title, Goal, Checks, Model string
+	Cites                               []string
+	Approve                             bool
+}
+
+func (h *Hub) AddItem(n NewItem) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.st.project(n.Project)
+	if p == nil {
+		return "", refuse(404, "no project %s (add one with imgr add-project)", n.Project)
+	}
+	if strings.TrimSpace(n.Title) == "" || strings.TrimSpace(n.Goal) == "" {
+		return "", refuse(400, "a work item needs a title and a goal")
+	}
+	if n.Approve && strings.TrimSpace(n.Checks) == "" {
+		return "", refuse(400, "there are no acceptance checks to approve; give --checks or --checks-file")
+	}
+	it := &Item{ID: randomID("W", func(id string) bool { return h.st.item(id) != nil }), Project: p.ID,
+		Title: strings.TrimSpace(n.Title), Goal: n.Goal, Checks: n.Checks, Model: n.Model, Cites: n.Cites,
+		Status: StProposed, CreatedAt: now()}
+	h.st.Items = append(h.st.Items, it)
+	h.st.log(it.ID, "added")
+	msg := fmt.Sprintf("Work item %s added to %s: %s", it.ID, p.Name, it.Title)
+	if n.Approve {
+		it.Status, it.ApprovedAt = StReady, now()
+		h.st.log(it.ID, "acceptance checks approved")
+		msg += "\nIts acceptance checks are approved; a worker starts when a slot is free."
+		h.poke()
+	} else {
+		msg += "\nApprove its acceptance checks with: imgr approve " + it.ID
+	}
+	h.changed()
+	return msg, nil
+}
+
+func (h *Hub) Approve(id string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	it := h.st.item(id)
+	if it == nil {
+		return "", notFound("work item", id)
+	}
+	if it.Status != StProposed {
+		return "", refuse(409, "%s is %s, not waiting for approval", it.ID, it.Status)
+	}
+	if strings.TrimSpace(it.Checks) == "" {
+		return "", refuse(409, "%s has no acceptance checks to approve", it.ID)
+	}
+	it.Status, it.ApprovedAt = StReady, now()
+	h.st.log(it.ID, "acceptance checks approved")
+	h.changed()
+	h.poke()
+	return fmt.Sprintf("%s approved; a worker starts when a slot is free.", it.ID), nil
+}
+
+func (h *Hub) StopItem(id string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	it := h.st.item(id)
+	if it == nil {
+		return "", notFound("work item", id)
+	}
+	if it.Ended() {
+		return "", refuse(409, "%s has already ended (%s)", it.ID, it.Status)
+	}
+	for _, p := range h.procs {
+		if p.item == it.ID {
+			p.stopped = true
+			p.kill()
+		}
+	}
+	h.endItem(it, StStopped)
+	h.st.log(it.ID, "stopped by the owner")
+	h.changed()
+	return fmt.Sprintf("%s stopped.", it.ID), nil
+}
+
+// endItem closes an item and its worker; callers hold h.mu.
+func (h *Hub) endItem(it *Item, status string) {
+	it.Status, it.EndedAt, it.Pending, it.HoldReason = status, now(), "", ""
+	if w := h.st.worker(it.Worker); w != nil && w.State != WEnded {
+		w.State, w.EndedAt = WEnded, now()
+		h.releaseAll(w.Name)
+	}
+}
+
+func (h *Hub) releaseAll(holder string) int {
+	kept := h.st.Reservations[:0]
+	n := 0
+	for _, r := range h.st.Reservations {
+		if r.Holder == holder {
+			n++
+			continue
+		}
+		kept = append(kept, r)
+	}
+	h.st.Reservations = kept
+	return n
+}
+
+func (h *Hub) ReleaseWorker(name string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.st.worker(name) == nil {
+		return "", notFound("worker", name)
+	}
+	n := h.releaseAll(name)
+	h.changed()
+	return fmt.Sprintf("Released %d reservation(s) held by %s.", n, name), nil
+}
+
+func (h *Hub) Confirm(id string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	d := h.st.decision(id)
+	if d == nil {
+		return "", notFound("decision", id)
+	}
+	if d.Status != "unconfirmed" {
+		return "", refuse(409, "%s is already %s", d.ID, d.Status)
+	}
+	d.Status, d.DecidedAt = "confirmed", now()
+	h.st.log(d.Item, d.ID+" confirmed by the owner")
+	h.changed()
+	return d.ID + " confirmed.", nil
+}
+
+// ======================================================================================
+// Views, as plain text for the command line.
+// ======================================================================================
+
+func (h *Hub) ProjectsText() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.st.Projects) == 0 {
+		return "No projects yet. Add one with: imgr add-project PATH"
+	}
+	var b strings.Builder
+	for _, p := range h.st.Projects {
+		kit := "intent-kit"
+		if !hasKit(p.Path) {
+			kit = "no intent-kit"
+		}
+		fmt.Fprintf(&b, "%s  %s  (%s)\n", p.Name, p.Path, kit)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func (h *Hub) ItemsText() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.st.Items) == 0 {
+		return "No work items yet. Add one with: imgr add --project NAME --title TITLE --checks TEXT GOAL"
+	}
+	var b strings.Builder
+	for _, it := range h.st.Items {
+		extra := ""
+		if it.Worker != "" {
+			extra = "  worker " + it.Worker
+		}
+		if n := h.unconfirmed(it.ID); n > 0 {
+			extra += fmt.Sprintf("  %d unconfirmed decision(s)", n)
+		}
+		fmt.Fprintf(&b, "%s  %-8s  %s%s\n", it.ID, it.Status, it.Title, extra)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func (h *Hub) unconfirmed(item string) int {
+	n := 0
+	for _, d := range h.st.Decisions {
+		if d.Item == item && d.Status == "unconfirmed" {
+			n++
+		}
+	}
+	return n
+}
+
+func (h *Hub) ItemText(id string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	it := h.st.item(id)
+	if it == nil {
+		return "", notFound("work item", id)
+	}
+	var b strings.Builder
+	p := h.st.project(it.Project)
+	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, it.Status)
+	if it.HoldReason != "" {
+		fmt.Fprintf(&b, "Held because: %s\n", it.HoldReason)
+	}
+	if len(it.Cites) > 0 {
+		fmt.Fprintf(&b, "Cites: %s\n", strings.Join(it.Cites, ", "))
+	}
+	fmt.Fprintf(&b, "\nGoal:\n%s\n\nAcceptance checks", indent(it.Goal))
+	if it.ApprovedAt != "" {
+		b.WriteString(" (approved " + it.ApprovedAt + ")")
+	}
+	fmt.Fprintf(&b, ":\n%s\n", indent(orNone(it.Checks)))
+	if it.Report != "" {
+		fmt.Fprintf(&b, "\nReport (%s):\n%s\n", it.ReportStatus, indent(it.Report))
+	}
+	for _, q := range h.st.Questions {
+		if q.Item == it.ID {
+			fmt.Fprintf(&b, "\n%s asked by %s: %s\n", q.ID, q.Worker, oneLine(q.Text, 300))
+			switch {
+			case q.IntentID != "":
+				fmt.Fprintf(&b, "  answered (%s): %s\n", q.IntentID, oneLine(q.Answer, 300))
+			case q.Answer != "":
+				fmt.Fprintf(&b, "  answer not yet recorded: %s\n", q.CaptureError)
+			default:
+				b.WriteString("  open\n")
+			}
+		}
+	}
+	for _, d := range h.st.Decisions {
+		if d.Item == it.ID {
+			fmt.Fprintf(&b, "\n%s (%s): %s\n", d.ID, d.Status, oneLine(d.Text, 300))
+		}
+	}
+	for _, n := range h.st.Notes {
+		if n.Item == it.ID {
+			fmt.Fprintf(&b, "\n%s: %s\n", n.ID, oneLine(n.Text, 300))
+		}
+	}
+	for _, f := range h.st.Followups {
+		if f.Item == it.ID {
+			fmt.Fprintf(&b, "\n%s proposed follow-up: %s\n", f.ID, f.Title)
+		}
+	}
+	runs := h.runsOf(it.ID)
+	if len(runs) > 0 {
+		b.WriteString("\nRuns:\n")
+		for _, r := range runs {
+			fmt.Fprintf(&b, "  %s  %s  %s  %s %s\n", r.ID, r.Worker, r.Kind, r.Outcome, oneLine(r.Detail, 120))
+		}
+	}
+	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+func (h *Hub) runsOf(item string) []*Run {
+	var out []*Run
+	for _, r := range h.st.Runs {
+		if r.Item == item {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (h *Hub) InboxText() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var b strings.Builder
+	for _, q := range h.st.Questions {
+		if !q.Open() {
+			continue
+		}
+		it := h.st.item(q.Item)
+		if it == nil || it.Ended() {
+			continue
+		}
+		fmt.Fprintf(&b, "%s from %s on %s (%s), asked %s:\n%s\n", q.ID, q.Worker, it.ID, it.Title, q.AskedAt, indent(q.Text))
+		if q.Recommendation != "" {
+			fmt.Fprintf(&b, "  Recommends: %s\n", q.Recommendation)
+		}
+		if q.CaptureError != "" {
+			fmt.Fprintf(&b, "  Your answer is saved but not yet recorded as intent: %s\n  Answer again to retry.\n", q.CaptureError)
+		}
+		fmt.Fprintf(&b, "  Answer with: imgr answer %s --file PATH\n\n", q.ID)
+	}
+	for _, it := range h.st.Items {
+		if it.Status == StHeld {
+			fmt.Fprintf(&b, "%s (%s) is held: %s\n  Reply with: imgr reply %s TEXT   or stop it: imgr stop %s\n\n", it.ID, it.Title, it.HoldReason, it.ID, it.ID)
+		}
+		if it.Status == StProposed {
+			fmt.Fprintf(&b, "%s (%s) waits for its acceptance checks to be approved: imgr approve %s\n\n", it.ID, it.Title, it.ID)
+		}
+	}
+	if n := 0; true {
+		for _, d := range h.st.Decisions {
+			if d.Status == "unconfirmed" {
+				n++
+			}
+		}
+		if n > 0 {
+			fmt.Fprintf(&b, "%d decision(s) made on your behalf wait to be confirmed: imgr digest\n", n)
+		}
+	}
+	if b.Len() == 0 {
+		return "Nothing waits for you."
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func (h *Hub) DigestText() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var b strings.Builder
+	for _, d := range h.st.Decisions {
+		if d.Status != "unconfirmed" {
+			continue
+		}
+		title := ""
+		if it := h.st.item(d.Item); it != nil {
+			title = it.Title
+		}
+		fmt.Fprintf(&b, "%s by %s on %s (%s), %s:\n%s\n  imgr confirm %s   or   imgr overturn %s TEXT\n\n", d.ID, d.Worker, d.Item, title, d.At, indent(d.Text), d.ID, d.ID)
+	}
+	if b.Len() == 0 {
+		return "No decisions wait to be confirmed."
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func (h *Hub) RunText(id string) (string, error) {
+	h.mu.Lock()
+	r := h.st.run(id)
+	if r == nil {
+		h.mu.Unlock()
+		return "", notFound("run", id)
+	}
+	rc := *r
+	h.mu.Unlock()
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: %s of worker %s on %s, model %s\nStarted %s", rc.ID, rc.Kind, rc.Worker, rc.Item, rc.Model, rc.StartedAt)
+	if rc.EndedAt != "" {
+		fmt.Fprintf(&b, ", ended %s", rc.EndedAt)
+	}
+	fmt.Fprintf(&b, "\nOutcome: %s %s\n", orNone(rc.Outcome), rc.Detail)
+	if rc.PermissionMode != "" {
+		fmt.Fprintf(&b, "Permission mode: %s (Claude Code %s)\n", rc.PermissionMode, rc.Version)
+	}
+	for _, f := range rc.Refusals {
+		fmt.Fprintf(&b, "Refused (%s): %s %s\n", f.Kind, f.Tool, oneLine(f.Input, 200))
+	}
+	if rc.RecordSweep != "" {
+		fmt.Fprintf(&b, "Record: %s\n", rc.RecordSweep)
+	}
+	b.WriteString("\n")
+	for _, l := range readRunLog(dataPath(h.cfg.Dir, "runs", rc.Log)) {
+		b.WriteString(l.Kind + ": " + oneLine(l.Text, 400) + "\n")
+	}
+	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+func (h *Hub) ReservationsText() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.st.Reservations) == 0 {
+		return "No files are reserved."
+	}
+	rs := append([]*Reservation(nil), h.st.Reservations...)
+	sort.Slice(rs, func(i, j int) bool { return rs[i].Key < rs[j].Key })
+	var b strings.Builder
+	for _, r := range rs {
+		fmt.Fprintf(&b, "%s  held by %s%s since %s%s\n", r.Path, r.Holder, workingOn(r.Item), r.At, reasonText(r.Reason))
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func workingOn(item string) string {
+	if item == "" {
+		return ""
+	}
+	return ", working on " + item + ","
+}
+
+func reasonText(r string) string {
+	if r == "" {
+		return ""
+	}
+	return " (" + r + ")"
+}
+
+func indent(s string) string {
+	return "  " + strings.ReplaceAll(strings.TrimRight(s, "\n"), "\n", "\n  ")
+}
+
+func orNone(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "(none)"
+	}
+	return s
+}
+
+func oneLine(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len([]rune(s)) > max {
+		return string([]rune(s)[:max]) + "..."
+	}
+	return s
+}
+
+var errNoKit = errors.New("the project has no intent-kit")

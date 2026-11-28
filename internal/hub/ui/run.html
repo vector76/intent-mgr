@@ -1,0 +1,31 @@
+{{template "top" .}}
+{{with .Run}}
+<h1>{{.ID}}: {{.Kind}} of <span class="mono">{{.Worker}}</span> on <a href="/items/{{.Item}}">{{.Item}}</a></h1>
+<div class="meta">Model {{.Model}}{{if .PermissionMode}} · permission mode {{.PermissionMode}}{{end}}{{if .Version}} · Claude Code {{.Version}}{{end}} · started {{when .StartedAt}}{{if .EndedAt}} · ended {{when .EndedAt}}{{end}}</div>
+<div class="card"><b>Outcome:</b> {{if .Outcome}}{{.Outcome}} <span class="text">{{.Detail}}</span>{{else}}<span class="st running">running</span>{{end}}
+{{if .RecordSweep}}<div class="meta">Record: {{.RecordSweep}}</div>{{end}}</div>
+{{range .Refusals}}<div class="flash err">Refused ({{.Kind}}): {{.Tool}} <span class="mono">{{short .Input 300}}</span>{{if .Reason}}<br>{{.Reason}}{{end}}</div>{{end}}
+<div data-run="{{.ID}}" data-live="{{if not .EndedAt}}1{{end}}" id="runinfo"></div>
+{{end}}
+<h2>What happened</h2>
+<div class="log" id="log">
+{{range .RunLines}}<div><span class="k k-{{.Kind}}">{{.Kind}}</span><span class="text">{{if eq .Kind "hub"}}<details><summary>message from the hub</summary><pre>{{.Text}}</pre></details>{{else}}{{short .Text 2000}}{{end}}</span></div>
+{{end}}
+</div>
+<script>
+(function () {
+  var info = document.getElementById("runinfo");
+  if (!info || !info.dataset.live) return;
+  var es = new EventSource("/runs/" + info.dataset.run + "/stream");
+  es.addEventListener("lines", function (e) {
+    var log = document.getElementById("log");
+    JSON.parse(e.data).forEach(function (l) {
+      var d = document.createElement("div");
+      var k = document.createElement("span"); k.className = "k k-" + l.Kind; k.textContent = l.Kind;
+      var t = document.createElement("span"); t.className = "text"; t.textContent = l.Text.length > 2000 ? l.Text.slice(0, 2000) + "..." : l.Text;
+      d.appendChild(k); d.appendChild(t); log.appendChild(d);
+    });
+  });
+})();
+</script>
+{{template "bottom" .}}

@@ -1,0 +1,46 @@
+{{template "top" .}}
+{{with .Item}}
+<h1>{{.ID}}: {{.Title}} <span class="st {{.Status}}">{{.Status}}</span></h1>
+<div class="meta">Project {{.ProjectName}}{{if .Worker}} · worker <span class="mono">{{.Worker}}</span>{{end}}{{if .Cites}} · cites {{range $i, $c := .Cites}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}</div>
+{{if .HoldReason}}<div class="card held"><div class="text">{{.HoldReason}}</div>
+  <form method="post" action="/ui/items/{{.ID}}/reply">
+    <input type="hidden" name="back" value="/items/{{.ID}}">
+    <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
+    <div class="row"><button class="primary">Reply and resume</button></div>
+  </form></div>{{end}}
+<h2>Goal</h2><div class="card"><div class="text">{{.Goal}}</div></div>
+<h2>Acceptance checks {{if .ApprovedAt}}<span class="meta">(approved {{when .ApprovedAt}})</span>{{end}}</h2>
+<div class="card"><div class="text">{{if .Checks}}{{.Checks}}{{else}}(none){{end}}</div>
+{{if eq .Status "proposed"}}<form method="post" action="/ui/items/{{.ID}}/approve" class="row"><input type="hidden" name="back" value="/items/{{.ID}}"><button class="primary">Approve the checks</button></form>{{end}}
+</div>
+{{if .Report}}<h2>Report ({{.ReportStatus}})</h2><div class="card"><div class="text">{{.Report}}</div></div>{{end}}
+{{end}}
+
+{{if .ItemQuestions}}<h2>Questions</h2>
+{{range .ItemQuestions}}<div class="card ask"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div><div class="text">{{.Text}}</div>
+{{if .IntentID}}<div class="text"><b>Answer</b> ({{.IntentID}}): {{.Answer}}</div>
+{{else}}<form method="post" action="/ui/questions/{{.ID}}/answer"><input type="hidden" name="back" value="/items/{{.Item}}">
+<textarea name="answer" placeholder="Your answer. It is recorded word for word as intent, then given to the worker.">{{.Answer}}</textarea>
+{{if .CaptureError}}<div class="flash err">Not yet recorded: {{.CaptureError}}</div>{{end}}
+<div class="row"><button class="primary">Answer {{.ID}}</button></div></form>{{end}}
+</div>{{end}}{{end}}
+
+{{if .ItemDecisions}}<h2>Decisions made on your behalf</h2>
+{{range .ItemDecisions}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="text">{{.Text}}</div>
+{{if .OwnerText}}<div class="text"><b>You said instead</b> ({{.IntentID}}): {{.OwnerText}}</div>{{end}}
+{{if eq .Status "unconfirmed"}}<a href="/digest">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
+
+{{if .ItemNotes}}<h2>Notes</h2>{{range .ItemNotes}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><div class="text">{{.Text}}</div></div>{{end}}{{end}}
+{{if .ItemFollowups}}<h2>Proposed follow-ups</h2>{{range .ItemFollowups}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><b>{{.Title}}</b><div class="text">{{.Body}}</div></div>{{end}}{{end}}
+
+{{if .ItemRuns}}<h2>Runs</h2>
+<table><tr><th>Run</th><th>Kind</th><th>Outcome</th><th>Started</th></tr>
+{{range .ItemRuns}}<tr><td class="mono"><a href="/runs/{{.ID}}">{{.ID}}</a></td><td>{{.Kind}}</td><td>{{if .Outcome}}{{.Outcome}}{{else}}<span class="st running">running</span>{{end}} <span class="meta">{{short .Detail 120}}</span></td><td>{{when .StartedAt}}</td></tr>{{end}}
+</table>{{end}}
+
+{{if .History}}<h2>History</h2><div class="log">{{range .History}}<div><span class="k">{{when .At}}</span>{{.Text}}</div>{{end}}</div>{{end}}
+
+{{with .Item}}{{if not (or (eq .Status "done") (eq .Status "failed") (eq .Status "stopped"))}}
+<form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
+<input type="hidden" name="back" value="/items/{{.ID}}"><button>Stop the item</button></form>{{end}}{{end}}
+{{template "bottom" .}}

@@ -1,0 +1,97 @@
+{{define "top"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+:root { --bg:#fbfaf8; --fg:#1d1d1b; --muted:#6b6862; --line:#e3e0da; --card:#fff; --accent:#2f5d8a; --warn:#8a4b0f; --warnbg:#fdf3e7; --ok:#2e6b3a; --okbg:#eef6ef; --errbg:#fbecec; --err:#8a1f1f; }
+@media (prefers-color-scheme: dark) { :root { --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display:flex; gap:20px; align-items:baseline; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+header b { font-size:16px; }
+header a { color:var(--muted); text-decoration:none; }
+header a.on, header a:hover { color:var(--fg); }
+main { max-width:980px; margin:0 auto; padding:16px 20px 60px; }
+h1 { font-size:20px; margin:8px 0 16px; }
+h2 { font-size:16px; margin:28px 0 10px; }
+a { color:var(--accent); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; }
+.card.ask { border-left:4px solid var(--accent); }
+.card.held { border-left:4px solid var(--warn); }
+.meta { color:var(--muted); font-size:13px; }
+pre, .text { white-space:pre-wrap; word-wrap:break-word; font:inherit; margin:6px 0; }
+code, .mono { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+textarea, input[type=text], select { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+textarea { min-height:80px; }
+button { font:inherit; padding:5px 12px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+form.inline { display:inline; }
+.row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+table { width:100%; border-collapse:collapse; }
+td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:500; font-size:13px; }
+.st { font-size:12px; padding:1px 7px; border-radius:10px; background:var(--line); white-space:nowrap; }
+.st.parked, .st.proposed { background:#dce7f3; color:#1e3f60; }
+.st.held, .st.failed { background:var(--warnbg); color:var(--warn); }
+.st.done { background:var(--okbg); color:var(--ok); }
+.st.running { background:#e8e2f5; color:#43307a; }
+.flash { padding:8px 12px; border-radius:6px; margin:8px 0; white-space:pre-wrap; }
+.flash.ok { background:var(--okbg); color:var(--ok); }
+.flash.err { background:var(--errbg); color:var(--err); }
+.log div { padding:3px 0; border-bottom:1px dashed var(--line); }
+.log .k { display:inline-block; min-width:110px; color:var(--muted); font-size:13px; }
+.log .k-said { color:var(--fg); }
+.log .k-refused, .log .k-error { color:var(--err); }
+#stale { display:none; position:fixed; bottom:12px; right:12px; background:var(--card); border:1px solid var(--line); padding:8px 12px; border-radius:8px; }
+details summary { cursor:pointer; color:var(--muted); }
+label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+<b>Intent Manager</b>
+<a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
+<a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .Digest}} ({{len .Digest}}){{end}}</a>
+<a href="/projects" class="{{if eq .Active "projects"}}on{{end}}">Projects</a>
+</header>
+<main id="main">
+{{if .Msg}}<div class="flash ok">{{.Msg}}</div>{{end}}
+{{if .Err}}<div class="flash err">{{.Err}}</div>{{end}}
+{{end}}
+
+{{define "bottom"}}
+</main>
+<div id="stale">Updated. <a href="">Reload</a></div>
+<script>
+// Live updates: when the hub says something changed, refresh the page's main part,
+// unless the owner is in the middle of typing.
+(function () {
+  function typing() {
+    var el = document.activeElement;
+    if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT") && el.value) return true;
+    var areas = document.querySelectorAll("textarea, input[type=text]");
+    for (var i = 0; i < areas.length; i++) if (areas[i].value) return true;
+    return false;
+  }
+  var busy = false;
+  function refresh() {
+    if (typing()) { document.getElementById("stale").style.display = "block"; return; }
+    if (busy) return;
+    busy = true;
+    var u = location.pathname;
+    fetch(u, {headers: {"Accept": "text/html"}}).then(function (r) { return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var m = doc.getElementById("main");
+      if (m) document.getElementById("main").innerHTML = m.innerHTML;
+      if (window.onRefreshed) window.onRefreshed();
+    }).finally(function () { busy = false; });
+  }
+  var es = new EventSource("/events");
+  es.addEventListener("changed", function () { setTimeout(refresh, 150); });
+})();
+</script>
+</body>
+</html>
+{{end}}

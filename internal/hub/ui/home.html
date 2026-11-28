@@ -1,0 +1,79 @@
+{{template "top" .}}
+<h1>Inbox</h1>
+{{if not (or .Questions .Held .Proposed)}}<p class="meta">Nothing waits for you.</p>{{end}}
+
+{{range .Questions}}
+<div class="card ask">
+  <div class="meta">{{.Q.ID}} from {{.Q.Worker}} on <a href="/items/{{.Q.Item}}">{{.Q.Item}}</a> ({{.Title}}), {{when .Q.AskedAt}}</div>
+  <div class="text">{{.Q.Text}}</div>
+  {{if .Q.Recommendation}}<div class="text"><b>Recommends:</b> {{.Q.Recommendation}}</div>{{end}}
+  {{if .Q.CaptureError}}<div class="flash err">Your answer is saved but was not recorded as intent: {{.Q.CaptureError}}. Answer again to retry.</div>{{end}}
+  <form method="post" action="/ui/questions/{{.Q.ID}}/answer">
+    <input type="hidden" name="back" value="/">
+    <textarea name="answer" placeholder="Your answer. It is recorded word for word as intent, then given to the worker.">{{.Q.Answer}}</textarea>
+    <div class="row"><button class="primary">Answer {{.Q.ID}}</button></div>
+  </form>
+</div>
+{{end}}
+
+{{range .Held}}
+<div class="card held">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is held</div>
+  <div class="text">{{.HoldReason}}</div>
+  <form method="post" action="/ui/items/{{.ID}}/reply">
+    <input type="hidden" name="back" value="/">
+    <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
+    <div class="row"><button class="primary">Reply and resume</button></div>
+  </form>
+  <form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
+    <input type="hidden" name="back" value="/"><button>Stop the item</button>
+  </form>
+</div>
+{{end}}
+
+{{range .Proposed}}
+<div class="card">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
+  <pre>{{.Checks}}</pre>
+  <form method="post" action="/ui/items/{{.ID}}/approve" class="row">
+    <input type="hidden" name="back" value="/"><button class="primary">Approve the checks</button>
+  </form>
+</div>
+{{end}}
+
+{{if .Digest}}<p><a href="/digest">{{len .Digest}} decision(s) made on your behalf</a> wait to be confirmed.</p>{{end}}
+
+<h2>Work items</h2>
+{{if .Items}}
+<table>
+<tr><th>Item</th><th>Status</th><th>Title</th><th>Project</th><th>Worker</th></tr>
+{{range .Items}}
+<tr><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{.Status}}</span></td>
+<td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}</td><td>{{.ProjectName}}</td><td class="mono">{{.Worker}}</td></tr>
+{{end}}
+</table>
+{{else}}<p class="meta">No work items yet.</p>{{end}}
+
+<h2>Add a work item</h2>
+{{if .Projects}}
+<form method="post" action="/ui/items" class="card">
+  <input type="hidden" name="back" value="/">
+  <label>Project</label>
+  <select name="project">{{range .Projects}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select>
+  <label>Title</label><input type="text" name="title">
+  <label>Goal</label><textarea name="goal"></textarea>
+  <label>Acceptance checks, as observable behavior</label><textarea name="checks"></textarea>
+  <label>Requirements it cites (IDs, comma-separated)</label><input type="text" name="cites">
+  <label>Model (empty for the hub's default, {{.DefaultModel}})</label><input type="text" name="model">
+  <div class="row"><label style="margin:0"><input type="checkbox" name="approve"> Approve the checks now</label></div>
+  <div class="row"><button class="primary">Add</button></div>
+</form>
+{{else}}<p class="meta">Add a project first, on the <a href="/projects">Projects</a> page.</p>{{end}}
+
+{{if .Reservations}}
+<h2>Reserved files</h2>
+<table><tr><th>File</th><th>Held by</th><th>For</th></tr>
+{{range .Reservations}}<tr><td class="mono">{{.Path}}</td><td class="mono">{{.Holder}}</td><td><a href="/items/{{.Item}}">{{.Item}}</a> {{.Reason}}</td></tr>{{end}}
+</table>
+{{end}}
+{{template "bottom" .}}

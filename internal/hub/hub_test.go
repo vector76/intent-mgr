@@ -1,0 +1,493 @@
+package hub
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"intent-mgr/internal/cli"
+)
+
+// The test binary doubles as a stand-in for `claude -p`: when FAKECLAUDE_MODE is set it
+// speaks just enough stream-json, and talks to the hub through the real client code.
+func TestMain(m *testing.M) {
+	if mode := os.Getenv("FAKECLAUDE_MODE"); mode != "" {
+		os.Exit(fakeClaude(mode))
+	}
+	os.Exit(m.Run())
+}
+
+func emit(v any) {
+	data, _ := json.Marshal(v)
+	os.Stdout.Write(append(data, '\n'))
+}
+
+func client(args ...string) string {
+	var out bytes.Buffer
+	r, w, _ := os.Pipe()
+	old := os.Stdout
+	os.Stdout = w
+	code := cli.Main(args)
+	w.Close()
+	os.Stdout = old
+	io.Copy(&out, r)
+	return fmt.Sprintf("exit %d: %s", code, strings.TrimSpace(out.String()))
+}
+
+func fakeClaude(mode string) int {
+	session, resume := "", false
+	for i, a := range os.Args {
+		if (a == "--session-id" || a == "--resume") && i+1 < len(os.Args) {
+			session, resume = os.Args[i+1], a == "--resume"
+		}
+	}
+	in := bufio.NewScanner(os.Stdin)
+	in.Buffer(make([]byte, 1<<20), 1<<20)
+	if !in.Scan() {
+		return 3
+	}
+	var msg struct {
+		Message struct{ Content string } `json:"message"`
+	}
+	json.Unmarshal(in.Bytes(), &msg)
+	if dir := os.Getenv("FAKECLAUDE_OUT"); dir != "" {
+		kind := "start"
+		if resume {
+			kind = "resume"
+		}
+		os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%d.txt", kind, time.Now().UnixNano())), []byte(msg.Message.Content), 0o600)
+	}
+	perm := "auto"
+	if mode == "notauto" {
+		perm = "default"
+	}
+	emit(map[string]any{"type": "system", "subtype": "init", "permissionMode": perm, "session_id": session, "model": "fake", "claude_code_version": "0.0.0"})
+	say := func(s string) {
+		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": s}}}})
+	}
+	var denials []any
+	switch {
+	case mode == "notauto":
+		time.Sleep(5 * time.Second) // the hub should kill it before this ends
+	case mode == "ask" && !resume:
+		say(client("reserve", "data/notes.json", "--reason", "export"))
+		say(client("propose-decision", "The export file is called notes-export.json when PATH is left out."))
+		say(client("ask", "--recommend", "JSON", "Which format should the export use? Two teams build on it."))
+	case mode == "ask" && resume:
+		if !strings.Contains(msg.Message.Content, "Answer:") {
+			say("no answer in the resume message")
+			break
+		}
+		say(client("report", "--status", "done", "Export written as JSON Lines."))
+	case mode == "refuse":
+		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "t1", "name": "Bash", "input": map[string]any{"command": "rm -rf data"}}}}})
+		emit(map[string]any{"type": "system", "subtype": "permission_denied", "tool_use_id": "t1", "decision_reason_type": "classifier", "decision_reason": "deletes data"})
+		denials = []any{map[string]any{"tool_use_id": "t1", "tool_name": "Bash", "tool_input": map[string]any{"command": "rm -rf data"}}}
+	case mode == "noreport" && resume:
+		say(client("report", "--status", "done", "Finished after the reply."))
+	case mode == "noreport":
+		say("I did something and forgot to report.")
+	}
+	emit(map[string]any{"type": "result", "subtype": "success", "result": "turn over", "session_id": session, "permission_denials": denials})
+	for in.Scan() {
+	}
+	return 0
+}
+
+// --- fixtures -------------------------------------------------------------------------
+
+const entryStub = `import sys, pathlib
+a = sys.argv[1:]
+src = pathlib.Path(a[a.index("--file") + 1]).read_text(encoding="utf-8")
+slug = a[a.index("--slug") + 1]
+log = pathlib.Path("intent-kit/intent/log")
+log.mkdir(parents=True, exist_ok=True)
+n = len(list(log.glob("*.md"))) + 1
+eid = "I-T%03d" % n
+(log / f"{eid}-{slug}.md").write_bytes(src.replace("{ID}", eid).encode("utf-8"))
+print(f"entry: committed intent-kit/intent/log/{eid}-{slug}.md on main")
+`
+
+func makeProject(t *testing.T, kit bool) string {
+	root := t.TempDir()
+	if kit {
+		for _, d := range []string{"intent-kit/tools", "intent-kit/plan/decisions", "intent-kit/intent"} {
+			os.MkdirAll(filepath.Join(root, d), 0o700)
+		}
+		os.WriteFile(filepath.Join(root, "intent-kit/tools/entry.py"), []byte(entryStub), 0o600)
+		os.WriteFile(filepath.Join(root, "intent-kit/tools/capture_session.py"), []byte("print('swept')\n"), 0o600)
+		os.WriteFile(filepath.Join(root, "intent-kit/plan/requirements.md"), []byte(
+			"# Requirements\n\n- **R-AB12** (hard) Notes can be exported.\n  Continuation line.\n- **R-CD34** (target) Something else.\n"), 0o600)
+		os.WriteFile(filepath.Join(root, "intent-kit/plan/decisions/D-0003-archived.md"), []byte("# D-0003\n\nArchived notes are left out of exports.\n"), 0o600)
+		os.WriteFile(filepath.Join(root, "intent-kit/intent/vision.md"), []byte("# Vision\n\nA notes tool.\n"), 0o600)
+	}
+	return root
+}
+
+type testHub struct {
+	*Hub
+	t   *testing.T
+	out string
+}
+
+func newTestHub(t *testing.T, mode string) *testHub {
+	if _, err := exec.LookPath(findPython()); err != nil {
+		t.Skip("python is needed for the intent-kit stubs")
+	}
+	out := t.TempDir()
+	t.Setenv("FAKECLAUDE_MODE", mode)
+	t.Setenv("FAKECLAUDE_OUT", out)
+	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", MaxWorkers: 2, Model: "fake",
+		Claude: os.Args[0], Imgr: os.Args[0], RunTimeout: 30 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := h.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Close(); h.Stop() })
+	return &testHub{h, t, out}
+}
+
+func (th *testHub) call(method, path string, body any, tok string) (int, string) {
+	var rd io.Reader
+	if body != nil {
+		data, _ := json.Marshal(body)
+		rd = bytes.NewReader(data)
+	}
+	req, _ := http.NewRequest(method, th.URL()+path, rd)
+	if tok == "" {
+		tok = th.OwnerToken()
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		th.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out map[string]string
+	json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out["result"] + out["error"]
+}
+
+func (th *testHub) must(method, path string, body any) string {
+	code, text := th.call(method, path, body, "")
+	if code != 200 {
+		th.t.Fatalf("%s %s: %d %s", method, path, code, text)
+	}
+	return text
+}
+
+func (th *testHub) item(id string) Item {
+	th.mu.Lock()
+	defer th.mu.Unlock()
+	return *th.st.item(id)
+}
+
+func (th *testHub) waitStatus(id string, want ...string) Item {
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		it := th.item(id)
+		for _, w := range want {
+			if it.Status == w {
+				return it
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	th.t.Fatalf("%s never reached %v; it is %s (%s)", id, want, th.item(id).Status, th.item(id).HoldReason)
+	return Item{}
+}
+
+func (th *testHub) addItem(root string) string {
+	th.must("POST", "/v1/projects", map[string]any{"path": root, "name": "notes"})
+	out := th.must("POST", "/v1/items", map[string]any{"project": "notes", "title": "Add export", "goal": "Add `export [PATH]`.",
+		"checks": "export writes every note", "cites": []string{"R-AB12"}, "approve": true})
+	return strings.Fields(out)[2]
+}
+
+func (th *testHub) messages(kind string) []string {
+	ents, _ := os.ReadDir(th.out)
+	var out []string
+	for _, e := range ents {
+		if strings.HasPrefix(e.Name(), kind) {
+			data, _ := os.ReadFile(filepath.Join(th.out, e.Name()))
+			out = append(out, string(data))
+		}
+	}
+	return out
+}
+
+// --- the whole loop ---------------------------------------------------------------------
+
+func TestAskParkAnswerResume(t *testing.T) {
+	th := newTestHub(t, "ask")
+	root := makeProject(t, true)
+	id := th.addItem(root)
+
+	it := th.waitStatus(id, StParked)
+	starts := th.messages("start")
+	if len(starts) != 1 {
+		t.Fatalf("%d first turns", len(starts))
+	}
+	packet := starts[0]
+	for _, want := range []string{"<goal-packet>", "</goal-packet>", "Work item " + id, "R-AB12** (hard) Notes can be exported.\n  Continuation line.",
+		"Archived notes are left out", "**Blocking**: other people or programs will build on the choice", "--- imgr ask ---", "export writes every note"} {
+		if !strings.Contains(packet, want) {
+			t.Errorf("packet lacks %q", want)
+		}
+	}
+	for _, not := range []string{"--- imgr answer ---", "R-CD34"} {
+		if strings.Contains(packet, not) {
+			t.Errorf("packet has %q", not)
+		}
+	}
+	inbox := th.must("GET", "/v1/inbox", nil)
+	if !strings.Contains(inbox, "Q-1") || !strings.Contains(inbox, "Which format should the export use?") || !strings.Contains(inbox, "Recommends: JSON") {
+		t.Fatalf("inbox: %s", inbox)
+	}
+	if res := th.must("GET", "/v1/reservations", nil); !strings.Contains(res, "data/notes.json  held by "+it.Worker) {
+		t.Fatalf("reservations: %s", res)
+	}
+	if d := th.must("GET", "/v1/digest", nil); !strings.Contains(d, "PD-1") {
+		t.Fatalf("digest: %s", d)
+	}
+
+	answer := "JSON Lines, with exactly five fields.\nAnd a `.jsonl` default name."
+	out := th.must("POST", "/v1/questions/Q-1/answer", map[string]any{"answer": answer})
+	if !strings.Contains(out, "recorded as I-T001") {
+		t.Fatalf("answer: %s", out)
+	}
+	entry, err := os.ReadFile(filepath.Join(root, "intent-kit/intent/log/I-T001-answer-q-1.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := string(entry)
+	for _, want := range []string{"id: I-T001\n", "captured_from: hub, answer to Q-1 on work item " + id, "-->\n" + answer + "\n",
+		"<!-- Not intent: the worker's question", "> Which format should the export use? Two teams build on it."} {
+		if !strings.Contains(e, want) {
+			t.Errorf("entry lacks %q:\n%s", want, e)
+		}
+	}
+
+	done := th.waitStatus(id, StDone)
+	if done.Report != "Export written as JSON Lines." {
+		t.Errorf("report: %q", done.Report)
+	}
+	resumes := th.messages("resume")
+	if len(resumes) != 1 || !strings.HasPrefix(resumes[0], "<hub-message>") || !strings.Contains(resumes[0], "Answer: "+answer) {
+		t.Fatalf("resume message: %q", resumes)
+	}
+	th.mu.Lock()
+	w := *th.st.worker(done.Worker)
+	runs := th.runsOf(id)
+	nres := len(th.st.Reservations)
+	th.mu.Unlock()
+	if w.State != WEnded || nres != 0 {
+		t.Errorf("worker %s, %d reservations left", w.State, nres)
+	}
+	if len(runs) != 2 || runs[0].Outcome != "parked" || runs[1].Outcome != "done" || runs[1].Kind != "resume" || runs[0].RecordSweep != "swept into the record" {
+		t.Errorf("runs: %+v %+v", runs[0], runs[1])
+	}
+	if runs[0].PermissionMode != "auto" {
+		t.Errorf("permission mode %q", runs[0].PermissionMode)
+	}
+	// the worker's token no longer works for anything
+	if code, _ := th.call("POST", "/v1/notes", map[string]any{"note": "late"}, w.Token); code != 409 {
+		t.Errorf("late note: %d", code)
+	}
+	if txt := th.must("GET", "/v1/runs/"+runs[0].ID, nil); !strings.Contains(txt, "Question Q-1 recorded") {
+		t.Errorf("run text lacks the client's output:\n%s", txt)
+	}
+}
+
+func TestNotAutoModeIsHeld(t *testing.T) {
+	th := newTestHub(t, "notauto")
+	id := th.addItem(makeProject(t, false))
+	it := th.waitStatus(id, StHeld)
+	if !strings.Contains(it.HoldReason, `permission mode "default", not auto`) {
+		t.Fatalf("hold: %s", it.HoldReason)
+	}
+}
+
+func TestRefusalIsHeldNotRetried(t *testing.T) {
+	th := newTestHub(t, "refuse")
+	id := th.addItem(makeProject(t, true))
+	it := th.waitStatus(id, StHeld)
+	if !strings.Contains(it.HoldReason, "refused (auto mode classifier: Bash") {
+		t.Fatalf("hold: %s", it.HoldReason)
+	}
+	time.Sleep(4 * time.Second) // a scheduler tick or more
+	th.mu.Lock()
+	n := len(th.runsOf(id))
+	r := *th.runsOf(id)[0]
+	th.mu.Unlock()
+	if n != 1 || len(r.Refusals) != 1 {
+		t.Fatalf("%d runs, refusals %+v", n, r.Refusals)
+	}
+}
+
+func TestNoReportThenReply(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	root := makeProject(t, true)
+	id := th.addItem(root)
+	it := th.waitStatus(id, StHeld)
+	if !strings.Contains(it.HoldReason, "without a report") {
+		t.Fatalf("hold: %s", it.HoldReason)
+	}
+	if code, msg := th.call("POST", "/v1/questions/Q-1/answer", map[string]any{"answer": "x"}, ""); code != 404 {
+		t.Errorf("answer to nothing: %d %s", code, msg)
+	}
+	out := th.must("POST", "/v1/items/"+id+"/reply", map[string]any{"text": "Go on and report when done."})
+	if !strings.Contains(out, "I-T001") {
+		t.Fatalf("reply: %s", out)
+	}
+	th.waitStatus(id, StDone)
+	if r := th.messages("resume"); len(r) != 1 || !strings.Contains(r[0], "The owner replied:\nGo on and report when done.") {
+		t.Fatalf("resume: %q", r)
+	}
+}
+
+// --- the API on its own ---------------------------------------------------------------
+
+func TestAPIRoles(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	if code, _ := th.call("POST", "/v1/questions", map[string]any{"question": "q"}, ""); code != 403 {
+		t.Errorf("owner asking: %d", code)
+	}
+	if code, _ := th.call("GET", "/v1/inbox", nil, "wrong"); code != 401 {
+		t.Errorf("bad token: %d", code)
+	}
+	if code, msg := th.call("POST", "/v1/projects", map[string]any{"path": t.TempDir(), "colour": "red"}, ""); code != 400 || !strings.Contains(msg, "unknown field") {
+		t.Errorf("unknown field: %d %s", code, msg)
+	}
+	req, _ := http.NewRequest("GET", th.URL()+"/v1/inbox", nil)
+	req.Host = "evil.example"
+	req.Header.Set("Authorization", "Bearer "+th.OwnerToken())
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != 403 {
+		t.Errorf("foreign Host header accepted")
+	}
+	form, _ := http.NewRequest("POST", th.URL()+"/ui/projects", strings.NewReader("path=x"))
+	form.Header.Set("Origin", "http://evil.example")
+	form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if resp, err := http.DefaultClient.Do(form); err != nil || resp.StatusCode != 403 {
+		t.Errorf("cross-origin form accepted")
+	}
+}
+
+// Every client command is a route with the same method, path, role and fields, and every
+// route is reachable from the client.
+func TestClientMatchesRoutes(t *testing.T) {
+	routes := map[string]Route{}
+	for _, r := range Routes {
+		routes[r.Method+" "+r.Path] = r
+	}
+	used := map[string]bool{}
+	for _, c := range cli.Commands {
+		key := c.Method + " " + c.Path
+		r, ok := routes[key]
+		if !ok {
+			t.Errorf("imgr %s calls %s, which isn't a route", c.Name, key)
+			continue
+		}
+		used[key] = true
+		if r.Role != c.Role {
+			t.Errorf("imgr %s is for %s, the route for %s", c.Name, c.Role, r.Role)
+		}
+		fields := map[string]bool{}
+		for _, f := range r.Fields {
+			fields[f.Name] = true
+		}
+		for _, f := range c.BodyFields() {
+			if !fields[f] {
+				t.Errorf("imgr %s sends %q, which %s doesn't take", c.Name, f, key)
+			}
+		}
+		for _, f := range r.Fields {
+			if f.Required && !contains(c.BodyFields(), f.Name) {
+				t.Errorf("%s needs %q, which imgr %s can't send", key, f.Name, c.Name)
+			}
+		}
+	}
+	for _, k := range routeKeys() {
+		if !used[k] {
+			t.Errorf("route %s has no client command", k)
+		}
+	}
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func TestOpenAPI(t *testing.T) {
+	doc := OpenAPI("http://127.0.0.1:7420")
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := doc["paths"].(map[string]any)
+	for _, r := range Routes {
+		if _, ok := paths[r.Path].(map[string]any)[strings.ToLower(r.Method)]; !ok {
+			t.Errorf("OpenAPI lacks %s %s", r.Method, r.Path)
+		}
+	}
+	if !strings.Contains(string(data), `"required":["question"]`) {
+		t.Error("required fields missing from the description")
+	}
+}
+
+func TestRequirementText(t *testing.T) {
+	root := makeProject(t, true)
+	os.WriteFile(filepath.Join(root, "intent-kit/plan/requirements.md"), []byte(
+		"# R\n\n- **R-AB12** (hard) One.\n  More.\n\n- **R-AB123** wrong\n\n### R-EF56 Heading style\n\nBody.\n\n### Next\n"), 0o600)
+	if got := requirementText(root, "R-AB12"); got != "- **R-AB12** (hard) One.\n  More." {
+		t.Errorf("list item: %q", got)
+	}
+	if got := requirementText(root, "R-EF56"); got != "### R-EF56 Heading style\n\nBody." {
+		t.Errorf("heading: %q", got)
+	}
+	if got := requirementText(root, "R-ZZZZ"); got != "" {
+		t.Errorf("missing: %q", got)
+	}
+}
+
+func TestRestartMarksRunningWorkersInterrupted(t *testing.T) {
+	dir := t.TempDir()
+	st := &State{Seq: map[string]int{}}
+	st.Projects = []*Project{{ID: "P-1", Name: "p", Path: dir}}
+	st.Items = []*Item{{ID: "W-AAAA", Project: "P-1", Status: StRunning, Worker: "amber-heron"}}
+	st.Workers = []*Worker{{Name: "amber-heron", Item: "W-AAAA", State: WRunning}}
+	st.Runs = []*Run{{ID: "run-1", Worker: "amber-heron", Item: "W-AAAA"}}
+	if err := saveState(filepath.Join(dir, "state.json"), st); err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(Config{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it := h.st.item("W-AAAA"); it.Status != StHeld || !strings.Contains(it.HoldReason, "interrupted") {
+		t.Errorf("item: %+v", it)
+	}
+	if w := h.st.worker("amber-heron"); w.State != WInterrupted {
+		t.Errorf("worker: %s", w.State)
+	}
+	if r := h.st.run("run-1"); r.Outcome != "interrupted" {
+		t.Errorf("run: %+v", r)
+	}
+}

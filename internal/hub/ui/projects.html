@@ -1,0 +1,15 @@
+{{template "top" .}}
+<h1>Projects</h1>
+{{if .Projects}}
+<table><tr><th>Name</th><th>Folder</th></tr>
+{{range .Projects}}<tr><td>{{.Name}}</td><td class="mono">{{.Path}}</td></tr>{{end}}
+</table>
+{{else}}<p class="meta">No projects yet.</p>{{end}}
+<h2>Add a project</h2>
+<form method="post" action="/ui/projects" class="card">
+  <input type="hidden" name="back" value="/projects">
+  <label>Folder</label><input type="text" name="path">
+  <label>Short name (empty for the folder's name)</label><input type="text" name="name">
+  <div class="row"><button class="primary">Add</button></div>
+</form>
+{{template "bottom" .}}
