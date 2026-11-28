@@ -198,7 +198,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (I-4XFH)
 - **Letting held work go on without recording intent.** When a work item is held, for
   instance by the command guard, the owner can let it keep going without their words
-  being recorded as intent. (I-8FYT)
+  being recorded as intent: a button to continue, beside the reply. (I-8FYT, I-D0CZ)
 - **Reviewing behavior, not code.** In the best case the owner only reviews behavior:
   reading a short summary report of how well the implementation went, and using it to
   decide whether to push or hand off to more scrutiny. (I-NY4J)
