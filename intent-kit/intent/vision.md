@@ -236,7 +236,13 @@ what the command line does (I-G4SX). Its outline is in the founding design, sect
 - **Claude Code outside the tool.** A change spans intent, spec and code, which points to
   code changes made directly in Claude Code not being accepted (I-4NF9). Stopping such
   sessions can be advisory, not a hard block (I-DYV8). What the advice consists of is
-  open. Until the tool exists, this project itself is built in plain Claude Code.
+  open. This project itself is still built in plain Claude Code.
+- **Reconciling after work outside the tool, and cutting over to the steward.** Work done
+  in Claude Code outside the tool can leave the vision, requirements and the rest out of
+  step with what was built. A housekeeping process should bring them back into sync, so
+  the steward can be used again with everything lining up; fixing the process matters
+  more than fixing one round of documents. When this project cuts over to working through
+  the steward in the UI, and what has to be true first, is to be discussed. (I-04J9)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
   dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
