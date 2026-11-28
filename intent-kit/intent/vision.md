@@ -209,6 +209,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **The worker model is an option the tool provides**, not fixed; Sonnet by default.
   (I-HHXT)
 - **Workers don't commit.** (I-HHXT)
+- **The hub commits each work item's files when the item is done**, perhaps at the moment
+  its reservations are released, since the reservations say which files are the item's.
+  Committing per item is an option the owner can turn off, so that several items are
+  grouped and committed by hand from the UI. A commit that spans several items and
+  sessions lists every session that contributed to it, worked out by the commit task.
+  (I-GBXE)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
   adopted early. (I-XG5R, I-XD7S, I-QT54)
 
