@@ -404,6 +404,9 @@ or plan, and the agent should then continue. [owner]
   its first edit, even with no contract, and no question asked about something already
   settled. That was a record of three or four files. With a large record, choosing which
   decisions go in the packet will matter more.
+- **Which kind depends on the choice** [owner: I-4XFH]: a choice others will build on, or
+  one that destroys data, stops the worker; small internal choices are decided
+  provisionally. Not one rule for everything.
 - **Three kinds of escalation** [suggested; E-S6F4 confirmed them as the vocabulary]:
   - **Blocking**: other people or programs will build on the choice (a file format, an
     interface, what an identifier looks like), or it removes or overwrites data someone
@@ -772,12 +775,6 @@ Each has a default the project can start with. [open]
     Default: don't; projects start fresh on the hub.
 11. **Remote access** (phone, away from home). Not now. Bind to localhost; later
     something like Tailscale with a login.
-12. **Stop or decide provisionally on outward-facing choices.** Should a format or an
-    identifier that others will build on stop the worker until the owner answers (more
-    waiting, and the owner's choice is the starting point), or be decided provisionally
-    and confirmed from the digest (no waiting, and the worker's choice, which E-S6F4
-    found was the same every time, is the starting point)? The contract can be worded
-    for either (4.7). Default: stop the worker, as the recommended contract does.
 
 ## 7. Getting started in Claude Code
 
