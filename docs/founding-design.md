@@ -630,7 +630,10 @@ The recommended contract text, from E-S6F4 (three parts marked *new* are unteste
   - **Re-implement as much of DCG as possible, inside the hub.** Not a hybrid: no
     separate Rust program and no outside dependency. [owner: I-GH7J] DCG's license is
     treated as MIT, so its code and rules can be used as the source. [owner: I-EFZ4]
-    Research note N-0TBB describes it.
+    Its rider is read as aimed at AI labs building DCG's ideas into their own products,
+    not at a third party using Claude Code for their own tool, and the port goes ahead.
+    [owner: I-NDC3, I-9VVC] Research note N-0TBB describes it; D-9H1N says how it's
+    ported.
   - What that includes [suggested, from N-0TBB]:
     - parse scripts embedded in a command, don't only match text
     - block or ask when a command can't be analyzed; a timeout never allows
@@ -858,13 +861,16 @@ R-V2RN to R-KVHS.
 *Status: the steward is built and checked end to end with real runs
 (`scripts/e2e_steward.py`): it recorded the owner's words verbatim, updated the vision
 and a requirement, proposed a work item with observable checks, and raised a conflict
-with an existing decision as a question instead of picking a side. The guard's plumbing
-is built (the `imgr guard` hook fails closed, reports blocks to the hub, and a block holds
-the item), but its rules are not: DCG's licence carries a rider withholding all rights
-from Anthropic and anyone acting for it, including "analyzing" and derivative works, and
-a port would be an Anthropic model copying its rules. That waits for the owner. Until
-the guard has rules, the hub doesn't install it. Choices made without asking are in
-D-5PMA.*
+with an existing decision as a question instead of picking a side. The command guard is
+built and installed on every run: DCG's rules, ported with the owner's go-ahead (I-9VVC)
+under the owner's reading of its licence rider (I-NDC3), and kept under DCG's licence. A
+real headless agent told to run `git reset --hard` was blocked with the rule named, and
+didn't work around it. Measured on DCG's own test cases, the port decides as DCG does on
+about 97% of single-pack cases, 96% of the integration cases where DCG blocks, and 91%
+of its corpus's blocks; it is stricter than DCG on some commands DCG allows (about 78% of
+those integration cases agree), mostly where DCG has code the port doesn't
+(`TestDCGCases` prints the current figures). Choices made without asking are in D-5PMA
+and D-9H1N.*
 
 **The steward** [suggested, built]:
 

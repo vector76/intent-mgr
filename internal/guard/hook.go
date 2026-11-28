@@ -28,6 +28,7 @@ func HookMain(stdin io.Reader, stdout io.Writer) (code int) {
 		deny(stdout, Verdict{Rule: "guard.unreadable-input", Reason: "the command guard couldn't read the hook input, so the command was not run"})
 		return 0
 	}
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")) // a byte-order mark, as DCG allows
 	var in struct {
 		ToolName  string `json:"tool_name"`
 		ToolInput struct {

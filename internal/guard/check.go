@@ -1,20 +1,44 @@
-// Package guard is the command guard: a re-implementation of Jeffrey Emanuel's
-// Destructive Command Guard (DCG, MIT licence; see DCG-LICENSE) inside the hub's binary.
+// Package guard is the command guard: a re-implementation inside the hub's binary of Jeffrey
+// Emanuel's Destructive Command Guard (DCG). Its rules are DCG's (package dcg); this package
+// re-implements DCG's evaluation of them. Both are under DCG's licence, rider included
+// (dcg/LICENSE, dcg/NOTICE.md).
 package guard
+
+import "strings"
 
 // Verdict is the guard's decision on one command.
 type Verdict struct {
 	Allow   bool
-	Rule    string // the rule that fired, e.g. core.filesystem:rm-rf-root
+	Rule    string // the rule that fired, e.g. core.git:reset-hard
 	Reason  string
 	Instead string // a safer alternative, when there is one
 }
 
-// Ready reports whether the guard has rules to judge by. Until it does, the hub doesn't
-// install it: a guard with no rules would block every shell command (it fails closed).
-func Ready() bool { return false }
+// Ready reports whether the guard has rules to judge by. The hub installs the guard only
+// when it does: a guard with no rules would block every shell command (it fails closed).
+func Ready() bool {
+	e, err := defaultEngine()
+	return err == nil && len(e.packs) > 0
+}
 
-// Check decides on one shell command. With no rules, it fails closed.
+// Check decides on one shell command from the named tool (Bash or PowerShell). A command
+// the guard can't finish analyzing is denied.
 func Check(command, tool string) Verdict {
-	return Verdict{Rule: "guard.not-ready", Reason: "the command guard has no rules yet"}
+	e, err := defaultEngine()
+	if err != nil {
+		return Verdict{Rule: "guard.no-rules", Reason: "the command guard's rules failed to load (" + err.Error() + ")"}
+	}
+	d := Posix
+	if strings.EqualFold(tool, "PowerShell") {
+		d = PowerShell
+	}
+	r := e.Evaluate(command, d)
+	if r.Decision == Allowed {
+		return Verdict{Allow: true}
+	}
+	v := Verdict{Rule: r.RuleID(), Reason: r.Reason}
+	if len(r.Instead) > 0 {
+		v.Instead = r.Instead[0]
+	}
+	return v
 }

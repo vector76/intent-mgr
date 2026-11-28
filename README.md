@@ -30,8 +30,13 @@ One binary, `imgr`, is both the hub and its command-line client.
   approve, restates or merges workers' questions, turns follow-ups into proposed items,
   and is told each answer you give.
 - **The command guard** (`imgr guard`, a PreToolUse hook on every run the hub starts)
-  fails closed and holds the item on a block. Its rules aren't in yet, so the hub doesn't
-  install it for now.
+  is a port of Jeffrey Emanuel's Destructive Command Guard (DCG): its 2,048 rules, run
+  through a re-implementation of its pipeline (wrappers, nested shells, here-documents,
+  pipes into shells, PowerShell and cmd). It tells the agent which rule fired and what to
+  do instead, fails closed, and holds the item on a block. How closely it matches DCG is
+  measured on DCG's own test cases (`go test ./internal/guard -run TestDCGCases -v`).
+  The guard's rules and code are under DCG's licence, rider included
+  (`internal/guard/dcg/LICENSE` and `NOTICE.md`), not this repository's.
 
 ## Use
 
