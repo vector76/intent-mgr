@@ -193,7 +193,8 @@ what workers send up, built without stopping for the owner's questions.
   *Status: partly built: never editing an intent entry rests on the steward's instructions alone, and it has no command for recording a new decision.*
 - **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
   decisions made from it land in one commit, not one for the entry and another for the
-  documents. (I-1XZX)
+  documents. (I-1XZX) The change is made in this project's copy of intent-kit and,
+  independently, in intent-kit itself. (I-RMSW)
   *Status: not yet implemented: each capture commits its entry at once, and the documents follow in a second commit.*
 - **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
   owner approves the checks. (I-5DAC, I-NY4J)
