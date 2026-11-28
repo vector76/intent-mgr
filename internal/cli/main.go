@@ -320,12 +320,16 @@ func build(c Command, rest []string, stdin io.Reader) (Request, error) {
 	body := map[string]any{}
 	path := c.Path
 	if c.IDParam {
-		if len(pos) == 0 {
+		switch {
+		case len(pos) == 0 && c.NoIDPath != "":
+			path = c.NoIDPath
+		case len(pos) == 0:
 			first, _, _ := strings.Cut(c.Positional, " ")
 			return Request{}, usage(&c, "missing "+first)
+		default:
+			path = strings.Replace(path, "{id}", pos[0], 1)
+			pos = pos[1:]
 		}
-		path = strings.Replace(path, "{id}", pos[0], 1)
-		pos = pos[1:]
 	}
 	for _, f := range c.Flags {
 		key := f.JSONKey()

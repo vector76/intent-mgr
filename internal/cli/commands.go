@@ -31,6 +31,7 @@ type Command struct {
 	Method, Path  string // the REST call; {id} is filled from the first positional argument
 	Positional    string // shown in the usage line
 	IDParam       bool   // the first positional argument fills {id}
+	NoIDPath      string // with IDParam: the REST path when that argument is left out ("" if it can't be)
 	TextField     string // JSON field that takes long text ("" if none)
 	ListField     string // JSON field that takes the remaining positional arguments as a list
 	OneField      string // JSON field that takes exactly one positional argument

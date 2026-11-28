@@ -441,6 +441,15 @@ func TestClientMatchesRoutes(t *testing.T) {
 			continue
 		}
 		used[key] = true
+		if c.NoIDPath != "" { // the same command, its ID left out
+			alt := c.Method + " " + c.NoIDPath
+			if ar, ok := routes[alt]; !ok {
+				t.Errorf("imgr %s without its ID calls %s, which isn't a route", c.Name, alt)
+			} else if ar.Role != c.Role {
+				t.Errorf("imgr %s is for %s, the route %s for %s", c.Name, c.Role, alt, ar.Role)
+			}
+			used[alt] = true
+		}
 		if r.Role != c.Role {
 			t.Errorf("imgr %s is for %s, the route for %s", c.Name, c.Role, r.Role)
 		}
