@@ -751,10 +751,7 @@ The recommended contract text, from E-S6F4 (three parts marked *new* are unteste
 
 Each has a default the project can start with. [open]
 
-1. **First milestone.** The owner deferred this. A candidate: one worker completes one
-   goal with approved checks, asks one blocking question that parks the work and then
-   resumes it, and produces one landing report, driven from the hub's API before any UI
-   exists.
+1. **First milestone.** Defined in section 7 (milestone 1, I-VVZK, I-G4SX).
 2. **First target project.** Default: intent-mgr itself, using intent-mgr to build itself as
    early as possible.
 3. **A guest session's identity.** How an outside Claude Code session gets a stable
@@ -791,6 +788,58 @@ Each has a default the project can start with. [open]
 3. **Set `.gitattributes` early** (line endings), since workers may use both PowerShell
    and bash. [suggested]
 4. **Run the experiments in section 8**, each in its own session.
+5. **Build milestone 1** (below).
+
+### Milestone 1: one worker, end to end, from the command line and a browser
+
+The owner wants a fairly large chunk of work, defined well enough to build autonomously
+without stopping for questions. [owner: I-VVZK] It is limited to what the experiments
+settled, and it includes a basic web UI. [owner: I-G4SX] The rest of this outline is
+[suggested].
+
+**In scope:**
+
+1. **The hub, a Go binary**, running locally. Work items, questions, runs, reservations
+   and workers live in a local SQLite database (a pure-Go driver, so no C compiler).
+2. **The REST API**, with its OpenAPI description generated from the code. The same
+   binary is the thin command-line client, with E-GNFJ's input handling and help text
+   (4.6).
+3. **The runner:** `claude -p` with stream-json, auto mode checked on every start, Git
+   Bash, the client allowed by a permission rule, permission refusals treated as blocks,
+   never an automatic retry, parking after `ask` and resuming with `--resume`, and copying
+   each transcript into the record afterwards (4.6, 4.7, 4.10, 4.3).
+4. **The goal packet:** the work item, the full text of the requirements it cites, the
+   relevant decisions, the E-S6F4 escalation contract, a tool section generated from the
+   client's help text, and a fixed opening tag marking it as the hub's (4.3, 4.6, 4.7).
+5. **Owner commands at the terminal:** add a work item and approve its acceptance checks;
+   `inbox`; `answer`, which records the owner's words verbatim as an intent entry before
+   the worker gets them; `digest` of decisions made on the owner's behalf; and the
+   worker's final report.
+6. **Advisory reservations:** reserve, release, list, with expiry. More than one worker
+   at a time, up to a set limit (4.8).
+7. **A basic web UI on the same API**, served by the hub as server-rendered pages with
+   small live updates (htmx over server-sent events, 4.2). Its pages: work items and their
+   status, the inbox with a box to answer, the digest, and a live view of a worker's run.
+   It does only what the command line can do. Answering in the browser records the
+   owner's words exactly as `answer` does. No terminal pane, no visual polish, no login
+   (localhost only).
+8. **Tests:** Go unit tests, and an end-to-end script that drives a real worker on a
+   scratch project, like E-S6F4's goals: an underspecified goal, a question, an answer, a
+   resume, done.
+
+**Done means:** a goal added from the command line or the browser starts a worker. The
+worker either asks a blocking question or finishes, with small choices recorded as
+provisional. The answer, given in either place, lands verbatim in the intent log, the
+worker resumes and finishes, and its transcript is in the record.
+
+**Left out:** the steward and auditor agents, the destructive-command guard port (a
+candidate for milestone 2), trayapp pacing, the VM runner, the terminal escape hatch,
+landing and merge discipline, and guest identity.
+
+**Settled up front, so the build doesn't stop:** the binary is `imgr`; the hub listens
+on localhost only; its database lives in the user's data folder, not the repository; and
+the hub's first real use is this project. Layout and wording in the UI are provisional
+decisions under the escalation rule (I-4XFH), not questions.
 
 ## 8. Experiments to run first
 
