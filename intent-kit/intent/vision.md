@@ -210,8 +210,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (I-HHXT)
 - **Workers don't decide when to commit.** (I-HHXT, I-FFT4) They don't commit eagerly,
   since the hub directs a final independent review first. When the hub decides it's time,
-  either the worker commits at the hub's direction, or the worker says which changes are
-  its own and the hub commits them; both are acceptable. (I-FFT4)
+  it directs the worker to commit, and the worker makes the commit. (I-FFT4, I-00FX)
 - **The hub commits each work item's files when the item is done**, perhaps at the moment
   its reservations are released, since the reservations say which files are the item's.
   Committing per item is an option the owner can turn off, so that several items are

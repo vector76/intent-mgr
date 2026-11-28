@@ -205,9 +205,9 @@ what workers send up, built without stopping for the owner's questions.
   is judged without asking the owner: the item's reservations first, and for changes
   outside them, the context of the item's work, committing only the part of a file the
   item changed where that context allows. That judgement is the worker's, made after the
-  review turn when the hub says it's time, never earlier; the worker then commits at the
-  hub's direction, or names its changes and the hub commits them. The commit is linked
-  to the item's worker session. (I-GBXE, I-JH6P, I-FFT4)
+  review turn when the hub says it's time, never earlier, and the worker makes the commit
+  at the hub's direction. The commit is linked to the item's worker session. The hub
+  checks it holds nothing reserved by another item. (I-GBXE, I-JH6P, I-FFT4, I-00FX)
   *Status: not yet implemented: nothing commits a worker's changes.*
 - **R-8HK1** (target) Committing per item is a per-project setting, on by default. With it
   off, done items wait as done but not committed, and the owner commits them together
