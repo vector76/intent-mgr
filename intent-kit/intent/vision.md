@@ -76,9 +76,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   the spec's realization, so that is where the note goes. A spec item marked this way
   reads as roadmap and reconciles cleanly. Otherwise intent racing ahead would make
   pushing impossible. (I-V6FZ)
-- A change is not delivered as one pull request that modifies intent, requirements and
-  implementation at once; that earlier idea is not kept for the owner's own work. For an
-  outside submission it still makes sense: someone proposes a change to intent, to
+- For the owner's own work, a change is not delivered as one pull request that modifies
+  intent, requirements and implementation at once. For an outside submission it makes
+  sense: someone proposes a change to intent, to
   requirements and to implementation together, and a submission of pure code might be
   rejected. (I-W4BT, I-4NF9)
 - The method is baked in. The intent-kit ideas are implicit in the tool and passed to the
@@ -112,10 +112,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   them now would be premature. (I-4NF9)
 - **A browser UI, with the hub as its back end.** Go is fine. Between server-rendered
   HTML and a single-page app there's no strong opinion, except to keep it simple.
-  (I-2X5C, I-NY4J)
+  (I-2X5C, I-NY4J) Plain JavaScript rather than htmx for live updates, and the UI's forms
+  call the hub's operations directly rather than through the REST API. (I-HHXT)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
-  the API so it can't get out of step with it. The hub is already a web server and the UI
-  calls it anyway, and it works across a VM boundary. (I-43D4, I-F74Q)
+  the API so it can't get out of step with it. The hub is already a web server, and a REST
+  API would allow use across a VM boundary. (I-43D4, I-F74Q)
 - **Agents reach the hub through a thin command-line client**, which translates between
   the agent and the REST API. Agents don't call the REST API directly, and the hub's
   tools are not an MCP server: the owner is not keen on MCP compared with the other ways
@@ -140,15 +141,17 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   matching is not wanted: a guard that implies safety that isn't there can make the whole
   system less safe. (I-DYV8) DCG's license is treated as MIT. (I-EFZ4) Its rider is read as
   aimed at AI labs building DCG's ideas into their own products, not at a third party using
-  Claude Code for their own tool. (I-NDC3) N-0TBB describes
-  DCG.
+  Claude Code for their own tool. (I-NDC3) DCG's rules are ported, as many of its rule
+  packs as fit. When the guard can't parse a command it blocks it and holds the work
+  item. (I-5DAC, I-9VVC) N-0TBB describes DCG.
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
   the project level, and that is this tool's posture. (I-XHX9, I-GH7J)
 - **A worker is the thing with an identity.** It owns the claims on work items and the
   reservations on files, and it is not exactly a session: it picks up a work item and
-  works on it, possibly across several sessions. It is like the named agent that claims
-  a bead in beads_server. "Worker" means only this; one execution of the Claude Code
+  works on it, possibly across several sessions. Like the named agent that claims a bead
+  in beads_server, its identity is not a session, but it lasts only for one work item
+  (below). "Worker" means only this; one execution of the Claude Code
   process, from launch to exit, is a "run". "Thread" was set aside: it leaves unclear whether sessions and subagents
   are inside it, and it usually means a dialogue between people. (I-MW5P, I-DYV8, I-5P52,
   I-8BN4, I-C36J)
@@ -163,12 +166,14 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **An outside Claude Code session can reserve files but not claim work items**, since
   code changes outside the hub aren't meant to happen. Its reservations expire after
   inactivity, because the hub can't see whether it is still alive. (I-A25N)
-- **The hub's database is local** and isn't backed up or shared. It is inner work, like a
+- **The hub's database is local**, not kept in git or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
   binary. (I-PKWE) A JSON state file is fine for it. It must not grow indefinitely: work
   items that are retired are deleted after some time goes by. (I-HHXT)
-- **The worker model is an option the tool provides**, not fixed. (I-HHXT)
+- **The worker model is an option the tool provides**, not fixed; Sonnet by default.
+  (I-HHXT)
+- **Workers don't commit.** (I-HHXT)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
   adopted early. (I-XG5R, I-XD7S, I-QT54)
 
@@ -177,27 +182,31 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
-  continues on its work item. (I-Z63A) Whether the agent stops depends on the choice: one
+  continues on its work item. (I-Z63A) An answer that can't be recorded as intent isn't
+  sent to the agent. (I-HHXT) Whether the agent stops depends on the choice: one
   that others will build on, or that destroys data, stops it until the owner answers;
   small internal choices are decided provisionally, for the owner to confirm later.
   (I-4XFH)
 - **Reviewing behavior, not code.** In the best case the owner only reviews behavior:
   reading a short summary report of how well the implementation went, and using it to
   decide whether to push or hand off to more scrutiny. (I-NY4J)
-- **Acceptance checks.** The agent poses them and the owner approves them. (I-NY4J)
+- **Acceptance checks.** The agent poses them and only the owner approves them. (I-NY4J,
+  I-5DAC)
+- **The steward.** The owner talks to a top-level chat agent, the steward. (I-5DAC) It runs
+  on Opus by default, changeable in settings like the worker model. It edits the vision,
+  requirements and decisions directly and commits them, and never edits the owner's
+  intent entries. It proposes work items and their acceptance checks. (I-5DAC)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 
-## How this project starts
+## Assumed and deferred
 
 - The founding design carries the earlier conversation, so new sessions don't go over it
   again. Its light annotations only tell what the owner said from what was suggested, and
   needn't be exact: intent will change as the project learns. (I-2WA6, I-PKWE)
-- The first work is a set of experiments, each in its own Claude Code session. (I-PKWE)
-  Resuming parked sessions needs no experiment: it is assumed to work as well after many
-  days as at once, provided sessions are kept long enough. The terminal escape hatch is
-  deferred for quite some time, and usage from a VM until the system works locally.
-  (I-GH7J)
+- Resuming parked sessions is assumed to work as well after many days as at once,
+  provided sessions are kept long enough. The terminal escape hatch is deferred for quite
+  some time, and usage from a VM until the system works locally. (I-GH7J)
 
 ## Keeping the record in sync with the work
 
@@ -228,11 +237,16 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   defects; using it is how they're found, and they become feedback to improve it.
   (I-YK7Z)
 
-## The first milestone
+## Milestones
 
-A fairly large chunk of work, defined well enough to build autonomously without stopping
-to ask the owner questions along the way (I-VVZK). It includes a basic web UI that wraps
-what the command line does (I-G4SX). Its outline is in the founding design, section 7.
+- A milestone is a fairly large chunk of work, defined well enough to build autonomously
+  without stopping to ask the owner questions along the way. (I-VVZK)
+- The first milestone includes a basic web UI that wraps what the command line does.
+  (I-G4SX)
+- The second milestone is the steward chat and the command guard, built together in one
+  go. (I-5DAC)
+- Their outlines are in the founding design, section 7. What is built is marked in the
+  requirements, not here.
 
 ## Open questions and tensions
 
@@ -250,8 +264,9 @@ what the command line does (I-G4SX). Its outline is in the founding design, sect
   owner is conflicted (I-W4BT, I-V6FZ). A squash keeps the history simple, but many
   commits in one push may not be a big deal. A tag, or a branch merged back, could mark
   the checkpoint where everything is consistent; a merge commit would contravene the
-  owner's preference for linear history. A squash would also have to keep the link from
-  commits to the sessions that made them.
+  owner's preference for linear history. (A squash would also have to keep the link from
+  commits to the sessions that made them, which is how this project keeps its record, not
+  something the owner said.)
 - **How people work concurrently.** Two cases need working out (I-VVZK): several people
   on separate computers, each with their own work tracking, landing as pull requests; and
   one person running several features at once. For the second, whether branches are
@@ -270,15 +285,13 @@ what the command line does (I-G4SX). Its outline is in the founding design, sect
   (see *Keeping the record in sync with the work*); how each operates is still to be
   elaborated. (I-YK7Z)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
-- **The escalation path** is wanted but has no settled design: the owner called it a
-  dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
-  design 4.7).
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
-  tool's own version of Agent Mail (I-NY4J); whether and how that is built is open.
+  tool's own version of Agent Mail (I-NY4J). Advisory file reservations are settled
+  (I-MW5P, I-GH7J); whether agents also need to message each other is open.
 - **A guest session's identity.** How an outside Claude Code session gets a stable
   identity for its reservations, and how long they last without activity, is open
   (I-A25N settles only that they expire). The owner isn't yet sure why an outside session
   needs an identity at all (I-VVZK).
-- **Linux.** The owner was willing to run in a Linux container or drive a remote server
-  (I-4NF9) before deciding the tool could run on Windows without a VM (I-2X5C). Whether
-  Linux runners matter is open.
+- **Linux.** Running in a Linux container or driving a remote server is acceptable to the
+  owner (I-4NF9), but not needed while the tool runs on Windows without a VM (I-2X5C).
+  Whether Linux runners matter is open.
