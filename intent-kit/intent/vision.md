@@ -199,6 +199,35 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   deferred for quite some time, and usage from a VM until the system works locally.
   (I-GH7J)
 
+## Keeping the record in sync with the work
+
+- Work done outside the tool, an imperfect recording, a misreading of what was done or
+  an aborted session can each leave the vision, requirements and the rest out of step
+  with what was built. A housekeeping process brings them back into sync so the steward
+  can be used with everything lining up; fixing the process matters more than fixing one
+  round of documents. (I-04J9, I-YK7Z)
+- A marker in git saying where things were last in sync isn't enough, because drift has
+  too many causes. Drift is found by an in-depth analysis of the current state against
+  the documents: not exactly a code review, but an audit or validation of the content.
+  Its findings are the input to a reconciliation that fixes the discrepancies. The two
+  may turn out closely related. (I-YK7Z)
+- The tool (the steward or the hub) is responsible for the audit and the
+  reconciliation, because Claude Code on its own, or another agent or process working on
+  the repository, won't have the same rigor or the same rules for what counts as
+  reconciled. (I-YK7Z)
+
+## Cutting over to the steward
+
+- This project moves from plain Claude Code to working through the steward in the UI
+  once reconciliation is built into the tool. (I-04J9, I-YK7Z)
+- How workers' changes land doesn't need to change for the cutover: workers can keep
+  working in the project folder, perhaps with a small extra step for this project, such
+  as copying the executable somewhere to run it from. Branches and worktrees may come
+  later, but aren't shown to be needed yet. (I-YK7Z)
+- After the cutover the steward is expected to be rough at the edges and to have
+  defects; using it is how they're found, and they become feedback to improve it.
+  (I-YK7Z)
+
 ## The first milestone
 
 A fairly large chunk of work, defined well enough to build autonomously without stopping
@@ -237,12 +266,9 @@ what the command line does (I-G4SX). Its outline is in the founding design, sect
   code changes made directly in Claude Code not being accepted (I-4NF9). Stopping such
   sessions can be advisory, not a hard block (I-DYV8). What the advice consists of is
   open. This project itself is still built in plain Claude Code.
-- **Reconciling after work outside the tool, and cutting over to the steward.** Work done
-  in Claude Code outside the tool can leave the vision, requirements and the rest out of
-  step with what was built. A housekeeping process should bring them back into sync, so
-  the steward can be used again with everything lining up; fixing the process matters
-  more than fixing one round of documents. When this project cuts over to working through
-  the steward in the UI, and what has to be true first, is to be discussed. (I-04J9)
+- **How the audit and reconciliation work, technically.** The two halves are settled
+  (see *Keeping the record in sync with the work*); how each operates is still to be
+  elaborated. (I-YK7Z)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
   dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
