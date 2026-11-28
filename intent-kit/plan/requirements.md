@@ -41,6 +41,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-SP1X** (hard) A refused tool call is a block, not an error: the hub records it and
   holds the item for the owner, and never retries on its own. (I-H7N9; E-E79Q)
   *Status: built.*
+- **R-KA7S** (hard) Every worker reviews its own changes before its work item counts as
+  done, using the owner's review prompt in I-25ZF word for word, and fixes what the review
+  finds. (I-25ZF)
+  *Status: not yet implemented: workers report done after checking against the acceptance
+  checks only.*
 - **R-8C50** (hard) A worker's blocking question returns at once; the worker stops, the
   item is parked, and when the owner answers, the same session is resumed with the
   answer. (I-Z63A, I-GH7J; E-GNFJ, E-S6F4)
