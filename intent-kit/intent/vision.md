@@ -164,7 +164,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **The hub's database is local** and isn't backed up or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
-  binary. (I-PKWE)
+  binary. (I-PKWE) A JSON state file is fine for it. It must not grow indefinitely: work
+  items that are retired are deleted after some time goes by. (I-HHXT)
+- **The worker model is an option the tool provides**, not fixed. (I-HHXT)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
   adopted early. (I-XG5R, I-XD7S, I-QT54)
 

@@ -53,3 +53,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-NY4J; E-QF07)
 - **R-57QK** (expectation) The hub listens on localhost only and needs no login. (I-G4SX)
+- **R-25QW** (hard) The hub's state doesn't grow indefinitely: a work item that has
+  ended is deleted from it, with its runs, questions, decisions and history, a set time
+  after it ends. The time is the owner's to set; the default is a provisional choice (D-5J0K). (I-HHXT)
+- **R-53Y1** (hard) The worker model is a setting the owner can change from the command
+  line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)

@@ -1,7 +1,7 @@
 ---
 id: D-1PB8
 date: 2026-11-28
-status: provisional
+status: replaced-by D-5J0K
 from: [I-VVZK, I-G4SX, I-4XFH, R-RCWK, R-CVHE, R-Y7YQ]
 agreed_by: []
 ---
