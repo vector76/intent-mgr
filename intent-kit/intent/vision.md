@@ -117,6 +117,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The web UI has a light mode and a dark mode, and a switch that overrides the operating
   system's setting, so either mode can be viewed whatever the system is set to. (I-7XDT,
   I-1PDX)
+  The navigation stays within reach on every page, as a sidebar or a bar fixed at the
+  top, so moving between the steward chat and the inbox and work items doesn't mean
+  scrolling back up a long chat. (I-QHX4)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)

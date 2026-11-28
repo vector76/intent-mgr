@@ -74,6 +74,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   setting, overriding the system, and the browser remembers the choice. (I-7XDT, I-1PDX)
   *Status: partly built: the UI follows the operating system's setting, but some status
   labels keep their light-mode colours in dark mode, and there is no switch.*
+- **R-BRE9** (target) The web UI's navigation stays on screen however far a page is
+  scrolled, so the owner can move between the steward chat, the inbox and work items and
+  the other pages without scrolling back to the top. (I-QHX4)
+  *Status: not yet implemented: the navigation is at the top of each page and scrolls
+  away with it.*
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-QJMJ; E-QF07)
   *Status: built.*
