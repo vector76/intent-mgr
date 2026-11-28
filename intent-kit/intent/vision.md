@@ -252,6 +252,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   chats go to a list where they can be read and resumed. (I-GVWH) The New chat button sits
   near the bottom of the steward page, so it is in reach after a long chat without
   scrolling back up. (I-MWWC)
+  The steward can look through past chats on demand, when the owner refers to an older
+  feature or chat, to see what they mean; past chats aren't loaded into its context
+  automatically. (I-FEM2)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 

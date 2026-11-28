@@ -148,6 +148,10 @@ what workers send up, built without stopping for the owner's questions.
   near the bottom of the steward page, in reach after a long chat without scrolling up.
   (I-MWWC)
   *Status: built but not yet committed; the New chat button is at the top of the page.*
+- **R-89EY** (target) The steward can list, read and search the project's past chats on
+  demand, so when the owner refers to an older feature or chat it can find what they mean.
+  Past chats aren't loaded into its context automatically. (I-FEM2)
+  *Status: not yet implemented: listing and reading chats is open to the owner only.*
 - **R-A4XN** (target) The owner can paste images into the steward chat's text box in the
   UI, and the steward receives them with the message. (I-GY1Z)
   *Status: not yet implemented: the chat takes text only.*
