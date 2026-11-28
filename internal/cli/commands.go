@@ -94,6 +94,15 @@ var Commands = []Command{
 	{Name: "add-project", Role: "owner", Summary: "Register a project folder with the hub.",
 		Method: "POST", Path: "/v1/projects", Positional: "PATH", OneField: "path",
 		Flags: []Flag{{Name: "name", Arg: "NAME", Desc: "short name (default: the folder's name)"}}},
+	{Name: "settings", Role: "owner", Summary: "Show the hub's settings, or change them.",
+		Method: "POST", Path: "/v1/settings",
+		Flags: []Flag{
+			{Name: "model", Arg: "MODEL", Desc: "the model new worker runs use (one that supports auto mode); 'default' for the one imgr serve was given"},
+			{Name: "retain-days", Arg: "DAYS", Key: "retain_days", Desc: "how many days after it ends a work item is deleted from the hub"},
+		},
+		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
+			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +
+			"confirmed are kept until you confirm or overturn them."},
 	{Name: "projects", Role: "owner", Summary: "List the projects.", Method: "GET", Path: "/v1/projects"},
 	{Name: "add", Role: "owner", Summary: "Add a work item: a goal, its acceptance checks and the requirements it cites.",
 		Method: "POST", Path: "/v1/items", Positional: "[GOAL]", TextField: "goal",

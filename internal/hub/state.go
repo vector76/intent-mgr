@@ -110,8 +110,15 @@ type Event struct {
 
 // State is everything the hub keeps. It is local and private, and losing it is acceptable
 // (founding design 4.3): what must last goes into the project's git record.
+// Settings are the owner's choices for this hub, changed with `imgr settings` or the UI.
+type Settings struct {
+	Model      string `json:",omitempty"` // worker model; empty for the one imgr serve was given
+	RetainDays int    `json:",omitempty"` // ended items are deleted this long after they end; 0 for the default
+}
+
 type State struct {
 	Seq          map[string]int
+	Settings     Settings
 	Projects     []*Project
 	Items        []*Item
 	Workers      []*Worker

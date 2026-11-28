@@ -38,6 +38,7 @@ imgr inbox                               # questions and held items
 imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker resumes
 imgr reply W-XXXX "how to go on"         # for a held item
 imgr digest                              # decisions made on your behalf
+imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
 imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 ```
 

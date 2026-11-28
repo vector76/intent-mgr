@@ -64,6 +64,8 @@ type page struct {
 	Reservations    []Reservation
 	DefaultModel    string
 	DigestCount     int
+	ServeModel      string
+	RetainDays      int
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
@@ -94,6 +96,9 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	}
 	post("/ui/projects", func(r *http.Request) (string, error) {
 		return h.AddProject(r.FormValue("path"), r.FormValue("name"))
+	})
+	post("/ui/settings", func(r *http.Request) (string, error) {
+		return h.ChangeSettings(r.FormValue("model"), r.FormValue("retain_days"))
 	})
 	post("/ui/items", func(r *http.Request) (string, error) {
 		var cites []string
@@ -140,7 +145,7 @@ func (h *Hub) uiPage(name string) http.HandlerFunc {
 func (h *Hub) buildPage(name, id string) (*page, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	p := &page{Title: "Intent Manager", DefaultModel: h.cfg.Model}
+	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays()}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}

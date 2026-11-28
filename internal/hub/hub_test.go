@@ -491,3 +491,78 @@ func TestRestartMarksRunningWorkersInterrupted(t *testing.T) {
 		t.Errorf("run: %+v", r)
 	}
 }
+
+func TestPurgeEndedItems(t *testing.T) {
+	dir := t.TempDir()
+	h, err := New(Config{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-100 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	recent := time.Now().Add(-10 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	h.st.Items = []*Item{
+		{ID: "W-OLD1", Status: StDone, EndedAt: old},
+		{ID: "W-OLD2", Status: StFailed, EndedAt: old},  // kept: a decision waits
+		{ID: "W-NEW1", Status: StDone, EndedAt: recent}, // kept: too recent
+		{ID: "W-HELD", Status: StHeld},                  // kept: not ended
+	}
+	h.st.Workers = []*Worker{{Name: "a", Item: "W-OLD1"}, {Name: "b", Item: "W-NEW1"}}
+	h.st.Runs = []*Run{{ID: "run-1", Item: "W-OLD1", Log: "run-1.jsonl"}, {ID: "run-2", Item: "W-NEW1", Log: "run-2.jsonl"}}
+	os.WriteFile(filepath.Join(dir, "runs", "run-1.jsonl"), []byte("{}\n"), 0o600)
+	h.st.Questions = []*Question{{ID: "Q-1", Item: "W-OLD1"}}
+	h.st.Decisions = []*Decision{{ID: "PD-1", Item: "W-OLD2", Status: "unconfirmed"}, {ID: "PD-2", Item: "W-OLD1", Status: "confirmed"}}
+	h.st.History = []*Event{{Item: "W-OLD1"}, {Item: "W-NEW1"}}
+
+	if n := h.purgeEnded(time.Now()); n != 1 {
+		t.Fatalf("purged %d", n)
+	}
+	var ids []string
+	for _, it := range h.st.Items {
+		ids = append(ids, it.ID)
+	}
+	if strings.Join(ids, ",") != "W-OLD2,W-NEW1,W-HELD" {
+		t.Errorf("left: %v", ids)
+	}
+	if len(h.st.Workers) != 1 || len(h.st.Runs) != 1 || len(h.st.Questions) != 0 || len(h.st.Decisions) != 1 || len(h.st.History) != 1 {
+		t.Errorf("leftovers: %d workers, %d runs, %d questions, %d decisions, %d history",
+			len(h.st.Workers), len(h.st.Runs), len(h.st.Questions), len(h.st.Decisions), len(h.st.History))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "runs", "run-1.jsonl")); !os.IsNotExist(err) {
+		t.Error("the purged run's log is still there")
+	}
+	// a shorter retention takes the recent one too
+	if _, err := h.ChangeSettings("", "5"); err != nil {
+		t.Fatal(err)
+	}
+	if n := h.purgeEnded(time.Now()); n != 1 {
+		t.Errorf("with 5 days, purged %d", n)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	out := th.must("POST", "/v1/settings", map[string]any{})
+	if !strings.Contains(out, "worker model: fake (the one imgr serve was given)") || !strings.Contains(out, "90 days") {
+		t.Fatalf("show: %s", out)
+	}
+	out = th.must("POST", "/v1/settings", map[string]any{"model": "opus", "retain_days": "30"})
+	if !strings.Contains(out, "worker model: opus") || !strings.Contains(out, "30 days") {
+		t.Fatalf("change: %s", out)
+	}
+	if code, _ := th.call("POST", "/v1/settings", map[string]any{"retain_days": "soon"}, ""); code != 400 {
+		t.Errorf("bad days accepted")
+	}
+	root := makeProject(t, false)
+	id := th.addItem(root)
+	th.waitStatus(id, StHeld)
+	th.mu.Lock()
+	m := th.runsOf(id)[0].Model
+	th.mu.Unlock()
+	if m != "opus" {
+		t.Errorf("run used model %q", m)
+	}
+	out = th.must("POST", "/v1/settings", map[string]any{"model": "default"})
+	if !strings.Contains(out, "worker model: fake") {
+		t.Errorf("back to default: %s", out)
+	}
+}

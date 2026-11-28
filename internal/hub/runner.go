@@ -50,8 +50,13 @@ func (h *Hub) scheduler() {
 	defer h.wg.Done()
 	tick := time.NewTicker(3 * time.Second)
 	defer tick.Stop()
+	var lastPurge time.Time
 	for {
 		h.schedule()
+		if time.Since(lastPurge) > time.Hour {
+			lastPurge = time.Now()
+			h.purgeEnded(time.Now())
+		}
 		select {
 		case <-h.quit:
 			return
@@ -91,7 +96,7 @@ func (h *Hub) launch(it *Item) error {
 	p := h.st.project(it.Project)
 	model := it.Model
 	if model == "" {
-		model = h.cfg.Model
+		model = h.model()
 	}
 	w := h.st.worker(it.Worker)
 	kind, message := "resume", it.Pending

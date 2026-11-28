@@ -1,0 +1,122 @@
+package hub
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// defaultRetainDays is how long an ended work item stays in the hub's state unless the owner
+// sets otherwise. The hub's state isn't the record (founding design 4.3), so deleting ended
+// items keeps it from growing for good (I-HHXT).
+const defaultRetainDays = 90
+
+// model is the worker model for runs whose item names none. Callers hold h.mu.
+func (h *Hub) model() string {
+	if h.st.Settings.Model != "" {
+		return h.st.Settings.Model
+	}
+	return h.cfg.Model
+}
+
+// retainDays is how long ended items are kept. Callers hold h.mu.
+func (h *Hub) retainDays() int {
+	if h.st.Settings.RetainDays > 0 {
+		return h.st.Settings.RetainDays
+	}
+	return defaultRetainDays
+}
+
+// ChangeSettings changes what is given and shows the settings. Empty means unchanged.
+func (h *Hub) ChangeSettings(model, retain string) (string, error) {
+	model, retain = strings.TrimSpace(model), strings.TrimSpace(retain)
+	var days int
+	if retain != "" {
+		n, err := strconv.Atoi(retain)
+		if err != nil || n < 1 || n > 36500 {
+			return "", refuse(400, "retain days must be a whole number of days from 1 to 36500, not %q", retain)
+		}
+		days = n
+	}
+	if strings.ContainsAny(model, " \t\r\n\"'") {
+		return "", refuse(400, "%q isn't a model name", model)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	changed := false
+	switch model {
+	case "":
+	case "default":
+		h.st.Settings.Model, changed = "", true
+	default:
+		h.st.Settings.Model, changed = model, true
+	}
+	if days > 0 {
+		h.st.Settings.RetainDays, changed = days, true
+	}
+	if changed {
+		h.changed()
+	}
+	src := "the one imgr serve was given"
+	if h.st.Settings.Model != "" {
+		src = "set with imgr settings; 'default' goes back to " + h.cfg.Model
+	}
+	head := "Settings:"
+	if changed {
+		head = "Settings changed:"
+	}
+	return fmt.Sprintf("%s\n  worker model: %s (%s). It applies to runs that start from now on; it must support auto mode.\n"+
+		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.",
+		head, h.model(), src, h.retainDays()), nil
+}
+
+// purgeEnded deletes work items that ended more than the retention period before now,
+// with everything the hub kept about them: workers, runs and their logs, questions,
+// decisions, notes, follow-ups and history. Items with unconfirmed decisions are kept.
+func (h *Hub) purgeEnded(at time.Time) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cutoff := at.Add(-time.Duration(h.retainDays()) * 24 * time.Hour)
+	gone := map[string]bool{}
+	var keep []*Item
+	for _, it := range h.st.Items {
+		ended, err := time.Parse(time.RFC3339, it.EndedAt)
+		if it.Ended() && err == nil && ended.Before(cutoff) && h.unconfirmed(it.ID) == 0 {
+			gone[it.ID] = true
+			continue
+		}
+		keep = append(keep, it)
+	}
+	if len(gone) == 0 {
+		return 0
+	}
+	h.st.Items = keep
+	h.st.Workers = filter(h.st.Workers, func(w *Worker) bool { return !gone[w.Item] })
+	h.st.Runs = filter(h.st.Runs, func(r *Run) bool {
+		if gone[r.Item] {
+			_ = os.Remove(dataPath(h.cfg.Dir, "runs", r.Log))
+			return false
+		}
+		return true
+	})
+	h.st.Questions = filter(h.st.Questions, func(q *Question) bool { return !gone[q.Item] })
+	h.st.Decisions = filter(h.st.Decisions, func(d *Decision) bool { return !gone[d.Item] })
+	h.st.Notes = filter(h.st.Notes, func(n *Note) bool { return !gone[n.Item] })
+	h.st.Followups = filter(h.st.Followups, func(f *Followup) bool { return !gone[f.Item] })
+	h.st.Reservations = filter(h.st.Reservations, func(r *Reservation) bool { return !gone[r.Item] })
+	h.st.History = filter(h.st.History, func(e *Event) bool { return !gone[e.Item] })
+	h.changed()
+	return len(gone)
+}
+
+func filter[T any](l []T, keep func(T) bool) []T {
+	out := l[:0]
+	for _, x := range l {
+		if keep(x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
