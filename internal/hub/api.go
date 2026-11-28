@@ -249,7 +249,7 @@ func (h *Hub) Handler() http.Handler {
 		_ = json.NewEncoder(w).Encode(OpenAPI(h.url))
 	})
 	h.uiRoutes(mux)
-	return localOnly(mux)
+	return localOnly(h.ownerLink(mux))
 }
 
 var loopbackHost = regexp.MustCompile(`^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$`)
@@ -292,7 +292,7 @@ func (h *Hub) serveRoute(r *Route, w http.ResponseWriter, req *http.Request) {
 	tok := strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer ")
 	c := &call{id: req.PathValue("id"), body: map[string]any{}}
 	switch {
-	case tok != "" && tok == h.ownerToken:
+	case h.isOwnerToken(tok):
 		c.role = "owner"
 	default:
 		h.mu.Lock()
@@ -303,7 +303,7 @@ func (h *Hub) serveRoute(r *Route, w http.ResponseWriter, req *http.Request) {
 		}
 		h.mu.Unlock()
 		if c.role == "" {
-			reply(w, 401, "error", "unknown token")
+			reply(w, 401, "error", "unknown token (the owner's token changes each time the hub starts; it is in the hub's startup output)")
 			return
 		}
 	}
@@ -490,7 +490,7 @@ func OpenAPI(server string) map[string]any {
 	return map[string]any{
 		"openapi": "3.0.3",
 		"info": map[string]any{"title": "Intent Manager hub", "version": "1",
-			"description": "Generated from the hub's route table. Every call needs a bearer token: the owner's (hub.json) or a worker's (IMGR_TOKEN)."},
+			"description": "Generated from the hub's route table. Every call needs a bearer token: the owner's (printed by imgr serve when it starts; written to no file) or a worker's (IMGR_TOKEN)."},
 		"servers":  []any{map[string]any{"url": server}},
 		"security": []any{map[string]any{"bearer": []string{}}},
 		"paths":    paths,

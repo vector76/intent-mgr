@@ -147,8 +147,10 @@ func TopHelp(role string) string {
 		b.WriteString("The hub address, token and your identity come from the environment\n" +
 			"(IMGR_URL, IMGR_TOKEN, IMGR_WORKER); they are already set for you. imgr works from any directory.\n")
 	} else {
-		b.WriteString("The hub's address and the owner's token are read from hub.json in the hub's data folder\n" +
-			"(" + DataDir() + "; IMGR_HOME overrides it).\n")
+		b.WriteString("The hub's address is read from hub.json in the hub's data folder\n" +
+			"(" + DataDir() + "; IMGR_HOME overrides it). The owner's token is written to no file:\n" +
+			"give it with --token TOKEN (before or after the command) or set IMGR_OWNER_TOKEN;\n" +
+			"'imgr serve' prints it when it starts, and it changes each time the hub starts.\n")
 	}
 	return b.String()
 }
@@ -182,6 +184,14 @@ func Main(args []string) int {
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	role := Role()
+	ownerTok := ""
+	if role == "owner" {
+		var err error
+		if args, ownerTok, err = takeToken(args); err != nil {
+			fmt.Fprintln(stderr, "imgr: "+err.Error())
+			return exitUsage
+		}
+	}
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
 		if len(args) > 1 && args[1] == "--all" {
 			fmt.Fprint(stdout, AllHelp(role))
@@ -210,7 +220,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Usage: "+usageLine(*c)+"\nRun 'imgr "+c.Name+" --help' for details.")
 		return exitUsage
 	}
-	conn, err := connect()
+	conn, err := connect(ownerTok)
 	if err != nil {
 		fmt.Fprintln(stderr, "imgr: "+err.Error())
 		return exitRefuse
@@ -568,30 +578,67 @@ func DataDir() string {
 	return filepath.Join(os.TempDir(), "intent-mgr")
 }
 
-// HubInfo is what the running hub writes to hub.json for the owner's client.
+// HubInfo is what the running hub writes to hub.json for the owner's client: where it is,
+// never the owner's token (R-G1CD).
 type HubInfo struct {
-	URL   string `json:"url"`
-	Token string `json:"token"`
-	PID   int    `json:"pid"`
+	URL string `json:"url"`
+	PID int    `json:"pid"`
+}
+
+// noOwnerToken is what an owner's command is told without a token.
+const noOwnerToken = "this command needs the owner's token: give it with --token TOKEN or set IMGR_OWNER_TOKEN. " +
+	"It is in the hub's startup output (what 'imgr serve' printed when it started; it changes each time the hub starts)"
+
+// takeToken takes the owner's --token TOKEN (or --token=TOKEN) out of the command line,
+// wherever it is before a "--".
+func takeToken(args []string) ([]string, string, error) {
+	var out []string
+	tok := ""
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			return append(out, args[i:]...), tok, nil
+		case a == "--token":
+			if i+1 >= len(args) {
+				return nil, "", errors.New("option --token needs a value")
+			}
+			i++
+			tok = args[i]
+		case strings.HasPrefix(a, "--token="):
+			tok = strings.TrimPrefix(a, "--token=")
+		default:
+			out = append(out, a)
+		}
+	}
+	return out, tok, nil
 }
 
 type conn struct {
 	url, token, worker string
 }
 
-func connect() (*conn, error) {
+// connect finds the hub. A worker or the steward has everything in its environment; the
+// owner's token comes from --token or IMGR_OWNER_TOKEN, never from a file.
+func connect(ownerTok string) (*conn, error) {
 	if AsWorker() {
 		return &conn{os.Getenv("IMGR_URL"), os.Getenv("IMGR_TOKEN"), os.Getenv("IMGR_WORKER")}, nil
+	}
+	if ownerTok == "" {
+		ownerTok = os.Getenv("IMGR_OWNER_TOKEN")
+	}
+	if ownerTok = strings.TrimSpace(ownerTok); ownerTok == "" {
+		return nil, errors.New(noOwnerToken)
 	}
 	data, err := os.ReadFile(filepath.Join(DataDir(), "hub.json"))
 	if err != nil {
 		return nil, errors.New("the hub isn't running (no hub.json in " + DataDir() + "); start it with 'imgr serve'")
 	}
 	var info HubInfo
-	if err := json.Unmarshal(data, &info); err != nil || info.URL == "" || info.Token == "" {
+	if err := json.Unmarshal(data, &info); err != nil || info.URL == "" {
 		return nil, errors.New("hub.json in " + DataDir() + " is unreadable; restart the hub with 'imgr serve'")
 	}
-	return &conn{info.URL, info.Token, ""}, nil
+	return &conn{info.URL, ownerTok, ""}, nil
 }
 
 // call makes one REST call. 202 means accepted but not ready (a reply still pending).

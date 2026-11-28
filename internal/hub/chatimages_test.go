@@ -348,6 +348,7 @@ func TestUIChatWithImages(t *testing.T) {
 		w.Close()
 		req, _ := http.NewRequest("POST", th.URL()+"/ui/chat", &body)
 		req.Header.Set("Content-Type", w.FormDataContentType())
+		req.AddCookie(&http.Cookie{Name: ownerCookie, Value: th.OwnerToken()})
 		cl := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		resp, err := cl.Do(req)
 		if err != nil {

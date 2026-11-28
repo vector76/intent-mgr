@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -183,8 +184,13 @@ func (h *Hub) Start() (*http.Server, error) {
 // URL is where the hub listens.
 func (h *Hub) URL() string { return h.url }
 
-// OwnerToken is the owner's bearer token for this hub process.
+// OwnerToken is the owner's bearer token for this hub process. It is kept in memory only.
 func (h *Hub) OwnerToken() string { return h.ownerToken }
+
+// OwnerLink is the link that gives a browser the owner's cookie (web.go).
+func OwnerLink(hubURL, tok string) string {
+	return strings.TrimRight(hubURL, "/") + "/?key=" + url.QueryEscape(tok)
+}
 
 // Stop ends the scheduler and kills live runs; their workers count as interrupted next time.
 // Closing the job last ends anything a run started that is still going.
@@ -226,14 +232,19 @@ func ServeMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "imgr serve:", err)
 		return 1
 	}
-	info := cli.HubInfo{URL: h.URL(), Token: h.OwnerToken(), PID: os.Getpid()}
+	// The owner's token goes to the console only, never to a file, so an agent on this
+	// machine can't read it and act as the owner (R-G1CD). hub.json only says where the hub is.
+	fmt.Printf("Intent Manager hub at %s (data in %s). Stop with Ctrl+C.\n", h.URL(), cli.DataDir())
+	fmt.Printf("Open this link to act as the owner in the browser:\n  %s\n", OwnerLink(h.URL(), h.OwnerToken()))
+	fmt.Printf("Owner token for imgr commands (give it with --token, or set IMGR_OWNER_TOKEN):\n  %s\n", h.OwnerToken())
+	fmt.Println("Both are new each time the hub starts, and written to no file.")
+	info := cli.HubInfo{URL: h.URL(), PID: os.Getpid()}
 	data, _ := json.MarshalIndent(info, "", " ")
 	infoPath := filepath.Join(cli.DataDir(), "hub.json")
 	if err := os.WriteFile(infoPath, data, 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, "imgr serve:", err)
 		return 1
 	}
-	fmt.Printf("Intent Manager hub at %s (data in %s). Stop with Ctrl+C.\n", h.URL(), cli.DataDir())
 	// Ctrl+C is os.Interrupt; closing the console window (or logging off, or shutting down)
 	// is SIGTERM in Go on Windows, and the runtime holds the process open while this runs,
 	// for about five seconds, so the two stop the same orderly way. However else the hub

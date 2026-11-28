@@ -91,10 +91,13 @@ func TestContinueFromTheUI(t *testing.T) {
 	th.waitStatus(id2, StHeld)
 	for _, p := range []string{"/", "/items/" + id} {
 		page := th.page(p)
-		for _, want := range []string{"/ui/items/" + id + "/continue", ">Continue</button>", "nothing is recorded as intent", "Reply and resume", `name="token"`} {
+		for _, want := range []string{"/ui/items/" + id + "/continue", ">Continue</button>", "nothing is recorded as intent", "Reply and resume"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s lacks %q", p, want)
 			}
+		}
+		if strings.Contains(page, `name="token"`) {
+			t.Errorf("%s still asks for the owner's token", p)
 		}
 	}
 	th.mu.Lock()
@@ -102,7 +105,7 @@ func TestContinueFromTheUI(t *testing.T) {
 	th.mu.Unlock()
 	for _, back := range []string{"/", "/items/" + id} {
 		for _, tok := range []string{"", th.workerToken(), "steward-token", "made-up"} {
-			loc := th.uiForm("/ui/items/"+id+"/continue", url.Values{"back": {back}, "token": {tok}})
+			loc := th.uiFormAs("/ui/items/"+id+"/continue", url.Values{"back": {back}}, tok)
 			if !strings.Contains(loc, "err=") || !strings.Contains(loc, "owner") {
 				t.Errorf("continue from %s with token %q: %s", back, tok, loc)
 			}
@@ -112,7 +115,7 @@ func TestContinueFromTheUI(t *testing.T) {
 		t.Fatalf("continued without the owner's token: %s", it.Status)
 	}
 	for _, c := range []struct{ id, back string }{{id, "/"}, {id2, "/items/" + id2}} {
-		loc := th.uiForm("/ui/items/"+c.id+"/continue", url.Values{"back": {c.back}, "token": {th.OwnerToken()}})
+		loc := th.uiForm("/ui/items/"+c.id+"/continue", url.Values{"back": {c.back}})
 		if strings.Contains(loc, "err=") {
 			t.Fatalf("continue %s from %s: %s", c.id, c.back, loc)
 		}

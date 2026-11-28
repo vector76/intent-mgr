@@ -117,9 +117,8 @@ type page struct {
 	GuardMissing    string                      // why the guard can't be installed, if it can't
 	GuardHistory    []Event                     // each change of the switch
 	CommitTasks     map[string]uncommittedGroup // per project name: its commit task going and done items waiting (commit.go, R-8HK1)
-	DataDir         string
-	Quota           QuotaView // the quota-pace throttle's state: the header's icon, the notes (quota.go)
-	QuotaURL        string    // the usage dashboard's address in force
+	Quota           QuotaView                   // the quota-pace throttle's state: the header's icon, the notes (quota.go)
+	QuotaURL        string                      // the usage dashboard's address in force
 	QuotaDefaultURL string
 	QuotaWaiting    []uiItem // ready items held back while quota use is ahead of pace
 }
@@ -146,7 +145,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 			msg, err := "", r.ParseForm()
 			if err != nil {
 				err = bodyRefusal(err)
-			} else {
+			} else if err = h.uiOwner(r); err == nil { // every form is the owner's (R-G1CD)
 				msg, err = do(r)
 			}
 			back := r.FormValue("back")
@@ -177,9 +176,6 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	})
 	post("/ui/projects/{id}/commit-done", func(r *http.Request) (string, error) { return h.CommitDone(r.PathValue("id")) })
 	post("/ui/guard", func(r *http.Request) (string, error) {
-		if err := h.uiOwner(r.FormValue("token")); err != nil {
-			return "", err
-		}
 		return h.ChangeSettings("", "", "", "", r.FormValue("guard"))
 	})
 	post("/ui/quota", func(r *http.Request) (string, error) {
@@ -215,9 +211,6 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	})
 	post("/ui/items/{id}/reply", func(r *http.Request) (string, error) { return h.Reply(r.PathValue("id"), formText(r, "text")) })
 	post("/ui/items/{id}/continue", func(r *http.Request) (string, error) {
-		if err := h.uiOwner(r.FormValue("token")); err != nil {
-			return "", err
-		}
 		return h.Continue(r.PathValue("id"))
 	})
 	post("/ui/questions/{id}/answer", func(r *http.Request) (string, error) {
@@ -230,25 +223,58 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/workers/{id}/release", func(r *http.Request) (string, error) { return h.ReleaseWorker(r.PathValue("id")) })
 }
 
-// uiOwner checks that a form carries the owner's token, for what only the owner may do: the
-// UI's forms run in the hub without the API's token check, and an agent on this machine can
-// post them too (R-T91M).
-func (h *Hub) uiOwner(tok string) error {
-	tok = strings.TrimSpace(tok)
-	if tok != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(h.ownerToken)) == 1 {
+// ownerCookie is the cookie that carries the owner's authority in the browser. Its value is
+// the owner's token for this run of the hub, so a restart ends it (R-G1CD).
+const ownerCookie = "imgr_owner"
+
+// ownerRefusal is what a form without the owner's cookie is told.
+const ownerRefusal = "only the owner can do that: open the hub through the link 'imgr serve' printed when it started " +
+	"(it gives this browser the owner's cookie; the link changes each time the hub starts)"
+
+// uiOwner checks that a form comes from the owner's browser: the UI's forms run in the hub
+// without the API's token check, and an agent on this machine can post them too (R-T91M,
+// R-PMNJ). The cookie is set only by the startup link (ownerLink).
+func (h *Hub) uiOwner(r *http.Request) error {
+	if c, err := r.Cookie(ownerCookie); err == nil && h.isOwnerToken(c.Value) {
 		return nil
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	switch {
-	case tok == "":
-		return refuse(403, "only the owner can do that: give your token (the \"token\" in hub.json in the hub's data folder)")
-	case h.st.workerByToken(tok) != nil:
-		return refuse(403, "only the owner can do that, and that is a worker's token")
-	case h.st.stewardByToken(tok) != nil:
-		return refuse(403, "only the owner can do that, and that is the steward's token")
-	}
-	return refuse(403, "only the owner can do that, and that isn't the owner's token (it changes each time the hub starts)")
+	return refuse(403, "%s", ownerRefusal)
+}
+
+// isOwnerToken compares in constant time.
+func (h *Hub) isOwnerToken(tok string) bool {
+	return tok != "" && h.ownerToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(h.ownerToken)) == 1
+}
+
+// ownerLink takes the startup link's key: a GET with ?key= the owner's token sets the
+// owner's cookie, HttpOnly and SameSite=Strict, and redirects to the same page without the
+// key, so it leaves the address bar and the history. A wrong or old key sets nothing.
+func (h *Hub) ownerLink(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.Method != http.MethodGet || !q.Has("key") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		key := q.Get("key")
+		q.Del("key")
+		if h.isOwnerToken(key) {
+			http.SetCookie(w, &http.Cookie{Name: ownerCookie, Value: key, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		} else {
+			q.Set("err", "that link isn't from this start of the hub, so it gives no owner authority: "+
+				"use the link 'imgr serve' printed when it last started")
+		}
+		to := r.URL.Path
+		if !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.Contains(to, `\`) {
+			to = "/" // never another site's address (a path like //example.com)
+		}
+		if len(q) > 0 {
+			to += "?" + q.Encode()
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.Redirect(w, r, to, http.StatusSeeOther)
+	})
 }
 
 // uiFormMax is the most a UI form's body may carry, besides the chat's images.
@@ -352,7 +378,7 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 	defer h.mu.Unlock()
 	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
-		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing, DataDir: h.cfg.Dir,
+		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
 		Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)

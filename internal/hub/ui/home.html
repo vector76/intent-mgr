@@ -28,7 +28,7 @@
   </form>
   <form method="post" action="/ui/items/{{.ID}}/continue" class="row">
     <input type="hidden" name="back" value="/">
-    <input type="password" name="token" placeholder="your owner token" autocomplete="current-password" title="The &quot;token&quot; in hub.json in the hub's data folder; only the owner can let an item continue"> <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
+    <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
   </form>
   <form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
     <input type="hidden" name="back" value="/"><button>Stop the item</button>

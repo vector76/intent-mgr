@@ -12,7 +12,7 @@
   </form>
   <form method="post" action="/ui/items/{{.ID}}/continue" class="row">
     <input type="hidden" name="back" value="/items/{{.ID}}">
-    <input type="password" name="token" placeholder="your owner token" autocomplete="current-password" title="The &quot;token&quot; in hub.json in the hub's data folder; only the owner can let an item continue"> <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
+    <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
   </form></div>{{end}}
 {{if .WaitsFor}}<div class="card held"><div class="meta">Blocked: waits for files other workers hold</div>
   {{range .WaitsFor}}<div class="text">{{.Text}}{{if .HolderItem}} · <a href="/items/{{.HolderItem}}">{{.HolderItem}}</a>{{end}}</div>{{end}}

@@ -63,7 +63,7 @@ def main():
         sys.exit(f"FAILED: timed out waiting for {what}")
 
     try:
-        wait(lambda: (home / "hub.json").exists(), "the hub", 10)
+        env["IMGR_OWNER_TOKEN"] = e2e.owner_token(home, work / "hub.log")
         print(run("add-project", proj, "--name", "notes"))
         print(run("settings", "--steward-model", a.steward_model))
         head0 = e2e.sh("git", "rev-parse", "HEAD", cwd=proj).stdout.strip()

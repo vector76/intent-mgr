@@ -66,8 +66,6 @@
   <input type="hidden" name="guard" value="off">
   {{end}}
   <p class="meta">The switch is for the whole hub and takes effect at once: agents already running follow it from their next command, with no restart.</p>
-  <label>Your owner token (the "token" in hub.json in {{.DataDir}}; it changes each time the hub starts). Only the owner can switch the guard.</label>
-  <input type="password" name="token" autocomplete="current-password" style="width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px;">
   <div class="row"><button class="primary">{{if .GuardOff}}Turn the guard on{{else}}Turn the guard off{{end}}</button></div>
   {{if .GuardHistory}}<details><summary>Changes ({{len .GuardHistory}})</summary><ul>{{range .GuardHistory}}<li><span class="meta">{{when .At}}</span> {{.Text}}</li>{{end}}</ul></details>{{end}}
 </form>

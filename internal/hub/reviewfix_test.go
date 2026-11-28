@@ -166,6 +166,7 @@ func uiPost(h *Hub, path, ctype string, body io.Reader) string {
 	h.uiRoutes(mux)
 	req := httptest.NewRequest("POST", path, body)
 	req.Header.Set("Content-Type", ctype)
+	req.AddCookie(&http.Cookie{Name: ownerCookie, Value: h.ownerToken})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	loc, _ := url.QueryUnescape(rec.Header().Get("Location"))

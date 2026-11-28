@@ -111,13 +111,31 @@ func TestWorkerHelpHidesOwnerCommands(t *testing.T) {
 func TestRunExitCodes(t *testing.T) {
 	t.Setenv("IMGR_URL", "")
 	t.Setenv("IMGR_TOKEN", "")
+	t.Setenv("IMGR_OWNER_TOKEN", "")
 	t.Setenv("IMGR_HOME", t.TempDir())
 	var out, errb bytes.Buffer
 	if code := run([]string{"nope"}, strings.NewReader(""), &out, &errb); code != exitUsage {
 		t.Errorf("unknown command: exit %d", code)
 	}
+	// Without the owner's token, an owner's command is refused, saying where the token is (R-G1CD).
+	errb.Reset()
+	if code := run([]string{"inbox"}, strings.NewReader(""), &out, &errb); code != exitRefuse ||
+		!strings.Contains(errb.String(), "--token") || !strings.Contains(errb.String(), "IMGR_OWNER_TOKEN") || !strings.Contains(errb.String(), "startup output") {
+		t.Errorf("no token: exit %d, %s", code, errb.String())
+	}
+	for _, args := range [][]string{{"inbox", "--token", "abc"}, {"--token=abc", "inbox"}} {
+		errb.Reset()
+		if code := run(args, strings.NewReader(""), &out, &errb); code != exitRefuse || !strings.Contains(errb.String(), "isn't running") {
+			t.Errorf("%v, no hub: exit %d, %s", args, code, errb.String())
+		}
+	}
+	t.Setenv("IMGR_OWNER_TOKEN", "abc")
+	errb.Reset()
 	if code := run([]string{"inbox"}, strings.NewReader(""), &out, &errb); code != exitRefuse || !strings.Contains(errb.String(), "isn't running") {
-		t.Errorf("no hub: exit %d, %s", code, errb.String())
+		t.Errorf("token from the environment, no hub: exit %d, %s", code, errb.String())
+	}
+	if code := run([]string{"inbox", "--token"}, strings.NewReader(""), &out, &errb); code != exitUsage {
+		t.Errorf("--token without a value: exit %d", code)
 	}
 	if code := run([]string{"help", "ask"}, strings.NewReader(""), &out, &errb); code != exitOK || !strings.Contains(out.String(), "blocking question") {
 		t.Errorf("help ask: exit %d", code)

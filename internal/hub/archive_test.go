@@ -260,9 +260,10 @@ func TestArchiveCommandLine(t *testing.T) {
 	srv := httptest.NewServer(h.Handler())
 	defer srv.Close()
 	home := t.TempDir()
-	info, _ := json.Marshal(cli.HubInfo{URL: srv.URL, Token: h.ownerToken})
+	info, _ := json.Marshal(cli.HubInfo{URL: srv.URL})
 	os.WriteFile(filepath.Join(home, "hub.json"), info, 0o600)
 	t.Setenv("IMGR_HOME", home)
+	t.Setenv("IMGR_OWNER_TOKEN", h.ownerToken)
 	t.Setenv("IMGR_TOKEN", "") // the owner, at a terminal
 	t.Setenv("IMGR_URL", "")
 	t.Setenv("IMGR_ROLE", "")

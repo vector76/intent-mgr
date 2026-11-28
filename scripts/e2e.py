@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -48,6 +49,19 @@ def child_env(home):
            if not (k == "CLAUDECODE" or k.startswith("CLAUDE_CODE_") or k.startswith("CLAUDE_AGENT_SDK") or k.startswith("IMGR_"))}
     env["IMGR_HOME"] = str(home)
     return env
+
+
+def owner_token(home, log_path, timeout=10):
+    """Wait for the hub to start and return the owner's token from its startup output
+    (the hub writes it to no file)."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if (home / "hub.json").exists():
+            for line in pathlib.Path(log_path).read_text(encoding="utf-8").splitlines():
+                if "?key=" in line:
+                    return urllib.parse.unquote(line.strip().split("?key=", 1)[1])
+        time.sleep(0.1)
+    sys.exit("FAILED: the hub didn't start, or printed no owner link")
 
 
 def make_project(proj, kit):
@@ -94,10 +108,7 @@ def main():
     hub = subprocess.Popen([str(imgr), "serve", "--port", "0", "--model", a.model, "--run-timeout", "15m"],
                            env=env, stdout=log, stderr=subprocess.STDOUT)
     try:
-        for _ in range(100):
-            if (home / "hub.json").exists():
-                break
-            time.sleep(0.1)
+        env["IMGR_OWNER_TOKEN"] = owner_token(home, WORK / "hub.log")
         info = json.loads((home / "hub.json").read_text(encoding="utf-8"))
         print("hub at", info["url"])
 

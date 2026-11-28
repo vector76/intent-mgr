@@ -65,9 +65,20 @@ func (th *testHub) waitFile(name string) string {
 
 var noRedirect = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-// uiForm posts one of the UI's forms and returns where it redirects.
+// uiForm posts one of the UI's forms from the owner's browser (with the owner's cookie) and
+// returns where it redirects.
 func (th *testHub) uiForm(path string, form url.Values) string {
-	resp, err := noRedirect.PostForm(th.URL()+path, form)
+	return th.uiFormAs(path, form, th.OwnerToken())
+}
+
+// uiFormAs posts a form with the given owner cookie, or with none if it is empty.
+func (th *testHub) uiFormAs(path string, form url.Values, cookie string) string {
+	req, _ := http.NewRequest("POST", th.URL()+path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if cookie != "" {
+		req.AddCookie(&http.Cookie{Name: ownerCookie, Value: cookie})
+	}
+	resp, err := noRedirect.Do(req)
 	if err != nil {
 		th.t.Fatal(err)
 	}
@@ -169,7 +180,7 @@ func TestGuardSwitchOwnerOnly(t *testing.T) {
 		}
 	}
 	for _, tok := range []string{"worker-token", "steward-token", "", "nonsense"} {
-		loc := th.uiForm("/ui/guard", url.Values{"guard": {"off"}, "token": {tok}, "back": {"/projects"}})
+		loc := th.uiFormAs("/ui/guard", url.Values{"guard": {"off"}, "token": {th.OwnerToken()}, "back": {"/projects"}}, tok)
 		if !strings.Contains(loc, "err=") {
 			t.Errorf("UI form with %q: %s", tok, loc)
 		}
@@ -181,7 +192,7 @@ func TestGuardSwitchOwnerOnly(t *testing.T) {
 		t.Errorf("worker reading the state: %d %s", code, out)
 	}
 
-	loc := th.uiForm("/ui/guard", url.Values{"guard": {"off"}, "token": {th.OwnerToken()}, "back": {"/projects"}})
+	loc := th.uiForm("/ui/guard", url.Values{"guard": {"off"}, "back": {"/projects"}})
 	if !strings.Contains(loc, "msg=") || th.GuardState() != "off" {
 		t.Fatalf("owner's UI form: %s, guard %s", loc, th.GuardState())
 	}
@@ -238,9 +249,10 @@ func TestGuardSwitchOwnerOnly(t *testing.T) {
 func TestGuardSwitchFromTheCommandLine(t *testing.T) {
 	th := newTestHub(t, "noreport")
 	home := t.TempDir()
-	data, _ := json.Marshal(cli.HubInfo{URL: th.URL(), Token: th.OwnerToken()})
+	data, _ := json.Marshal(cli.HubInfo{URL: th.URL()})
 	os.WriteFile(filepath.Join(home, "hub.json"), data, 0o600)
 	t.Setenv("IMGR_HOME", home)
+	t.Setenv("IMGR_OWNER_TOKEN", th.OwnerToken())
 	t.Setenv("IMGR_TOKEN", "")
 	t.Setenv("IMGR_URL", "")
 	if out := client("settings"); !strings.HasPrefix(out, "exit 0") || !strings.Contains(out, "command guard: on") {

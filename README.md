@@ -48,11 +48,19 @@ One binary, `imgr`, is both the hub and its command-line client.
 
 ```
 go build -o bin/imgr.exe ./cmd/imgr
-bin/imgr.exe serve                       # leave it running; the UI is at the address it prints
+bin/imgr.exe serve                       # leave it running; open the link it prints
 ```
 
-The client finds the running hub through `hub.json` in the data folder. Put `bin/` on the PATH:
-workers get the hub's own binary on theirs.
+When it starts, the hub prints a link with a key (`http://127.0.0.1:7420/?key=...`) and the
+owner's token, both new for each run. Opening the link gives that browser the owner's
+authority through a cookie (HttpOnly, SameSite=Strict); the key leaves the address bar. Without
+the cookie the UI can be read, but every action in it is refused. The token is written to no
+file, so an agent on the machine can't read it and act as the owner (R-G1CD).
+
+The client finds the running hub through `hub.json` in the data folder (its address only). Its
+owner commands take the token from `--token TOKEN` or `IMGR_OWNER_TOKEN`, copied from the hub's
+startup output; workers and the steward get their own tokens from the hub. Put `bin/` on the
+PATH: workers get the hub's own binary on theirs.
 
 ```
 imgr add-project PATH --name NAME
