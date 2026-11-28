@@ -120,8 +120,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   *Status: partly built: ended work items are deleted, but chat messages, steward runs and their logs never are.*
 - **R-QQZ1** (target) The owner can archive an ended work item (done, stopped, failed or
   otherwise ended). Archived items are hidden from the work item lists unless a checkbox
-  to show them is ticked. Archiving changes nothing else about the item. (I-XCM4)
-  *Status: not yet implemented: every item is listed until the hub deletes it.*
+  to show them is ticked. Archiving changes nothing else about the item. The archive
+  control fits the list without making its rows taller. (I-XCM4, I-2JJ7)
+  *Status: partly built: archiving works, but the Archive and Unarchive buttons are full
+  size and make their rows taller than the others.*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
