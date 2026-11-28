@@ -195,6 +195,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   deferred for quite some time, and usage from a VM until the system works locally.
   (I-GH7J)
 
+## The first milestone
+
+A fairly large chunk of work, defined well enough to build autonomously without stopping
+to ask the owner questions along the way (I-VVZK). It includes a basic web UI that wraps
+what the command line does (I-G4SX). Its outline is in the founding design, section 7.
+
 ## Open questions and tensions
 
 - **Intent rolling forward, against the kit's branch rule.** The intent-kit rules
@@ -227,9 +233,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   code changes made directly in Claude Code not being accepted (I-4NF9). Stopping such
   sessions can be advisory, not a hard block (I-DYV8). What the advice consists of is
   open. Until the tool exists, this project itself is built in plain Claude Code.
-- **First milestone.** Not yet defined. It should be a fairly large chunk of work, already
-  defined well enough to build autonomously without stopping to ask the owner questions
-  along the way (I-VVZK, earlier deferred in I-PKWE).
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
 - **The escalation path** is wanted but has no settled design: the owner called it a
   dimension without a solution (I-Z63A). E-S6F4 measured a candidate contract (founding
