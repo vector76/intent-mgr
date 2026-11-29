@@ -37,7 +37,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   (each start-up event, and any status event that reports a mode); a run that doesn't
   report auto mode is stopped and the work item held for the owner. A
   model without auto mode is not used. (I-2CS7, I-ZBMS, I-H7N9; E-E79Q)
-  *Status: partly built: only the start-up event is checked; a run that never sends one, or a status event reporting another mode mid-run, isn't caught.*
+  *Status: built by W-91NV (audit AU-10): every event that reports a permission mode is
+  checked, and a run that uses a tool before reporting one is stopped.*
 - **R-SP1X** (hard) A refused tool call is a block, not an error: the hub records it and
   holds the item for the owner, and never retries on its own. (I-H7N9; E-E79Q)
   *Status: built.*
