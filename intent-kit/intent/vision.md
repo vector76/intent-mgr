@@ -333,6 +333,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   on Opus by default, changeable in settings like the worker model. It edits the vision,
   requirements and decisions directly and commits them, and never edits the owner's
   intent entries. It proposes work items and their acceptance checks. (I-5DAC)
+  The hub checks that committed intent entries stay as they were, so an accidental edit
+  by the steward or a worker is refused or flagged rather than left unseen. (I-F3WJ)
   A new intent entry and the vision and requirements updated from it land in one commit,
   not a commit each, because they're tightly linked. (I-1XZX)
   The owner can paste images into the chat's text box, and they reach the steward.
