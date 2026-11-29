@@ -469,6 +469,17 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (see *Keeping the record in sync with the work*); how each operates is still to be
   elaborated. (I-YK7Z)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
+- **A project whose upstream doesn't carry intent-kit.** The owner is weighing three
+  ways to handle it (I-TXT9): degraded behavior; putting intent-kit into the upstream,
+  which may not be possible when the repository isn't under the owner's authority; or an
+  intent-kit kept as its own repository inside the project folder, ignored by the
+  upstream, so Intent Manager still works without imposing on the upstream. Today the hub
+  runs such a project hub-only: no intent entries, no vision, requirements or decisions,
+  no audits, no session record. The owner is considering supporting the separate kit
+  explicitly: the hub would detect whether the kit is part of the upstream or separate
+  and act accordingly, for instance leaving Session lines out of the code's commits and
+  keeping references to requirements, intent and other kit entries out of the code
+  repository. What else would change is not yet worked out.
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J). Advisory file reservations are settled
   (I-MW5P, I-GH7J); whether agents also need to message each other is open.
