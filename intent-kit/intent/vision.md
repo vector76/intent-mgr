@@ -356,7 +356,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The hover text is broken into lines, so each window's used share and its pace sit
   side by side and read at a glance. (I-G4X0) The pace that matters is the allowed pace
   the green zone represents, not the linear expected pace (I-N2VA), and the hub uses the
-  allowed pace the dashboard now reports for each window. (I-3MAM)
+  allowed pace the dashboard now reports for each window. (I-3MAM) The tooltip shows the
+  fable_weekly window too, beside session and weekly. (I-NEAS)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 
