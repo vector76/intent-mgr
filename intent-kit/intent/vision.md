@@ -230,6 +230,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
   binary. (I-PKWE) A JSON state file is fine for it. It must not grow indefinitely: work
   items that are retired are deleted after some time goes by. (I-HHXT)
+  Alongside that expiry, not replacing it, the UI lets the owner see what the hub keeps
+  and trim it by hand, by date or item by item, because what falls within the expiry
+  window may still be large, or the owner may want to trim before it expires. A warning
+  icon shows when the size passes a threshold set large enough, perhaps 200 MB, that it
+  isn't triggered often. (I-M0Y9)
   The list of work items doesn't grow without end on screen either: an ended item (done,
   stopped, failed and so on) can be archived, and a checkbox shows or hides archived
   items. (I-XCM4) When the hub has only one project, the work item table has no project

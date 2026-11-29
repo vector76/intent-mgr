@@ -139,6 +139,13 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   after it ends, unless decisions made in it still wait for the owner to confirm them
   (D-5J0K). The time is the owner's to set; the default is a provisional choice (D-5J0K). (I-HHXT)
   *Status: partly built: ended work items are deleted, but chat messages, steward runs and their logs never are.*
+- **R-M5ZB** (target) In addition to the automatic expiry (R-25QW), the UI shows what the
+  hub keeps (chats, steward turns, ended work items, run logs, pasted images) with each
+  one's size and date and the total, and the owner can purge selected entries one by one
+  or everything of a kind older than a chosen date. Nothing in use is purged, and the
+  private record is never touched. A warning icon at the upper right shows while the
+  total is over a threshold, which defaults to 200 MB. (I-M0Y9)
+  *Status: not yet implemented.*
 - **R-QQZ1** (target) The owner can archive an ended work item (done, stopped, failed or
   otherwise ended). Archived items are hidden from the work item lists unless a checkbox
   to show them is ticked. Archiving changes nothing else about the item. The archive
