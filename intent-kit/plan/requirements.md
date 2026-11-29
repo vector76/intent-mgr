@@ -475,14 +475,14 @@ what workers send up, built without stopping for the owner's questions.
   decide, commit-docs) still go through the hub. What they write is in the record's
   current format, the same as the Python tools write on the same input. The standalone
   Python intent-kit may diverge; no parity with it is kept. (I-GWQ9, I-ANDC)
-  *Status: partly built. Entries and IDs, document commits, the secret guard on entries
+  *Status: built. Entries and IDs, document commits, the secret guard on entries
   and documents, and the Session line are built by W-MZ75 (audit AU-22), in both layouts,
   and the hub's capture, decide and commit-docs use them. Intent capture from plain
   sessions (`imgr extract`) is built by W-0JJR (audit AU-25). Setup checks, rule
   rendering, retention, cite, attribution, uninstall, landing and syncing are built by
   W-G740 (audit AU-26). Session recording, the secrets list and scrub, whoami and record
-  setup are still Python only (D-F3Z4, part 2). The hooks and rules still call the
-  Python tools until the switch-over (R-BY45).*
+  setup are built by W-ZY10 (audit AU-27), and the hub's record sweep uses them. The
+  hooks and rules still call the Python tools until the switch-over (R-BY45).*
 - **R-BY45** (target) A kit project's hooks (Claude Code's session hooks and the commit
   hook) and its rules call `imgr`. Where `imgr` isn't installed, nothing breaks: the
   hooks do nothing quietly, the rules have the agent check for `imgr` and, finding none,
