@@ -192,7 +192,14 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   their identifiers in the UI. A proposed item allows adding and removing them; an item
   approved while a prerequisite isn't done waits until it is. Removing a prerequisite
   added by mistake is allowed beyond the proposed state too, for instance while the item
-  waits on it. (I-DSX3)
+  waits on it. (I-DSX3) A prerequisite counts as done once its work is committed, so an
+  item never starts on code that hasn't landed. Prerequisites can be added to any item
+  that hasn't started yet, a waiting one included. An item waiting on a prerequisite that
+  has failed, been stopped or been dropped shows in the inbox, since it would otherwise
+  wait forever. A prerequisite on the item itself, or one that makes a loop, is refused.
+  The steward can set prerequisites when it proposes an item, for the owner to see before
+  approving. An item's page shows what it waits for and which items wait on it, and a
+  worker's brief lists the prerequisites its item came after. (I-XEWB)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)
@@ -499,9 +506,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (see *Keeping the record in sync with the work*); how each operates is still to be
   elaborated. (I-YK7Z)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
-- **Prerequisites, the details.** Whether prerequisites can also be added to an item
-  already waiting to start, and whether waiting on a prerequisite is the same state as
-  waiting to start or a state of its own, are open (I-DSX3).
+- **Waiting on a prerequisite: its own state?** Whether an item waiting on a
+  prerequisite is in the same state as one waiting to start on overlapping files, with
+  the reason shown, or in a state of its own, is open (I-DSX3).
 - **Setting up a separate kit.** Whether the hub creates the separate kit repository
   and its exclude line when a project is added, or the owner sets it up by hand, is open.
   So is whether the hub-only mode stays for a project with no kit at all, now that a

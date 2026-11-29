@@ -209,6 +209,22 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   both, tabs switch between the steward and the others. (I-G0WG, I-KYDV, I-N4R2)
   *Status: built by W-8EW3 (audit AU-4), with Decided for you still a tab of its own;
   the chosen split is remembered per browser.*
+- **R-HFT2** (target) A work item can have any number of prerequisites, other work items
+  of the same project named by their identifiers. The owner adds and removes them in the
+  UI on a proposed item and on any item that hasn't started yet, a waiting one included;
+  removing one is allowed while the item waits on it. The steward can give prerequisites
+  when it proposes an item (and change them while it is proposed), and the owner sees them
+  before approving. A prerequisite on the item itself, on an unknown identifier or one of
+  another project, or one that would make a loop, is refused. (I-DSX3, I-XEWB)
+  *Status: not built.*
+- **R-CETB** (target) An approved item with a prerequisite whose work isn't committed yet
+  doesn't start; it waits, and says which prerequisites it waits for and how each stands.
+  It starts once all are committed (and nothing else holds it back). If a prerequisite
+  fails, is stopped or is dropped, the waiting item shows in the inbox under Blocked or
+  waiting, naming it, so the owner can remove the prerequisite or stop the item. An
+  item's page shows its prerequisites and the items that wait on it, and a worker's brief
+  lists the prerequisites its item came after. (I-DSX3, I-XEWB)
+  *Status: not built.*
 - **R-ZYGD** (target) The inbox on Inbox & work is split into collapsible sections, in
   this order: Questions, Held items, Proposals to approve, Decided for you, Blocked or
   waiting, Waiting to be committed. Decided for you, the decisions made on the owner's
