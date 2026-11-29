@@ -415,6 +415,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The steward can look through past chats on demand, when the owner refers to an older
   feature or chat, to see what they mean; past chats aren't loaded into its context
   automatically. (I-FEM2)
+  So the steward stays current on the work, each of its turns starts with each work item's
+  latest state change since its previous turn, alongside what else the hub reports. The
+  first turn of a new chat has none; the steward asks for the state when it matters.
+  (I-BDR1)
 - **Quota pace, as an option.** The hub can be set to throttle its runs when the
   subscription's quota is being used beyond the owner's allowance, so the owner using the
   same subscription isn't starved. It's an option, not a hard requirement. (I-FH1N) The

@@ -309,6 +309,13 @@ what workers send up, built without stopping for the owner's questions.
   answer the owner gives is passed to the steward to bring the projections up to date.
   (I-5DAC, I-Z63A)
   *Status: built.*
+- **R-WP0R** (target) A steward's turn, in the hub's message that carries it and before
+  the owner's messages, lists each work item whose state changed since the steward's
+  previous turn in that chat, one short line each: the time, the item, its title and
+  its latest state (with the commit for a committed item, and a few words on why for a
+  failed or stopped one), only the latest change per item. A state change alone doesn't
+  start a turn. The first turn of a new chat carries no such list. (I-BDR1)
+  *Status: not built.*
 - **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC, I-HHXT)
   *Status: built.*
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
