@@ -503,9 +503,13 @@ what workers send up, built without stopping for the owner's questions.
   (I-ANDC)
   *Status: built by W-PKBN (audit AU-28).*
 - **R-M8ZR** (target) An `imgr` command converts a project set up with the Python kit:
-  it swaps the tools and hooks for `imgr` and leaves the record as it is. (I-ANDC)
-  *Status: partly built. `imgr kit render` already swaps a project's hooks and rules for `imgr`, and `imgr kit check` reports any left on Python (W-PKBN, audit AU-28). Removing the Python tools and the config's `python` setting is not built.*
+  it swaps the kit's machinery for `imgr` (hooks, rules, and the guides in the kit's
+  folders that name the tools) and leaves the content untouched: every intent entry,
+  the vision, requirements, decisions, lessons, research, concepts, experiments and the
+  private record stay as they are. (I-ANDC, I-H13T)
+  *Status: built by W-NJDZ (audit AU-30) as `imgr kit convert`, listing what it would
+  change before `--apply`. It leaves the Python tools' folder in place, unused.*
 - **R-2C9H** (target) Onboarding a new project, with the kit integrated or separate,
   uses the kit's files built into the `imgr` executable, so setup needs no external
   source or download. (I-AXBX)
-  *Status: not built.*
+  *Status: built by W-3HF6 (audit AU-29).*
