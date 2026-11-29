@@ -200,6 +200,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   The steward can set prerequisites when it proposes an item, for the owner to see before
   approving. An item's page shows what it waits for and which items wait on it, and a
   worker's brief lists the prerequisites its item came after. (I-XEWB)
+  An item waiting on a prerequisite is waiting to start, like one waiting on overlapping
+  files, with the reason shown; there is no separate state for it. (I-FHHV)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)
@@ -506,9 +508,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (see *Keeping the record in sync with the work*); how each operates is still to be
   elaborated. (I-YK7Z)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
-- **Waiting on a prerequisite: its own state?** Whether an item waiting on a
-  prerequisite is in the same state as one waiting to start on overlapping files, with
-  the reason shown, or in a state of its own, is open (I-DSX3).
 - **Setting up a separate kit.** Whether the hub creates the separate kit repository
   and its exclude line when a project is added, or the owner sets it up by hand, is open.
   So is whether the hub-only mode stays for a project with no kit at all, now that a

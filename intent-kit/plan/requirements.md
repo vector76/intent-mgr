@@ -218,12 +218,13 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   another project, or one that would make a loop, is refused. (I-DSX3, I-XEWB)
   *Status: not built.*
 - **R-CETB** (target) An approved item with a prerequisite whose work isn't committed yet
-  doesn't start; it waits, and says which prerequisites it waits for and how each stands.
-  It starts once all are committed (and nothing else holds it back). If a prerequisite
+  doesn't start; it is waiting to start, the same state as an item waiting on
+  overlapping files, and says which prerequisites it waits for and how each stands. It
+  starts once all are committed (and nothing else holds it back). If a prerequisite
   fails, is stopped or is dropped, the waiting item shows in the inbox under Blocked or
   waiting, naming it, so the owner can remove the prerequisite or stop the item. An
   item's page shows its prerequisites and the items that wait on it, and a worker's brief
-  lists the prerequisites its item came after. (I-DSX3, I-XEWB)
+  lists the prerequisites its item came after. (I-DSX3, I-XEWB, I-FHHV)
   *Status: not built.*
 - **R-ZYGD** (target) The inbox on Inbox & work is split into collapsible sections, in
   this order: Questions, Held items, Proposals to approve, Decided for you, Blocked or
