@@ -398,8 +398,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   owner is needed. It is started on demand, not at sign-in: unlike the usage dashboard,
   which tracks quota all the time, Intent Manager runs when it is used. (I-JYAQ) The icon
   is a square cut into three horizontal layers with small gaps, like stacked flat boxes, in
-  a medium-dark green; the three layers' colours can show status, and which status each
-  shows is still to be settled with the owner. (I-HSJ5)
+  a medium-dark green. (I-HSJ5) The top layer shows the inbox, the middle the steward and
+  the bottom the workers: the top is red when something in the inbox needs the owner,
+  yellow when all that waits is decisions made on the owner's behalf seeking approval, and
+  green when nothing waits; the middle is yellow while the steward runs; the bottom is
+  yellow while any agent other than the steward runs, and green when none does. (I-SHR9)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
@@ -534,8 +537,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **What the tray icon's layers show.** The three layers' colours can show status; which
-  status each layer shows, and in which colours, is for the owner to settle later (I-HSJ5).
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).

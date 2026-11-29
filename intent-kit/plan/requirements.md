@@ -185,8 +185,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   opening the item's page when clicked. Errors go to a log file. The hub is not started
   at sign-in. (I-JYAQ) The icon is a square cut into three horizontal layers stacked
   vertically with small gaps, like stacked flat boxes, in a medium-dark green, drawn so
-  each layer's colour can be set on its own; which colours show which status is not
-  settled yet, and until it is the icon stays plain green. (I-HSJ5)
+  each layer's colour can be set on its own. (I-HSJ5) The top layer shows the inbox: red
+  when it holds anything other than Decided for you (R-ZYGD), yellow when Decided for you
+  is all it holds, green when it is empty. The middle layer shows the steward: yellow
+  while a steward turn runs, green otherwise. The bottom layer shows the workers: yellow
+  while any agent other than the steward runs, green when none does. (I-SHR9)
   *Status: built by W-FABV (audit AU-36) as `imgr tray`. The tray menu also has a Status item.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
