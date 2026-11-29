@@ -161,7 +161,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-99RZ** (target) A stop toggle at the upper right of every page (🛑). While it is on,
   no new run starts except the steward's turns, and runs already going are left to
   finish; turning it off lets waiting runs start again. The stopped state is kept across
-  a hub restart: a hub stopped before it was ended comes back up stopped. (I-07X2)
+  a hub restart: a hub stopped before it was ended comes back up stopped. It covers every
+  project, and the runs it holds include commits and resumes after the owner answers or
+  replies. Its tooltip says, in either state, what clicking it will do. (I-07X2, I-GS0B)
   *Status: not yet implemented.*
 - **R-Y3DA** (target) The limit on how many runs go at once is a setting the owner can
   change on the settings page while the hub runs. It only gates new runs starting:

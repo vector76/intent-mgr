@@ -149,7 +149,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   items that wait on each other to drain, and lets the owner wind down the running
   Claude instances on any project without aborting them. The stopped state survives a
   restart: the hub comes back up still stopped, and the owner toggles it off to resume.
-  (I-07X2)
+  (I-07X2) It covers the whole hub, every project, and holds every kind of new run
+  except the steward's, commits and resumes after an answer included. Its tooltip says
+  what clicking it will do in either state, stop new runs or stop holding them back, so
+  someone new isn't left to read the dimmed and undimmed icon. (I-GS0B)
   The UI has no form for adding a work item: the only way a work item is created is
   through the steward. (I-VEWZ)
   The inbox can show a question shortened at first, but the owner can always expand it
