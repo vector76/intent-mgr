@@ -178,6 +178,9 @@ func TestWorkerCommitChangingEntryIsHeld(t *testing.T) {
 			if a.Status != StHeld || !strings.Contains(a.HoldReason, entry) || !strings.Contains(a.HoldReason, head) {
 				t.Fatalf("%s: %s", a.Status, a.HoldReason)
 			}
+			if strings.Contains(a.HoldReason, "didn't write") {
+				t.Errorf("the %s is also given as an entry added by hand: %s", how, a.HoldReason)
+			}
 			if len(f.h.reservedOf(a)) != 1 {
 				t.Error("its reservations were released")
 			}
@@ -227,5 +230,151 @@ func TestCommitTaskChangingEntryIsHeld(t *testing.T) {
 	f.h.mu.Unlock()
 	if !strings.Contains(held, entry) || !strings.Contains(held, "commit check failed") {
 		t.Fatalf("held: %q", held)
+	}
+}
+
+// W-XDYH (R-5PVE, I-QG29): a worker's commit that adds an intent entry the hub didn't write
+// holds the item, naming the entry; one that carries an entry the hub wrote doesn't.
+
+// commitAdding makes a worker commit for item a with a.txt changed and the entry at path
+// added with text, and returns the commit's short hash.
+func (f *commitFixture) commitAdding(a *Item, wa *Worker, path, text string) string {
+	f.t.Helper()
+	os.MkdirAll(filepath.Join(f.root, intentLogDir), 0o700)
+	writeFile(f.t, f.root, path, text)
+	writeFile(f.t, f.root, "a.txt", "a2\n")
+	runGit(f.t, f.root, "add", "--", "a.txt", path)
+	runGit(f.t, f.root, "commit", "-q", "-m", a.ID+": its change", "--trailer", "Session: "+wa.SessionID)
+	return strings.TrimSpace(runGit(f.t, f.root, "rev-parse", "--short=10", "HEAD"))
+}
+
+// stewardWaiting gives the project a steward with the entry at path captured and not yet
+// committed, as imgr capture leaves it (with its sum, unless noSum).
+func (f *commitFixture) stewardWaiting(path string, noSum bool) {
+	f.t.Helper()
+	f.h.mu.Lock()
+	defer f.h.mu.Unlock()
+	s := &Steward{Project: f.h.st.project("proj").ID, Name: "steward-of-proj", Token: "steward-token", Waiting: []string{path}}
+	if !noSum {
+		s.WaitingSums = map[string]string{path: fileSum(filepath.Join(f.root, filepath.FromSlash(path)))}
+	}
+	f.h.st.Stewards = append(f.h.st.Stewards, s)
+}
+
+func TestWorkerCommitAddingHandEntryIsHeld(t *testing.T) {
+	f := newCommitFixture(t)
+	a, wa := f.item("proj", "a.txt")
+	f.end(a, wa, "done", "Reviewed.")
+	f.sendTurn(a, wa)
+	entry := intentLogDir + "/I-CCCC-what-the-owner-meant.md"
+	head := f.commitAdding(a, wa, entry, "---\nid: I-CCCC\nauthor: Owner\n---\n\nWhat the owner meant.\n")
+	f.end(a, wa, "done", "Committed.")
+	if a.Status != StHeld || !strings.Contains(a.HoldReason, entry) || !strings.Contains(a.HoldReason, head) ||
+		!strings.Contains(a.HoldReason, "the hub didn't write") {
+		t.Fatalf("%s: %s", a.Status, a.HoldReason)
+	}
+	if len(f.h.reservedOf(a)) != 1 {
+		t.Error("its reservations were released")
+	}
+}
+
+// The steward's capture, written by the hub and not yet committed, may go in with a worker's
+// commit in the shared checkout; changed after capture wrote it, it may not.
+func TestWorkerCommitWithStewardCapture(t *testing.T) {
+	for _, how := range []string{"as written", "no sum", "edited"} {
+		t.Run(how, func(t *testing.T) {
+			f := newCommitFixture(t)
+			a, wa := f.item("proj", "a.txt")
+			f.end(a, wa, "done", "Reviewed.")
+			f.sendTurn(a, wa)
+			entry := intentLogDir + "/I-DDDD-captured.md"
+			words := "---\nid: I-DDDD\nauthor: Owner\n---\n\nCaptured words.\n"
+			os.MkdirAll(filepath.Join(f.root, intentLogDir), 0o700)
+			writeFile(t, f.root, entry, words)
+			f.stewardWaiting(entry, how == "no sum")
+			if how == "edited" {
+				words = strings.Replace(words, "Captured words.", "Captured words, tidied.", 1)
+			}
+			head := f.commitAdding(a, wa, entry, words)
+			f.end(a, wa, "done", "Committed.")
+			if how == "edited" {
+				if a.Status != StHeld || !strings.Contains(a.HoldReason, entry) || !strings.Contains(a.HoldReason, head) ||
+					!strings.Contains(a.HoldReason, "changed from what imgr capture wrote") {
+					t.Fatalf("%s: %s", a.Status, a.HoldReason)
+				}
+				return
+			}
+			if a.Status != StDone {
+				t.Fatalf("%s: %s", a.Status, a.HoldReason)
+			}
+		})
+	}
+}
+
+// What was held can be undone in a new commit, as the hold reason says: an entry added by
+// hand and taken out again, or an existing entry put back as it was, isn't held.
+func TestWorkerCommitUndoneIsNotHeld(t *testing.T) {
+	for _, how := range []string{"added then removed", "changed then put back"} {
+		t.Run(how, func(t *testing.T) {
+			f := newCommitFixture(t)
+			old := intentLogDir + "/I-AAAA-words.md"
+			os.MkdirAll(filepath.Join(f.root, intentLogDir), 0o700)
+			writeFile(t, f.root, old, "The owner's words.\n")
+			runGit(t, f.root, "add", "--", old)
+			runGit(t, f.root, "commit", "-q", "-m", "Add I-AAAA: words")
+			a, wa := f.item("proj", "a.txt")
+			f.end(a, wa, "done", "Reviewed.")
+			f.sendTurn(a, wa)
+			entry := intentLogDir + "/I-EEEE-by-hand.md"
+			if how == "added then removed" {
+				f.commitAdding(a, wa, entry, "By hand.\n")
+				runGit(t, f.root, "rm", "-q", "--", entry)
+			} else {
+				f.commitAdding(a, wa, old, "The owner's words, tidied.\n")
+				writeFile(t, f.root, old, "The owner's words.\n")
+				runGit(t, f.root, "add", "--", old)
+			}
+			runGit(t, f.root, "commit", "-q", "-m", a.ID+": undo", "--trailer", "Session: "+wa.SessionID)
+			f.end(a, wa, "done", "Committed.")
+			if a.Status != StDone {
+				t.Fatalf("%s: %s", a.Status, a.HoldReason)
+			}
+		})
+	}
+}
+
+// A commit task is checked the same way.
+func TestCommitTaskAddingEntry(t *testing.T) {
+	for _, how := range []string{"by hand", "steward capture"} {
+		t.Run(how, func(t *testing.T) {
+			f := newCommitFixture(t)
+			tk, w := f.item("proj")
+			f.h.mu.Lock()
+			tk.CommitTask, tk.CommitBase = true, gitHead(f.root)
+			f.h.mu.Unlock()
+			entry := intentLogDir + "/I-FFFF-words.md"
+			os.MkdirAll(filepath.Join(f.root, intentLogDir), 0o700)
+			writeFile(t, f.root, entry, "words\n")
+			if how == "steward capture" {
+				f.stewardWaiting(entry, false)
+			}
+			writeFile(t, f.root, "b.txt", "b2\n")
+			runGit(t, f.root, "add", "--", entry, "b.txt")
+			runGit(t, f.root, "commit", "-q", "-m", "Commit the waiting changes", "--trailer", "Session: "+w.SessionID)
+			f.h.mu.Lock()
+			r := &Run{ID: f.h.st.next("run"), Worker: w.Name, Item: tk.ID, Project: tk.Project, Kind: "resume", StartedAt: now(), EndedAt: now()}
+			held := ""
+			f.h.settleCommitTask(r, tk, w, func(outcome, why string) { held = outcome + ": " + why })
+			f.h.mu.Unlock()
+			if how == "by hand" {
+				if !strings.Contains(held, entry) || !strings.Contains(held, "commit check failed") || !strings.Contains(held, "the hub didn't write") {
+					t.Fatalf("held: %q", held)
+				}
+				return
+			}
+			if held != "" {
+				t.Fatalf("held: %q", held)
+			}
+		})
 	}
 }

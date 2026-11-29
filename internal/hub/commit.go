@@ -325,9 +325,10 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 			}
 		}
 	}
-	// None of them may change a committed intent entry (R-5PVE); the kit entries the hub
-	// added for the worker are left out above, and only add.
-	if problems, err := entryChangesIn(p.Path, mine); err != nil {
+	// None of them may change a committed intent entry, or add one the hub didn't write
+	// (R-5PVE); the kit entries the hub added for the worker are left out above.
+	wrote, sums := h.hubWroteEntries(p.ID)
+	if problems, err := entryProblemsIn(p.Path, mine, wrote, sums); err != nil {
 		hold("commit not checked", "the hub couldn't read what the commits change in the intent log: "+err.Error()+". Its files stay reserved; reply once git works again.")
 		return
 	} else if len(problems) > 0 {
@@ -772,7 +773,8 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 		}
 	}
 	n := len(its)
-	if problems, err := entryChangesIn(p.Path, its); err != nil {
+	wrote, sums := h.hubWroteEntries(p.ID)
+	if problems, err := entryProblemsIn(p.Path, its, wrote, sums); err != nil {
 		hold("commit not checked", "the hub couldn't read what the commits change in the intent log: "+err.Error())
 		return
 	} else if len(problems) > 0 {

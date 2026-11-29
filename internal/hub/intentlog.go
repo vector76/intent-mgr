@@ -20,7 +20,10 @@ import (
 //     its turn ends): refused when the log in the working tree has an existing entry
 //     changed, deleted or renamed, or a file in it that imgr capture didn't write.
 //   - Workers' commits (settleCommit, settleCommitTask): a commit of theirs that changes,
-//     deletes or renames an existing entry holds the item for the owner.
+//     deletes or renames an existing entry, or adds one the hub didn't write, holds the item
+//     for the owner. The entries the hub writes are the owner's words it records for a
+//     worker, which it commits at once in kit commits of its own, and the steward's captures,
+//     which may still be uncommitted when a worker commits (hubWroteEntries).
 //   - The kit's check (kit.py check) flags a committed entry that differs from the commit
 //     that first added it.
 
@@ -100,58 +103,159 @@ func intentLogRefusal(problems []string) string {
 		"Put back what changed (git checkout -- PATH, from the last commit) and take out files capture didn't write, or ask the owner if they aren't yours; then commit again."
 }
 
-// intentEntryChanges lists the existing intent entries commit c changes, deletes or
-// renames. Entries it only adds aren't listed.
-func intentEntryChanges(root string, c gitCommit) ([]string, error) {
-	out, err := git(root, "diff-tree", "--no-commit-id", "-r", "-M", "--root", "--name-status", "-z", c.Hash,
+// hubWroteEntries are the intent entries the hub wrote that may reach the log through a
+// worker's commit: the project's steward's captures not yet committed (repo-relative paths,
+// as Steward.Waiting holds them), with the sum of each as capture wrote it where the hub has
+// one. The owner's answers, replies and overturns for a worker aren't among them: the hub
+// commits those at once, through the kit, in commits of its own (isKitEntry) that the check
+// leaves out. Callers hold h.mu.
+func (h *Hub) hubWroteEntries(project string) (map[string]bool, map[string]string) {
+	wrote, sums := map[string]bool{}, map[string]string{}
+	if s := h.st.steward(project); s != nil {
+		for _, w := range s.Waiting {
+			wrote[filepath.ToSlash(w)] = true
+		}
+		for k, v := range s.WaitingSums {
+			sums[filepath.ToSlash(k)] = v
+		}
+	}
+	return wrote, sums
+}
+
+// logChange is one change a commit makes in the intent log: its status letter (A, C, D, M,
+// R, T), the path (the new one for a rename or copy) and the old one, and the blobs before
+// and after ("" where there is none). Paths are from the repository's top folder.
+type logChange struct {
+	status           byte
+	path, old        string
+	oldBlob, newBlob string
+}
+
+// intentLogDiff lists the changes commit c makes in the intent log.
+func intentLogDiff(root string, c gitCommit) ([]logChange, error) {
+	out, err := git(root, "diff-tree", "--no-commit-id", "-r", "-M", "--root", "--raw", "--no-abbrev", "-z", c.Hash,
 		"--", ":(top)"+repoPrefix(root)+intentLogDir)
 	if err != nil {
 		return nil, err
 	}
-	var changed []string
+	blob := func(b string) string {
+		if strings.Trim(b, "0") == "" {
+			return ""
+		}
+		return b
+	}
+	var chs []logChange
 	f := strings.Split(out, "\x00")
 	for i := 0; i < len(f); i++ {
-		st := strings.TrimSpace(f[i])
-		if st == "" || i+1 >= len(f) {
+		meta := strings.Fields(strings.TrimPrefix(strings.TrimSpace(f[i]), ":")) // old mode, new mode, old blob, new blob, status
+		if len(meta) < 5 || i+1 >= len(f) {
 			continue
 		}
-		path := f[i+1]
+		ch := logChange{status: meta[4][0], oldBlob: blob(meta[2]), newBlob: blob(meta[3])}
 		i++
-		switch st[0] {
-		case 'R':
-			if i+1 < len(f) {
-				i++
-				changed = append(changed, fmt.Sprintf("%s (renamed to %s)", path, f[i]))
-			}
-		case 'C':
-			i++ // a copy adds an entry; the one copied from is unchanged
-		case 'D':
-			changed = append(changed, path+" (deleted)")
-		case 'A':
-		default:
-			changed = append(changed, path+" (changed)")
+		ch.path = f[i]
+		if (ch.status == 'R' || ch.status == 'C') && i+1 < len(f) {
+			i++
+			ch.old, ch.path = ch.path, f[i]
 		}
+		chs = append(chs, ch)
 	}
-	return changed, nil
+	return chs, nil
 }
 
-// entryChangesIn lists, for the hold reason, every existing intent entry the commits change.
-func entryChangesIn(root string, cs []gitCommit) ([]string, error) {
-	var problems []string
-	for _, c := range cs {
-		ch, err := intentEntryChanges(root, c)
+// entryProblemsIn lists, for the hold reason, what a worker's commits do in the intent log
+// that no commit may (R-5PVE): change, delete or rename an existing entry, or add one the hub
+// didn't write (wrote and sums as hubWroteEntries gives them). It goes by what the commits do
+// together, oldest first: an entry a later commit puts back as it was, or an entry added and
+// taken out again, isn't a problem, so a worker can undo what was held in a new commit. Each
+// problem names the last of the commits that touched the entry.
+func entryProblemsIn(root string, cs []gitCommit, wrote map[string]bool, sums map[string]string) ([]string, error) {
+	type entry struct {
+		orig, cur string // blob before the commits ("" if absent), and after the last one so far
+		renamed   string // where a rename took it
+		from      string // what a rename brought here from
+		last      int    // the last commit that touched it
+	}
+	entries := map[string]*entry{}
+	var order []string
+	touch := func(path, before string, ci int) *entry {
+		e := entries[path]
+		if e == nil {
+			e = &entry{orig: before}
+			entries[path] = e
+			order = append(order, path)
+		}
+		e.last = ci
+		return e
+	}
+	for ci, c := range cs {
+		chs, err := intentLogDiff(root, c)
 		if err != nil {
 			return nil, err
 		}
-		if len(ch) > 0 {
-			problems = append(problems, fmt.Sprintf("commit %s changes intent entry %s", c.short(), strings.Join(ch, ", ")))
+		for _, ch := range chs {
+			switch ch.status {
+			case 'R':
+				e := touch(ch.old, ch.oldBlob, ci)
+				e.cur, e.renamed = "", ch.path
+				n := touch(ch.path, "", ci)
+				n.cur, n.from = ch.newBlob, ch.old
+			case 'C', 'A':
+				touch(ch.path, "", ci).cur = ch.newBlob
+			case 'D':
+				e := touch(ch.path, ch.oldBlob, ci)
+				e.cur, e.renamed = "", ""
+			default: // M or T
+				touch(ch.path, ch.oldBlob, ci).cur = ch.newBlob
+			}
 		}
 	}
-	return problems, nil
+	prefix := repoPrefix(root)
+	byCommit := make([][]string, len(cs))
+	var added []string
+	for _, path := range order {
+		e := entries[path]
+		switch {
+		case e.orig == e.cur:
+			// unchanged by the commits together
+		case e.orig != "" && e.cur == "" && e.renamed != "":
+			byCommit[e.last] = append(byCommit[e.last], fmt.Sprintf("%s (renamed to %s)", path, e.renamed))
+		case e.orig != "" && e.cur == "":
+			byCommit[e.last] = append(byCommit[e.last], path+" (deleted)")
+		case e.orig != "":
+			byCommit[e.last] = append(byCommit[e.last], path+" (changed)")
+		case e.from != "" && entries[e.from].orig != "" && entries[e.from].renamed == path:
+			// an existing entry renamed here: the rename is its problem, listed under it
+		default: // added
+			rel := strings.TrimPrefix(path, prefix)
+			if !wrote[rel] {
+				added = append(added, fmt.Sprintf("commit %s adds intent entry %s, which the hub didn't write", cs[e.last].short(), path))
+				continue
+			}
+			if want := sums[rel]; want != "" {
+				data, err := git(root, "cat-file", "blob", e.cur)
+				if err != nil {
+					return nil, err
+				}
+				if s := sha256.Sum256([]byte(data)); hex.EncodeToString(s[:]) != want {
+					added = append(added, fmt.Sprintf("commit %s adds intent entry %s changed from what imgr capture wrote", cs[e.last].short(), path))
+				}
+			}
+		}
+	}
+	var problems []string
+	for ci, ch := range byCommit {
+		if len(ch) > 0 {
+			problems = append(problems, fmt.Sprintf("commit %s changes intent entry %s", cs[ci].short(), strings.Join(ch, ", ")))
+		}
+	}
+	return append(problems, added...), nil
 }
 
-// entryHold is the hold reason for a worker commit that changed intent entries.
+// entryHold is the hold reason for a worker commit that changed intent entries, or added one
+// the hub didn't write.
 func entryHold(problems []string) string {
-	return strings.Join(problems, "; ") + ". A committed intent entry is never edited, deleted or renamed (R-5PVE). " +
-		"Its files stay reserved. Reply to say how to go on (the worker can put the entry back in a new commit), or stop the item."
+	return strings.Join(problems, "; ") + ". A committed intent entry is never edited, deleted or renamed, and only the hub adds one: " +
+		"when it records the owner's words through the kit, or when the steward captures them (R-5PVE). " +
+		"Its files stay reserved. Reply to say how to go on (the worker can put an entry back as it was, or take out one it added, in a new commit), or stop the item."
 }
