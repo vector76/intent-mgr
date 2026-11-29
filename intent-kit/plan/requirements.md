@@ -320,6 +320,14 @@ what workers send up, built without stopping for the owner's questions.
   reason. Beside the approve button, a proposed item's page says to ask the steward in
   the chat to change the goal or checks. (I-2AGK)
   *Status: built (audit AU-1).*
+- **R-SP29** (target) Near the top of a work item's page, a progress line shows the whole
+  process as a row of dots (proposed, approved, files checked, work, review, audit with
+  its fix turn, commit, done) and where the item is: steps passed, the current one, and
+  any pause at that step (waiting, blocked, parked, held) with its reason, marked by
+  whether it carries on by itself or needs the owner. Steps the item's project or kind
+  skips (no commit turn when committing by hand) are left out, and an item that ended
+  failed, stopped or dropped shows where it ended. The inbox doesn't show it. (I-VYT7)
+  *Status: not built.*
 - **R-8T7F** (target) The inbox may show a shortened question or hold reason at first,
   so long ones don't flood the page, but the owner can expand each to its full text,
   with Markdown rendered, before answering. (I-GEZ7)

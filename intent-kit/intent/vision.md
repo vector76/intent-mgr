@@ -406,6 +406,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   item's history records each revision. A proposed item that isn't wanted can be
   dropped, from the UI or by the steward with a reason. The item page says, beside the
   approve button, that changes are asked for in the chat. (I-2AGK)
+  Near the top of an item's page, a progress line shows where the item is in the whole
+  process, like a delivery tracker: proposed, approved, files checked, work, review, audit,
+  commit, done, with a pause or an ending shown at the step it happened. It stays off the
+  inbox, where it would be clutter. (I-VYT7)
 - **The steward.** The owner talks to a top-level chat agent, the steward. (I-5DAC) It runs
   on Opus by default, changeable in settings like the worker model. It edits the vision,
   requirements and decisions directly and commits them, and never edits the owner's
