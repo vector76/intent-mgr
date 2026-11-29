@@ -17,6 +17,22 @@
   var a = null;
   try { a = localStorage.getItem("imgr-show-archived"); } catch (e) {}
   if (a === "1") document.documentElement.setAttribute("data-show-archived", "");
+  // The split between the halves (R-3B5K): where the owner last dragged the divider, kept in this
+  // browser (localStorage "imgr-split" = the left half's share of the width, in percent; absent
+  // means half and half).
+  var s = null;
+  try { s = parseFloat(localStorage.getItem("imgr-split")); } catch (e) {}
+  if (s > 0 && s < 100) document.documentElement.style.setProperty("--split", s + "%");
+  // Which half a narrow window shows (R-3B5K): "left" (the steward) or "right" (the other pages),
+  // kept for this browser tab with the address it was chosen at (sessionStorage "imgr-pane" =
+  // "left /digest", say), so a reload shows the same half. At any other address (a tab opened from
+  // this one, which may inherit its sessionStorage, or one not chosen yet), it is the steward on
+  // Inbox & work and on a chat's address, and the page the address names otherwise.
+  var p = null, l = location.pathname, here = l + location.search;
+  try { p = (sessionStorage.getItem("imgr-pane") || "").split(" "); } catch (e) {}
+  p = p && p.length === 2 && p[1] === here && (p[0] === "left" || p[0] === "right") ? p[0]
+    : (l === "/" || l === "/chat" || l.indexOf("/chat/") === 0) ? "left" : "right";
+  document.documentElement.setAttribute("data-pane", p);
 })();
 </script>
 <style>
@@ -141,28 +157,45 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .bot .pop .meta { margin-top:6px; }
 /* Two halves (R-3B5K): the steward chat on the left, always there, and on the right the page chosen by
    the tabs above it. On a window wide enough for both, each half has its own scroll bar and the page
-   itself doesn't scroll; on a narrow one they are stacked and the page scrolls as before. */
+   itself doesn't scroll, and the divider between them can be dragged (--split, the left half's share,
+   set by the script below; each half keeps at least --splitmin). On a narrow window only one half
+   shows: a Steward tab joins the tabs, which switch between the steward and the other pages
+   (data-pane on the root). The half not shown is hidden, not removed, so a draft in the chat and its
+   attached images stay. */
 .tabs { display:flex; gap:4px 18px; flex-wrap:wrap; padding:10px 20px 0; border-bottom:1px solid var(--line); background:var(--bg); }
 .tabs a { color:var(--muted); text-decoration:none; padding:0 2px 8px; border-bottom:2px solid transparent; margin-bottom:-1px; }
 .tabs a:hover { color:var(--fg); }
 .tabs a.on { color:var(--fg); border-bottom-color:var(--accent); }
+.tabs a.tab-steward { display:none; }
 #left { padding:0 20px; }
 #chatview { padding-top:8px; }
 #rightscroll { overflow-x:auto; }
 #rightscroll main { max-width:none; }
+#divider { display:none; }
 @media (min-width: 801px) {
   html, body { height:100%; }
   body { display:flex; flex-direction:column; overflow:hidden; }
   body > header { position:static; flex:none; }
-  .split { flex:1 1 auto; min-height:0; display:flex; }
-  #left, #right { flex:0 0 50%; min-width:0; }
-  #left { overflow-y:auto; border-right:1px solid var(--line); }
-  #right { display:flex; flex-direction:column; }
+  .split { --splitmin:320px; flex:1 1 auto; min-height:0; display:flex; }
+  #left { flex:0 0 clamp(var(--splitmin), var(--split, 50%), calc(100% - var(--splitmin) - 1px)); min-width:0; overflow-y:auto; }
+  #right { flex:1 1 0; min-width:0; display:flex; flex-direction:column; }
   .tabs { flex:none; }
   #rightscroll { flex:1 1 auto; min-height:0; overflow-y:auto; scroll-padding-top:8px; }
+  /* 9px wide to catch the mouse but 1px in the layout (the margins), drawn as a 1px line that takes
+     the accent colour while it's held. */
+  #divider { display:block; flex:none; width:9px; margin:0 -4px; position:relative; z-index:5; cursor:col-resize; touch-action:none; background:linear-gradient(to right, transparent 4px, var(--line) 4px, var(--line) 5px, transparent 5px); }
+  #divider:hover, #divider:focus-visible, #divider.dragging { outline:none; background:linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 6px, transparent 6px); }
+  body.dragging { cursor:col-resize; user-select:none; }
 }
 @media (max-width: 800px) {
-  #left { border-bottom:1px solid var(--line); }
+  /* The tabs come first and stay under the header; the right half's box gives way to its parts. */
+  .split { display:flex; flex-direction:column; }
+  #right { display:contents; }
+  .tabs { order:-1; position:sticky; top:var(--navh, 52px); z-index:9; }
+  .tabs a.tab-steward { display:inline; }
+  :root[data-pane=left] #rightscroll, :root[data-pane=right] #left { display:none; }
+  :root[data-pane=left] .tabs a.on { color:var(--muted); border-bottom-color:transparent; }
+  :root[data-pane=left] .tabs a.tab-steward { color:var(--fg); border-bottom-color:var(--accent); }
 }
 </style>
 {{template "chatstyle" .}}
@@ -181,6 +214,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <section id="left" aria-label="Steward chat" data-chat="{{with .ChatProject}}{{.Name}}{{if $.ChatPast}}/{{$.ChatCur.ID}}{{end}}{{end}}">
 {{template "chatpane" .}}
 </section>
+<div id="divider" role="separator" aria-orientation="vertical" aria-label="Drag to change the split between the steward and the right panel" aria-controls="left" tabindex="0" title="Drag to change the split; double-click to split evenly"></div>
 <section id="right">
 <nav class="tabs" id="tabs" aria-label="Right panel">{{template "tabs" .}}</nav>
 <div id="rightscroll">
@@ -190,7 +224,8 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 {{template "quotanote" .}}
 {{end}}
 
-{{define "tabs"}}<a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
+{{define "tabs"}}<a href="/chat" class="tab-steward" data-pane="left">Steward</a>
+<a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
 <a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if or (eq .Active "projects") (eq .Active "storage")}}on{{end}}">Projects &amp; settings</a>{{end}}
 
@@ -210,6 +245,77 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   function set() { document.documentElement.style.setProperty("--navh", h.offsetHeight + "px"); }
   set();
   if (window.ResizeObserver) new ResizeObserver(set).observe(h); else window.addEventListener("resize", set);
+})();
+</script>
+<script>
+// The divider between the halves (R-3B5K). Dragging it (or the arrow keys, once it has the focus)
+// sets the left half's share of the width; the CSS keeps each half at least --splitmin wide however
+// far it goes, and as the window changes size. The share is kept in this browser
+// (localStorage "imgr-split", read by the head script); a double-click splits evenly again.
+(function () {
+  var d = document.getElementById("divider"), split = document.querySelector(".split"), left = document.getElementById("left");
+  if (!d || !split || !left) return;
+  var root = document.documentElement;
+  function minPx() { return parseFloat(getComputedStyle(split).getPropertyValue("--splitmin")) || 320; }
+  function clampPct(pct) {
+    var w = split.clientWidth, m = minPx();
+    if (w <= 0) return 50;
+    var lo = Math.min(50, 100 * m / w), hi = Math.max(50, 100 - 100 * m / w);
+    return Math.max(lo, Math.min(hi, pct));
+  }
+  function aria() {
+    var w = split.clientWidth;
+    var pct = w > 0 ? Math.round(100 * left.getBoundingClientRect().width / w) : 50;
+    d.setAttribute("aria-valuenow", String(pct));
+    d.setAttribute("aria-valuemin", "0");
+    d.setAttribute("aria-valuemax", "100");
+  }
+  function set(pct, keep) {
+    if (pct === null) { root.style.removeProperty("--split"); }
+    else { pct = Math.round(clampPct(pct) * 10) / 10; root.style.setProperty("--split", pct + "%"); }
+    if (keep) { try { if (pct === null) localStorage.removeItem("imgr-split"); else localStorage.setItem("imgr-split", String(pct)); } catch (e) {} }
+    aria();
+  }
+  var dragging = false;
+  function at(x) { var r = split.getBoundingClientRect(); return 100 * (x - r.left) / r.width; }
+  d.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dragging = true;
+    d.setPointerCapture(e.pointerId);
+    d.classList.add("dragging"); document.body.classList.add("dragging");
+  });
+  d.addEventListener("pointermove", function (e) { if (dragging) set(at(e.clientX), false); });
+  function end(e) {
+    if (!dragging) return;
+    dragging = false;
+    d.classList.remove("dragging"); document.body.classList.remove("dragging");
+    var v = parseFloat(root.style.getPropertyValue("--split"));
+    if (v > 0) set(v, true);
+  }
+  d.addEventListener("pointerup", end);
+  d.addEventListener("pointercancel", end);
+  d.addEventListener("lostpointercapture", end);
+  d.addEventListener("dblclick", function () { set(null, true); });
+  d.addEventListener("keydown", function (e) {
+    var cur = 100 * left.getBoundingClientRect().width / (split.clientWidth || 1), step = e.shiftKey ? 10 : 2;
+    if (e.key === "ArrowLeft") set(cur - step, true);
+    else if (e.key === "ArrowRight") set(cur + step, true);
+    else if (e.key === "Home") set(0, true);
+    else if (e.key === "End") set(100, true);
+    else if (e.key === "Enter") set(null, true);
+    else return;
+    e.preventDefault();
+  });
+  // Other open tabs of the hub follow a new split.
+  window.addEventListener("storage", function (e) {
+    if (e.key !== "imgr-split" && e.key !== null) return;
+    var v = parseFloat(e.newValue);
+    if (v > 0 && v < 100) root.style.setProperty("--split", v + "%"); else root.style.removeProperty("--split");
+    aria();
+  });
+  window.addEventListener("resize", aria);
+  aria();
 })();
 </script>
 <script>
@@ -369,6 +475,19 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   var left = document.getElementById("left"), right = document.getElementById("right"), rs = document.getElementById("rightscroll");
   if (!left || !right) return;
   function chatSel() { return left.getAttribute("data-chat") || ""; }
+  // Which half a narrow window shows (the head script set it at first). Only CSS reads it, so in a
+  // wide window, where both halves show, it changes nothing that can be seen.
+  // keepPane notes it with the address, after each change of either (see the head script).
+  function keepPane() {
+    try { sessionStorage.setItem("imgr-pane", document.documentElement.getAttribute("data-pane") + " " + location.pathname + location.search); } catch (e) {}
+  }
+  function setPane(p) {
+    if (document.documentElement.getAttribute("data-pane") === p) return;
+    document.documentElement.setAttribute("data-pane", p);
+    keepPane();
+    // The chat opens at its newest messages, a page at its top.
+    if (p === "left") { toBottom(); window.scrollTo(0, document.documentElement.scrollHeight); } else window.scrollTo(0, 0);
+  }
   function remember() {
     if (chatSel()) document.cookie = "imgr_chat=" + encodeURIComponent(chatSel()) + "; path=/; max-age=31536000; samesite=strict";
   }
@@ -417,6 +536,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       if (location.pathname === "/chat" || location.pathname.indexOf("/chat/") === 0) {
         history.replaceState(history.state, "", "/" + location.hash);
         shown = "/";
+        keepPane();
       }
       toBottom();
     }
@@ -479,6 +599,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       history.pushState({}, "", u.pathname + u.search + u.hash);
     }
     shown = u.pathname + u.search;
+    keepPane();
     window.onRefreshed = null;
     document.getElementById("stale").style.display = "none";
     if (ok && doc.getElementById("main")) {
@@ -505,10 +626,13 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     if (!a || a.target || a.hasAttribute("download")) return;
+    // The Steward tab of a narrow window shows the left half, as it is.
+    if (a.getAttribute("data-pane") === "left") { e.preventDefault(); setPane("left"); return; }
     var u = new URL(a.href, location.href);
     if (u.origin !== location.origin) return;
-    if (isChat(u.pathname)) { e.preventDefault(); loadLeft(u.pathname); return; }
+    if (isChat(u.pathname)) { e.preventDefault(); setPane("left"); loadLeft(u.pathname); return; }
     if (!isRight(u.pathname)) return;
+    setPane("right");
     if (u.pathname + u.search === shown && u.hash) return; // an anchor on the page shown: the browser scrolls to it
     e.preventDefault();
     loadRight(u.href, "push");

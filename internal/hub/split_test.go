@@ -80,8 +80,15 @@ func TestSplitLayout(t *testing.T) {
 		if !strings.Contains(right, want) {
 			t.Errorf("%s: the right half lacks %q", path, want)
 		}
-		if strings.Contains(page, `<a href="/chat" class=`) {
+		if strings.Contains(page[:strings.Index(page, `<div class="split">`)], `<a href="/chat"`) {
 			t.Errorf("%s: the header still has a Steward tab", path)
+		}
+		// The divider between the halves (W-8EW3), and the Steward tab a narrow window shows.
+		if !strings.Contains(left, `<div id="divider" role="separator"`) {
+			t.Errorf("%s: no divider between the halves", path)
+		}
+		if !strings.Contains(right, `<a href="/chat" class="tab-steward" data-pane="left">Steward</a>`) {
+			t.Errorf("%s: no Steward tab for a narrow window", path)
 		}
 		if !strings.Contains(page, `id="guard-lock"`) || !strings.Contains(page, `id="bot"`) || !strings.Contains(page, `data-theme-choice="dark"`) {
 			t.Errorf("%s: a header icon is missing", path)
@@ -138,5 +145,27 @@ func TestSplitPastChat(t *testing.T) {
 	}
 	if right := rightOf(t, page); !strings.Contains(right, `href="/projects" class="on"`) || !strings.Contains(right, "Add a project") {
 		t.Errorf("the right half isn't Projects & settings")
+	}
+}
+
+// The split's limits (W-8EW3): without a remembered split the halves are even, the divider can't
+// make either half narrower than --splitmin, and a narrow window hides one half, not stacks them.
+func TestSplitDividerAndNarrowTabs(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	th.must("POST", "/v1/projects", map[string]any{"path": makeProject(t, true), "name": "notes"})
+	_, page := th.pageWith("/", nil)
+	for _, want := range []string{
+		`--splitmin:320px`,
+		`clamp(var(--splitmin), var(--split, 50%), calc(100% - var(--splitmin) - 1px))`,
+		`localStorage.getItem("imgr-split")`,
+		`:root[data-pane=left] #rightscroll, :root[data-pane=right] #left { display:none; }`,
+		`sessionStorage.setItem("imgr-pane", document.documentElement.getAttribute("data-pane") + " " + location.pathname + location.search)`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, `style="--split`) {
+		t.Errorf("the server sets a split; a fresh browser should start even")
 	}
 }
