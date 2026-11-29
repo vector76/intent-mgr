@@ -64,7 +64,7 @@ pre, .text { white-space:pre-wrap; word-wrap:break-word; font:inherit; margin:6p
 .md ul, .md ol { padding-left:22px; }
 .md pre.code { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
 code, .mono { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
-textarea, input[type=text], select { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+textarea, input[type=text], input[type=date], select { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
 textarea { min-height:80px; }
 button { font:inherit; padding:5px 12px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
 button.primary { background:var(--accent); border-color:var(--accent); color:var(--onaccent); }
@@ -104,7 +104,9 @@ details summary { cursor:pointer; color:var(--muted); }
 .expand.open > .full { display:block; }
 .st.archived { background:var(--line); color:var(--muted); }
 tr.archived { display:none; }
-:root[data-show-archived] tr.archived { display:table-row; opacity:.75; }
+/* Archived rows are set apart by muted text, not by fading the row: opacity would blend every colour
+   in it toward the page and drop its text and badges below a readable contrast (R-FQ25). */
+:root[data-show-archived] tr.archived { display:table-row; color:var(--muted); }
 :root[data-show-archived] .no-archived-shown { display:none; }
 label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .theme { margin-left:auto; display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; align-self:center; }
