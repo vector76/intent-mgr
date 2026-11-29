@@ -187,7 +187,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   vertically with small gaps, like stacked flat boxes, in a medium-dark green, drawn so
   each layer's colour can be set on its own; which colours show which status is not
   settled yet, and until it is the icon stays plain green. (I-HSJ5)
-  *Status: not built.*
+  *Status: built by W-FABV (audit AU-36) as `imgr tray`. The tray menu also has a Status item.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
   decisions and history, a set time after it ends, unless decisions made in it still
@@ -269,7 +269,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   way, or on files a live item holds, isn't in the inbox, and neither is one held back
   only by the owner's stop on new runs or by the quota throttle; they show on the work
   list as before. (I-CDHZ, I-XEWB)
-  *Status: not built.*
+  *Status: built by W-7G49 (audit AU-31).*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
@@ -370,9 +370,10 @@ what workers send up, built without stopping for the owner's questions.
   sessions, so that commands real work uses aren't blocked; it is a backstop to auto
   mode. (I-JP7D) It is kept for harnesses or models without auto mode, and is off unless
   the owner turns it on (R-5YFH). (I-6PKP)
-  *Status: partly built: about 190 of DCG's own block cases are let through (D-9H1N,
-  provisional), and it blocks so many harmless commands that it has been switched off; it
-  isn't yet tuned against recorded sessions.*
+  *Status: built and tuned against the recorded sessions (W-N438, E-6CZB, D-QECN
+  provisional): about 1.4% of the commands that ran are still denied, each listed in
+  E-6CZB. About 190 of DCG's own block cases are let through (D-9H1N, provisional), and
+  26 more since the tuning (E-6CZB). It is off by default (R-5YFH).*
 - **R-ANHM** (hard) While the guard is on, it fails closed: a command it can't analyze, or
   an error of its own, blocks the command. (I-DYV8, I-5DAC; on only by choice, I-6PKP)
   *Status: partly built: while the guard is on, no run starts without it (guardhook.go); while
