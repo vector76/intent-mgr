@@ -15,17 +15,25 @@
 </div>
 <script>
 (function () {
-  // While the run is live, fetch its new lines every two seconds. This runs again each time a run
-  // is opened in the right half (layout.html), so one timer at most: the last run opened's.
-  if (window.imgrRunTimer) clearInterval(window.imgrRunTimer);
-  var timer = window.imgrRunTimer = setInterval(function () {
+  // While the run is live, its new lines are fetched each time the hub's event stream says its
+  // log grew (layout.html, events.go). This runs again each time a run is opened in the right
+  // half; the hook is the last run opened's.
+  var fetching = false, more = false;
+  function fetchLines() {
     var info = document.getElementById("runinfo");
-    if (!info || !info.dataset.live) { clearInterval(timer); return; }
-    if (document.hidden) return;
+    if (!info || !info.dataset.live) return;
+    if (fetching) { more = true; return; }
+    fetching = true;
     fetch("/ui/runs/" + info.dataset.run + "/lines?from=" + info.dataset.next, {cache: "no-store"})
       .then(function (r) { return r.json(); }).then(function (d) { if (document.getElementById("runinfo") !== info) return; add(d.lines || []); info.dataset.next = d.next; if (d.ended) info.dataset.live = ""; })
-      .catch(function () {});
-  }, 2000);
+      .catch(function () {})
+      .finally(function () { fetching = false; if (more) { more = false; fetchLines(); } });
+  }
+  window.imgrPage = window.imgrPage || {};
+  window.imgrPage.onRuns = function (ids) {
+    var info = document.getElementById("runinfo");
+    if (info && (!ids || ids.indexOf(info.dataset.run) >= 0)) fetchLines();
+  };
   function add(lines) {
     var log = document.getElementById("log");
     lines.forEach(function (l) {

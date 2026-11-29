@@ -4,7 +4,7 @@
 <div class="meta">Project {{.ProjectName}}{{if .Worker}} · worker <span class="mono">{{.Worker}}</span>{{end}}{{if .Cites}} · cites {{range $i, $c := .Cites}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}</div>
 {{if .ProposedBy}}<div class="meta">Proposed by the {{.ProposedBy}}.</div>{{end}}
 {{range .Flags}}<div class="flash err">Flagged by the steward: {{.}}</div>{{end}}
-{{if .HoldReason}}<div class="card held">{{holdText .Item}}
+{{if .HoldReason}}<div class="card held" data-part="held">{{holdText .Item}}
   <form method="post" action="/ui/items/{{.ID}}/reply">
     <input type="hidden" name="back" value="/items/{{.ID}}">
     <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
@@ -60,7 +60,7 @@
 {{end}}
 
 {{if .ItemQuestions}}<h2>Questions</h2>
-{{range .ItemQuestions}}<div class="card ask"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div>{{if .Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Restated}}</div>{{end}}
+{{range .ItemQuestions}}<div class="card ask" data-part="q-{{.ID}}"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div>{{if .Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Restated}}</div>{{end}}
 {{if .MergedInto}}<div class="meta">Merged into {{.MergedInto}}; its answer comes here too.</div>{{end}}
 <div class="md">{{md .Text}}</div>
 {{if .IntentID}}<div class="text"><b>Answer</b> ({{.IntentID}}): {{.Answer}}</div>
@@ -71,7 +71,7 @@
 </div>{{end}}{{end}}
 
 {{if .ItemDecisions}}<h2>Decisions made on your behalf</h2>
-{{range .ItemDecisions}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="md">{{md .Text}}</div>
+{{range .ItemDecisions}}<div class="card" data-part="d-{{.ID}}"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="md">{{md .Text}}</div>
 {{if .OwnerText}}<div class="text"><b>You said instead</b> ({{.IntentID}}): {{.OwnerText}}</div>{{end}}
 {{if eq .Status "unconfirmed"}}<a href="/digest">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
 

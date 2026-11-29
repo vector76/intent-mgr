@@ -44,7 +44,9 @@ type Hub struct {
 	st            *State
 	ownerToken    string
 	url           string
-	version       int64 // goes up on every change; open pages poll it
+	version       int64    // goes up on every change; open pages hear of it over /v1/events (events.go)
+	boot          string   // this start of the hub, so a page's stream can tell the hub restarted
+	events        eventHub // the open event streams (events.go)
 	wake          chan struct{}
 	procs         map[string]*proc // run ID -> live process
 	wg            sync.WaitGroup
@@ -92,7 +94,7 @@ func New(cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	h := &Hub{cfg: cfg, wake: make(chan struct{}, 1), quotaWake: make(chan struct{}, 1), procs: map[string]*proc{},
-		quit: make(chan struct{}), statePath: dataPath(cfg.Dir, "state.json")}
+		quit: make(chan struct{}), statePath: dataPath(cfg.Dir, "state.json"), boot: newBootID()}
 	st, err := loadState(h.statePath)
 	if err != nil {
 		return nil, err
@@ -163,6 +165,7 @@ func (h *Hub) changed() {
 		fmt.Fprintln(os.Stderr, "imgr serve: saving state:", err)
 	}
 	h.version++
+	h.events.notify()
 }
 
 func (h *Hub) poke() {

@@ -3,7 +3,7 @@
 <p class="meta">Small choices workers made without asking. Confirm them, or overturn one by saying what you want instead; your words are recorded as intent and the worker is told when it next resumes.</p>
 {{if not .Digest}}<p class="meta">No decisions wait to be confirmed.</p>{{end}}
 {{range .Digest}}
-<div class="card">
+<div class="card" data-part="d-{{.D.ID}}">
   <div class="meta">{{.D.ID}} by {{.D.Worker}} on <a href="/items/{{.D.Item}}">{{.D.Item}}</a> ({{.Title}}), {{when .D.At}}</div>
   <div class="md">{{md .D.Text}}</div>
   <form method="post" action="/ui/decisions/{{.D.ID}}/confirm" class="row">

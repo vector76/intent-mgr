@@ -3,7 +3,7 @@
 {{if not (or .Questions .Held .Proposed .Blocked .Deadlocks .Waiting .StopWaiting .QuotaWaiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
 
 {{range .Questions}}
-<div class="card ask">
+<div class="card ask" data-part="q-{{.Q.ID}}">
   <div class="meta">{{.Q.ID}} from {{.Q.Worker}} on <a href="/items/{{.Q.Item}}">{{.Q.Item}}</a> ({{.Title}}), {{when .Q.AskedAt}}</div>
   {{if .Q.Restated}}<div class="meta">The steward's restatement:</div>{{expand (print "restated-" .Q.ID) .Q.Restated}}<div class="meta">The worker's own words:</div>{{expand (print "q-" .Q.ID) .Q.Text}}
   {{else}}{{expand (print "q-" .Q.ID) .Q.Text}}{{end}}
@@ -18,7 +18,7 @@
 {{end}}
 
 {{range .Held}}
-<div class="card held">
+<div class="card held" data-part="held-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is held</div>
   {{holdText .Item}}
   <form method="post" action="/ui/items/{{.ID}}/reply">
@@ -44,14 +44,14 @@
 {{end}}
 
 {{range .Blocked}}
-<div class="card held">
+<div class="card held" data-part="blocked-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is blocked</div>
   {{range .WaitsFor}}<div class="text">{{.Text}}.</div>{{end}}
 </div>
 {{end}}
 
 {{range .Waiting}}
-<div class="card">
+<div class="card" data-part="waiting-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
   <div class="text">It {{.StartWait}}. It starts on its own when that work has ended.</div>
   {{if .NotBlocking}}<div class="meta">{{.NotBlocking}}</div>{{end}}
@@ -59,21 +59,21 @@
 {{end}}
 
 {{range .StopWaiting}}
-<div class="card">
+<div class="card" data-part="stopwait-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
   <div class="text">It waits because {{.StopWait}}. It starts on its own once you turn the stop off (🛑 at the top right).</div>
 </div>
 {{end}}
 
 {{range .QuotaWaiting}}
-<div class="card">
+<div class="card" data-part="quotawait-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
   <div class="text">It waits because {{.QuotaWait}}. It starts on its own once the usage dashboard allows slack release.</div>
 </div>
 {{end}}
 
 {{range .Proposed}}
-<div class="card">
+<div class="card" data-part="proposed-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
   <pre>{{.Checks}}</pre>
   <form method="post" action="/ui/items/{{.ID}}/approve" class="row">
@@ -83,7 +83,7 @@
 {{end}}
 
 {{range .Uncommitted}}
-<div class="card">
+<div class="card" data-part="uncommitted-{{.Project}}">
   {{if .Task}}<div class="meta">Project {{.Project}}: commit task <a href="/items/{{.Task}}">{{.Task}}</a> is committing done work items together.</div>
   {{if .Items}}<div class="text">Also done but not committed: {{range $i, $id := .Items}}{{if $i}}, {{end}}<a href="/items/{{$id}}">{{$id}}</a>{{end}}. They can be committed once that task has ended.</div>{{end}}
   {{else}}<div class="meta">Project {{.Project}} commits by hand: {{len .Items}} done work item(s) not committed</div>
@@ -101,7 +101,7 @@
 <h2>Work items</h2>
 {{if .Board}}
 <div class="row">
-  <label style="margin:0"><input type="checkbox" id="show-archived"> Show archived{{if .ArchivedCount}} ({{.ArchivedCount}}){{end}}</label>
+  <label style="margin:0"><input type="checkbox" id="show-archived" data-kept> Show archived{{if .ArchivedCount}} ({{.ArchivedCount}}){{end}}</label>
   {{if .EndedUnarchived}}<form method="post" action="/ui/archive-ended" class="inline" onsubmit="return confirm('Archive all {{.EndedUnarchived}} ended work item(s) and audit(s)?')">
     <input type="hidden" name="back" value="/"><button>Archive all ended ({{.EndedUnarchived}})</button></form>{{end}}
   <span class="meta">Archiving only hides an ended item or audit here: archived or not, it is deleted from the hub {{.RetainDays}} days after it ends.</span>
@@ -109,7 +109,7 @@
 <table>
 <tr><th>Item</th><th>Status</th><th>Title</th>{{if gt (len .Projects) 1}}<th>Project</th>{{end}}<th>Worker</th><th></th></tr>
 {{range .Board}}{{with .Item}}
-<tr{{if .ArchivedAt}} class="archived"{{end}}><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{with .AuditGoing}} <span class="st {{if eq .State "queued"}}waiting{{else}}running{{end}}" title="The item's audit, a read-only run before its commit">audit {{.ID}} {{.State}}</span>{{end}}{{if .StopWait}} <span class="st waiting" title="It waits because {{.StopWait}}">hub stopped</span>{{end}}{{if .QuotaWait}} <span class="st waiting" title="It waits because {{.QuotaWait}}">no slack release</span>{{end}}{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
+<tr{{if .ArchivedAt}} class="archived"{{end}} data-part="row-{{.ID}}"><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{with .AuditGoing}} <span class="st {{if eq .State "queued"}}waiting{{else}}running{{end}}" title="The item's audit, a read-only run before its commit">audit {{.ID}} {{.State}}</span>{{end}}{{if .StopWait}} <span class="st waiting" title="It waits because {{.StopWait}}">hub stopped</span>{{end}}{{if .QuotaWait}} <span class="st waiting" title="It waits because {{.QuotaWait}}">no slack release</span>{{end}}{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
 <td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}
 {{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td>{{if gt (len $.Projects) 1}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">{{.Worker}}</td>
 <td class="row-action">{{if .ArchivedAt}}<form method="post" action="/ui/items/{{.ID}}/unarchive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Unarchive</button></form>

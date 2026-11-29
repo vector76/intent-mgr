@@ -280,12 +280,14 @@ func (h *Hub) quotaPoller() {
 		}
 		after := h.quotaView()
 		// The pages' main part shows which items wait and whether the dashboard is there; the
-		// header's icon (🪫 or 🔋) follows the poll of /ui/version on its own. The windows'
-		// amounts in the reason move on nearly every reading, so they alone don't refresh the
-		// pages: the tooltip, which the pages' poll keeps current, follows them, and a page shows
-		// them as of its last refresh.
+		// header's icon (🪫 or 🔋) follows the event stream on its own (events.go: each stream
+		// checks the header's state every few seconds and sends an event when it differs). The
+		// windows' amounts in the reason move on nearly every reading, so they alone don't
+		// refresh the pages: the tooltip, which those events keep current, follows them, and a
+		// page shows them as of its last refresh.
 		if before.Throttled != after.Throttled || before.Unavailable != after.Unavailable {
 			h.version++
+			h.events.notify()
 		}
 		if wasHeld && !h.quotaHolds() {
 			h.poke()

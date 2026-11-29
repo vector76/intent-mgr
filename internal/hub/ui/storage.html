@@ -39,7 +39,7 @@ Ended work items are also deleted on their own, {{$.RetainDays}} days after they
   <table class="storage-list"><thead><tr><th></th><th>Entry</th><th>Project</th><th>What</th><th>Date</th><th>Size</th></tr></thead>
   <tbody>
   {{range .Entries}}<tr data-kind="{{.Kind}}" data-key="{{.Key}}" data-date="{{.Date}}" data-size="{{.Size}}" data-frees="{{.Frees}}" data-inuse="{{.InUse}}">
-    <td>{{if .InUse}}<input type="checkbox" disabled title="In use: {{.InUse}}">{{else}}<input type="checkbox" name="entry" value="{{.Key}}" data-hold>{{end}}</td>
+    <td>{{if .InUse}}<input type="checkbox" disabled title="In use: {{.InUse}}">{{else}}<input type="checkbox" name="entry" value="{{.Key}}">{{end}}</td>
     <td class="mono">{{if .Link}}<a href="{{.Link}}">{{.Key}}</a>{{else}}{{.Key}}{{end}}</td>
     <td>{{.Project}}</td>
     <td>{{.What}}{{if .InUse}} <span class="st">in use: {{.InUse}}</span>{{end}}</td>
@@ -53,8 +53,10 @@ Ended work items are also deleted on their own, {{$.RetainDays}} days after they
 {{end}}
 <script>
 // The storage view (storage.go, R-M5ZB). Sorting by date or size is kept in this browser
-// (localStorage "imgr-storage-sort") and put back after each live refresh. Before a purge is
-// sent, a confirmation says what will go and the space it frees; only then is yes sent.
+// (localStorage "imgr-storage-sort"); each live update's page is sorted the same way before it
+// is applied (layout.html), so no row moves, and boxes ticked for a purge stay as they are.
+// Before a purge is sent, a confirmation says what will go and the space it frees; only then is
+// yes sent.
 (function () {
   function size(n) {
     if (n >= 1073741824) return (n / 1073741824).toFixed(2) + " GB";
@@ -63,17 +65,23 @@ Ended work items are also deleted on their own, {{$.RetainDays}} days after they
     return n + " bytes";
   }
   function sortBy() { try { return localStorage.getItem("imgr-storage-sort") || "date"; } catch (e) { return "date"; } }
-  function applySort() {
+  // applySort sorts the lists in root (the page, or a page fetched for a live update), moving
+  // only the rows that are out of place.
+  function applySort(root) {
+    root = root || document;
     var by = sortBy();
-    var bs = document.querySelectorAll("[data-storage-sort]");
+    var bs = root.querySelectorAll("[data-storage-sort]");
     for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", bs[i].getAttribute("data-storage-sort") === by ? "true" : "false");
-    var tbs = document.querySelectorAll("table.storage-list tbody");
+    var tbs = root.querySelectorAll("table.storage-list tbody");
     for (var t = 0; t < tbs.length; t++) {
-      var rows = Array.prototype.slice.call(tbs[t].rows);
+      var rows = Array.prototype.slice.call(tbs[t].rows), was = rows.slice(), at = new Map();
+      was.forEach(function (r, j) { at.set(r, j); });
       rows.sort(function (a, b) {
-        if (by === "size") return Number(b.getAttribute("data-size")) - Number(a.getAttribute("data-size"));
-        return (b.getAttribute("data-date") || "").localeCompare(a.getAttribute("data-date") || "");
+        var d = by === "size" ? Number(b.getAttribute("data-size")) - Number(a.getAttribute("data-size"))
+          : (b.getAttribute("data-date") || "").localeCompare(a.getAttribute("data-date") || "");
+        return d || at.get(a) - at.get(b);
       });
+      if (rows.every(function (r, j) { return r === was[j]; })) continue;
       rows.forEach(function (r) { tbs[t].appendChild(r); });
     }
   }
@@ -120,7 +128,8 @@ Ended work items are also deleted on their own, {{$.RetainDays}} days after they
     }, true);
   }
   applySort();
-  window.onRefreshed = applySort;
+  window.imgrPage = window.imgrPage || {};
+  window.imgrPage.beforeMorph = applySort;
 })();
 </script>
 {{template "bottom" .}}

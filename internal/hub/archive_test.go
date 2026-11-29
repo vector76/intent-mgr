@@ -159,7 +159,7 @@ func TestArchiveHidesAndUnarchiveShows(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.uiPage("home")(rec, httptest.NewRequest("GET", "/", nil))
 	page := rec.Body.String()
-	mustHave(t, "home page", page, `<tr class="archived">`, `id="show-archived"`, "Show archived (1)",
+	mustHave(t, "home page", page, `<tr class="archived" data-part="row-`, `id="show-archived"`, "Show archived (1)",
 		`/ui/items/W-STOP/archive`, `/ui/items/W-DONE/unarchive`, "Archive all ended (2)", "deleted from the hub 90 days after it ends",
 		`localStorage.getItem("imgr-show-archived")`, "tr.archived { display:none; }")
 	if strings.Contains(page, "/ui/items/W-RUNS/archive") || strings.Contains(page, "/ui/items/W-HELD/archive") {

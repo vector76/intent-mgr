@@ -1,5 +1,6 @@
-{{/* The steward chat: the left half of every page (R-3B5K, layout.html). #chatview is replaced by
-   each live refresh; the forms under it aren't, so what is being typed and attached stays. */}}
+{{/* The steward chat: the left half of every page (R-3B5K, layout.html). Each live update changes
+   only what differs in #chatview; the forms under it aren't touched, so what is being typed and
+   attached stays. */}}
 {{define "chatstyle"}}<style>
 .msgimgs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px; }
 .msgimgs img { display:block; max-width:100%; max-height:320px; border-radius:6px; border:1px solid var(--line); background:var(--bg); }
@@ -93,8 +94,8 @@
 {{end}}
 {{define "chatscript"}}<script>
 // Images in the chat (R-A4XN). Attached images are kept here, outside the page's main part,
-// so the live refresh (which replaces that part) doesn't lose them; the strip under the box
-// is drawn again after each refresh. Listeners sit on the document for the same reason.
+// so a live update or moving to another chat (which replaces that part) doesn't lose them; the
+// strip under the box is drawn again after each. Listeners sit on the document for the same reason.
 (function () {
   var types = {"image/png": 1, "image/jpeg": 1, "image/gif": 1, "image/webp": 1};
   var images = []; // {file, url}

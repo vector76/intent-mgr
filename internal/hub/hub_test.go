@@ -739,7 +739,7 @@ func TestSettings(t *testing.T) {
 	}
 }
 
-func TestUIPolling(t *testing.T) {
+func TestUILive(t *testing.T) {
 	th := newTestHub(t, "noreport")
 	get := func(path string) map[string]any {
 		resp, err := http.Get(th.URL() + path)
@@ -773,8 +773,21 @@ func TestUIPolling(t *testing.T) {
 		}
 		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if strings.Contains(string(body), "EventSource") || strings.Contains(string(body), "template error") {
-			t.Errorf("%s still holds a stream open or failed to render", p)
+		// Live updates come over one event stream per browser, shared by its tabs (D-GQQK),
+		// never by asking the hub on a timer, and the "Updated. Show it" notice is gone (R-SK68).
+		b := string(body)
+		if strings.Contains(b, "template error") {
+			t.Errorf("%s failed to render", p)
+		}
+		for _, want := range []string{`new EventSource("/v1/events")`, `navigator.locks.request("imgr-events"`, `new BroadcastChannel("imgr-events")`, `<meta name="imgr-version"`} {
+			if !strings.Contains(b, want) {
+				t.Errorf("%s doesn't have %s", p, want)
+			}
+		}
+		for _, not := range []string{"setInterval", "/ui/version", "Show it", `id="stale"`} {
+			if strings.Contains(b, not) {
+				t.Errorf("%s still has %q", p, not)
+			}
 		}
 	}
 }

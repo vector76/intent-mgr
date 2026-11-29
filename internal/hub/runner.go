@@ -307,6 +307,7 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		logMu.Lock()
 		logf.Write(append(data, '\n'))
 		logMu.Unlock()
+		h.events.notifyRun(runID) // an open run page shows the new line (events.go)
 	}
 	var content any = message
 	sent := map[string]any{"_hub": "sent", "text": message}
@@ -365,6 +366,7 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		logMu.Lock()
 		logf.Write(append(append([]byte(nil), line...), '\n'))
 		logMu.Unlock()
+		h.events.notifyRun(runID)
 		var ev map[string]any
 		if json.Unmarshal(line, &ev) != nil {
 			continue

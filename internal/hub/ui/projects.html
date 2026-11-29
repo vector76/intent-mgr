@@ -2,7 +2,7 @@
 <h1>Projects</h1>
 {{if .Projects}}
 <table><tr><th>Name</th><th>Folder</th><th>Commit by hand</th><th>Commit per item</th><th>Global audit</th></tr>
-{{range .Projects}}<tr><td>{{.Name}}</td><td class="mono">{{.Path}}</td>
+{{range .Projects}}<tr data-part="proj-{{.Name}}"><td>{{.Name}}</td><td class="mono">{{.Path}}</td>
 <td>{{with index $.CommitTasks .Name}}{{if .Task}}<span class="st running">committing</span> commit task <a href="/items/{{.Task}}">{{.Task}}</a> is going
   <button class="small" disabled title="A commit task is already going for this project">Commit now</button>
   {{else}}<form method="post" action="/ui/projects/{{.Project}}/commit-done" class="inline">

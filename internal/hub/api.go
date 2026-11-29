@@ -299,6 +299,8 @@ func (h *Hub) Handler() http.Handler {
 		r := &Routes[i]
 		mux.HandleFunc(r.Method+" "+r.Path, func(w http.ResponseWriter, req *http.Request) { h.serveRoute(r, w, req) })
 	}
+	// The live-update stream (events.go): held open, so it isn't one of the routes above.
+	mux.HandleFunc("GET /v1/events", h.serveEvents)
 	mux.HandleFunc("GET /v1/openapi.json", func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(OpenAPI(h.url))
@@ -544,6 +546,15 @@ func OpenAPI(server string) map[string]any {
 		}
 		pi[strings.ToLower(r.Method)] = op
 	}
+	paths["/v1/events"] = map[string]any{"get": map[string]any{
+		"summary": "A server-sent-event stream that says when the hub's state changed (events.go). Each event, named change, " +
+			"carries boot (this start of the hub), version (goes up on every change), header (what the UI's header shows) and runs " +
+			"(the runs whose logs grew). The first event on every connection is the state as it is then. Needs no token: it says only that something changed.",
+		"operationId": "getEvents",
+		"tags":        []string{"owner"},
+		"security":    []any{},
+		"responses":   map[string]any{"200": map[string]any{"description": "the stream", "content": map[string]any{"text/event-stream": map[string]any{"schema": map[string]any{"type": "string"}}}}},
+	}}
 	return map[string]any{
 		"openapi": "3.0.3",
 		"info": map[string]any{"title": "Intent Manager hub", "version": "1",

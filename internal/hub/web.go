@@ -17,9 +17,10 @@ import (
 	"time"
 )
 
-// The UI: server-rendered pages on the same operations the API calls, with small live
-// updates by polling: a page asks every two seconds whether anything changed. A held-open
-// stream per page would use up the browser's six connections per site after a few tabs. It does only what the command line does (I-G4SX).
+// The UI: server-rendered pages on the same operations the API calls, with live updates over
+// the API's event stream (events.go), one per browser shared by its tabs, each update changing
+// only the part of the page it is about (layout.html, R-SK68). It does only what the command
+// line does (I-G4SX).
 
 //go:embed ui/*.html
 var uiFiles embed.FS
@@ -109,6 +110,7 @@ type uiDecision struct {
 
 type page struct {
 	Title, Msg, Err string
+	Version         string // "boot:version" of the hub's state the page shows, for its live updates (events.go)
 	Active          string
 	Questions       []uiQuestion
 	Held, Proposed  []uiItem
@@ -458,7 +460,7 @@ func (h *Hub) buildPage(name, id string) (*page, bool) {
 func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	p := &page{Title: "Intent Manager", DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
+	p := &page{Title: "Intent Manager", Version: fmt.Sprintf("%s:%d", h.boot, h.version), DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
 		MaxWorkers: h.maxWorkers(), ServeMaxWorkers: h.cfg.MaxWorkers,
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
 		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
@@ -750,21 +752,16 @@ func (h *Hub) fillChat(p *page, sel string) bool {
 	return true
 }
 
-// uiVersion tells a page whether anything changed since it last looked, and what is running
-// now for the header's robot (activity.go). Pages ask even while their refresh is paused for
-// typing, so the robot stays current.
+// uiVersion is the hub's state version and what every page's header shows, once: what the
+// event stream's events carry (events.go), with how many streams are open (one per browser,
+// D-GQQK). The pages don't ask for it; they hear it on the stream.
 func (h *Hub) uiVersion(w http.ResponseWriter, r *http.Request) {
-	h.mu.Lock()
-	v := h.version
-	a := h.activity(time.Now())
-	q := h.quotaView()
-	st := h.stopView()
-	warnMB := h.storageWarnMB()
-	h.mu.Unlock()
-	sw := storageWarnFor(h.dataTotal(), warnMB) // walked without the hub's lock, at most every few seconds
+	v, hdr := h.headerState()
+	hdr["version"] = v
+	hdr["boot"] = h.boot
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a, "quota": q, "stop": st, "storage": sw})
+	_ = json.NewEncoder(w).Encode(hdr)
 }
 
 // uiRunLines sends a run's readable lines from the index the page already has, and whether

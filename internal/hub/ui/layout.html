@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
+<meta name="imgr-version" content="{{.Version}}">
 <script>
 // Light, dark or follow the system: the owner's choice is kept in this browser
 // (localStorage "imgr-theme" = "light" or "dark"; absent means follow the system).
@@ -95,7 +96,7 @@ th { color:var(--muted); font-weight:500; font-size:13px; }
 .log .k { display:inline-block; min-width:110px; color:var(--muted); font-size:13px; }
 .log .k-said { color:var(--fg); }
 .log .k-refused, .log .k-error { color:var(--err); }
-#stale { display:none; position:fixed; bottom:12px; right:12px; background:var(--card); border:1px solid var(--line); padding:8px 12px; border-radius:8px; }
+.flash.notice { background:var(--card); border:1px solid var(--accent); color:var(--fg); }
 details summary { cursor:pointer; color:var(--muted); }
 /* A long text shortened at first, with "Show all" to expand it in place (R-8T7F, expand.go). */
 .expand { margin:6px 0; }
@@ -236,7 +237,6 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 </div>
 </section>
 </div>
-<div id="stale">Updated. <button type="button" class="small" id="stale-reload">Show it</button></div>
 {{template "chatscript" .}}
 <script>
 // Keep --navh equal to the navigation bar's height (it wraps onto more lines in a narrow
@@ -436,8 +436,8 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 </script>
 <script>
 // "Show all" and "Show less" on a shortened text (R-8T7F, expand.go). Which entries are expanded
-// is kept here, by each entry's key, and put back after each live refresh, so an expanded entry
-// stays expanded; the refresh doesn't run while a reply is being typed, so that isn't touched.
+// is kept here, by each entry's key, and put back after each live update, so an expanded entry
+// stays expanded.
 (function () {
   var open = {};
   function show(box, on) {
@@ -470,9 +470,11 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 // keeps its own. The chat's scroll position, the text being typed in it and its attached images
 // are left alone by both.
 //
-// Live updates: when the hub says something changed, refresh both halves. The left half's
-// messages (#chatview) are replaced but never its form, so they go on while the owner types;
-// the right half waits while something is typed in it (I-5JSM).
+// Live updates (R-SK68, D-GQQK, I-4R2J): the hub's event stream (/v1/events, events.go) says
+// when something changed; one tab of the browser holds it and passes each event to the others.
+// Then the page is fetched and only the parts that differ are changed in place (morph below):
+// the chat's messages on the left, never its form; on the right, a form the owner is using is
+// never replaced or moved, and gets a notice beside it if what it belongs to changed or went.
 (function () {
   var left = document.getElementById("left"), right = document.getElementById("right"), rs = document.getElementById("rightscroll");
   if (!left || !right) return;
@@ -509,8 +511,8 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   // The left half.
   function atBottom() { return left.scrollHeight - left.scrollTop - left.clientHeight < 40; }
   function toBottom() { left.scrollTop = left.scrollHeight; }
-  // applyLeft puts the left half of a fetched page in place. A refresh of the same chat replaces
-  // only its messages, keeping the scroll position (or following new messages when at the end)
+  // applyLeft puts the left half of a fetched page in place. A refresh of the same chat changes
+  // only what differs in its messages (morph below), keeping the scroll position (or following new messages when at the end)
   // and whether the list of past chats is open; moving to another chat replaces all of it, with
   // the text being typed carried over (the attached images stay with the chat's script).
   function applyLeft(doc, moved) {
@@ -521,10 +523,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       var v = document.getElementById("chatview"), nv = doc.getElementById("chatview");
       if (!v || !nv) return;
       var end = atBottom(), top = left.scrollTop;
-      var d = v.querySelector("details.chatlist"), open = d ? d.open : null;
-      v.innerHTML = nv.innerHTML;
-      d = v.querySelector("details.chatlist");
-      if (d && open !== null) d.open = open;
+      morphKids(v, nv); // whether the list of past chats is open is kept: morph leaves a details' open alone
       if (end) toBottom(); else left.scrollTop = top;
     } else {
       var t = document.getElementById("chattext"), text = t ? t.value : "";
@@ -570,10 +569,11 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     if (hash && hash.length > 1) { try { el = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (e) {} }
     if (el) el.scrollIntoView(); else rs.scrollTop = top || 0;
   }
+  // applyRight shows another page in the right half: the owner followed a link or sent a form.
   function applyRight(doc) {
     ["tabs", "main"].forEach(function (id) {
       var n = doc.getElementById(id), o = document.getElementById(id);
-      if (n && o) o.innerHTML = n.innerHTML;
+      if (n && o) { o.innerHTML = n.innerHTML; markSrc(o); }
     });
     sync();
   }
@@ -602,8 +602,8 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     }
     shown = u.pathname + u.search;
     keepPane();
-    window.onRefreshed = null;
-    document.getElementById("stale").style.display = "none";
+    window.imgrPage = {}; // the hooks of the page shown before (its script sets its own)
+    lastDoc = null;
     if (ok && doc.getElementById("main")) {
       applyRight(doc);
       if (doc.title) document.title = doc.title;
@@ -669,39 +669,234 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     });
   });
 
-  function typing() {
-    var el = document.activeElement;
-    // A focused checkbox or button isn't typing (its value is "on"), so ticking "Show archived" doesn't stop the refresh.
-    if (el && right.contains(el) && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "checkbox" && el.type !== "radio" && el.type !== "submit" && el.type !== "hidden")) && el.value) return true;
-    // Entries ticked for a purge (storage.html) are kept until they are sent, like typed text.
-    if (right.querySelector("input[data-hold]:checked")) return true;
-    var areas = right.querySelectorAll("textarea, input[type=text], input[type=password], input[type=date]");
-    for (var i = 0; i < areas.length; i++) if (areas[i].value) return true;
+  // ---- Changing only what changed (I-4R2J). morph(from, to) makes the element on the page look
+  // like the one fetched while keeping every node that is still there: an unchanged part isn't
+  // touched at all, so focus, the cursor, the selection and what is typed stay where they are.
+  // Children are matched by id, data-part or (for a form) action, otherwise by position.
+  // A form the owner is using (a field changed or ticked, or the focus in one of its fields) is
+  // never changed, replaced or moved; if what it belongs to changed or went away, a notice says
+  // so beside it, and it stays until the owner deals with it. Nothing here moves the focus or
+  // submits anything.
+  var NOTICE = "data-imgr-notice";
+  function isNotice(n) { return n.nodeType === 1 && n.hasAttribute(NOTICE); }
+  function keyOf(n) {
+    if (n.nodeType !== 1) return null;
+    if (n.id) return "#" + n.id;
+    var p = n.getAttribute("data-part");
+    if (p) return "~" + p;
+    if (n.tagName === "FORM") return "form " + (n.getAttribute("action") || "");
+    return null;
+  }
+  function isField(c) {
+    return !!c && (c.tagName === "TEXTAREA" || c.tagName === "SELECT" || (c.tagName === "INPUT" && !/^(submit|button|reset|hidden|image)$/i.test(c.type)));
+  }
+  // changedField: the owner changed it from what the page came with. A field the page keeps in
+  // step itself (data-kept, like "Show archived") doesn't count.
+  function changedField(c) {
+    if (c.hasAttribute("data-kept")) return false;
+    if (c.tagName === "SELECT") {
+      if (!c.multiple) { // with no option marked selected, the first one is
+        var def = 0;
+        for (var d = 0; d < c.options.length; d++) if (c.options[d].defaultSelected) def = d;
+        return c.options.length > 0 && c.selectedIndex !== def;
+      }
+      for (var i = 0; i < c.options.length; i++) if (c.options[i].selected !== c.options[i].defaultSelected) return true;
+      return false;
+    }
+    if (c.type === "checkbox" || c.type === "radio") return c.checked !== c.defaultChecked;
+    if (c.type === "file") return !!(c.files && c.files.length);
+    if (c.tagName === "TEXTAREA" || c.tagName === "INPUT") return c.value !== c.defaultValue;
     return false;
   }
-  var busy = false;
-  function refresh(force) {
-    if (busy) return;
-    busy = true;
-    var was = shown, sel = chatSel();
-    get(location.pathname, true).then(function (r) { return r.text(); }).then(function (html) {
-      var doc = parse(html);
-      if (chatSel() === sel) applyLeft(doc, false); // unless the left half moved on meanwhile
-      if (shown !== was) return; // the right half moved on meanwhile
-      if (typing() && force !== true) { document.getElementById("stale").style.display = "block"; return; }
-      document.getElementById("stale").style.display = "none";
-      applyRight(doc);
-      if (window.onRefreshed) window.onRefreshed();
-    }).finally(function () { busy = false; });
+  function inUse(el) {
+    var a = document.activeElement;
+    if (a && isField(a) && !a.hasAttribute("data-kept") && el.contains(a)) return true;
+    if (isField(el)) return changedField(el);
+    var fs = el.querySelectorAll("input, textarea, select");
+    for (var i = 0; i < fs.length; i++) if (isField(fs[i]) && changedField(fs[i])) return true;
+    return false;
   }
-  document.getElementById("stale-reload").addEventListener("click", function () { refresh(true); });
+  // holds: the node must not be removed or moved (the focus is in it, or a form in use).
+  function holds(n) {
+    if (n.nodeType !== 1) return false;
+    var a = document.activeElement;
+    return (a && a !== document.body && n.contains(a)) || inUse(n);
+  }
+  function freezes(el) { return (el.tagName === "FORM" || (isField(el) && !el.form)) && inUse(el); }
+  // Each form remembers the markup it was made from, so a frozen one can tell it has changed.
+  function markSrc(root) {
+    if (root.nodeType !== 1) return;
+    if (root.tagName === "FORM") root.imgrSrc = root.outerHTML;
+    var fs = root.querySelectorAll("form");
+    for (var i = 0; i < fs.length; i++) fs[i].imgrSrc = fs[i].outerHTML;
+  }
+  var reapplyWanted = false;
+  function notice(el, gone) {
+    reapplyWanted = true;
+    var n = el.nextSibling;
+    if (!n || !isNotice(n)) {
+      n = document.createElement("div");
+      n.className = "flash notice";
+      n.setAttribute(NOTICE, "");
+      n.setAttribute("role", "status");
+      el.parentNode.insertBefore(n, el.nextSibling);
+    }
+    var t = gone
+      ? "What this form was for has changed or is no longer here (answered in another tab, perhaps). What you typed is kept here; nothing was sent."
+      : "This has changed since you started (in another tab or by the hub, perhaps). What you typed is kept; the form shows the change once you send it or clear it.";
+    if (n.textContent !== t) n.textContent = t;
+  }
+  function unnotice(el) {
+    var n = el.nextSibling;
+    if (n && isNotice(n)) n.parentNode.removeChild(n);
+  }
+  function syncAttrs(from, to) {
+    var keep = from.tagName === "DETAILS" ? "open" : ""; // opened or closed by the owner
+    for (var i = from.attributes.length - 1; i >= 0; i--) {
+      var a = from.attributes[i].name;
+      if (a !== keep && !to.hasAttribute(a)) from.removeAttribute(a);
+    }
+    for (var j = 0; j < to.attributes.length; j++) {
+      var b = to.attributes[j];
+      if (b.name !== keep && from.getAttribute(b.name) !== b.value) from.setAttribute(b.name, b.value);
+    }
+  }
+  function morph(from, to) {
+    if (freezes(from)) {
+      if (from.tagName === "FORM") { if (from.imgrSrc !== undefined && from.imgrSrc !== to.outerHTML) notice(from, false); else unnotice(from); }
+      return;
+    }
+    if (from.tagName === "FORM") { from.imgrSrc = to.outerHTML; unnotice(from); }
+    syncAttrs(from, to);
+    morphKids(from, to);
+  }
+  function fits(a, b) { return a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && !keyOf(a))); }
+  function morphKids(from, to) {
+    var kids = Array.prototype.slice.call(to.childNodes), keyed = {}, want = {}, used = new Set(), c, k;
+    for (c = from.firstChild; c; c = c.nextSibling) { k = keyOf(c); if (k && !keyed[k]) keyed[k] = c; }
+    kids.forEach(function (n) { var k = keyOf(n); if (k) want[k] = (want[k] || 0) + 1; });
+    var cur = from.firstChild;
+    for (var i = 0; i < kids.length; i++) {
+      while (cur && (isNotice(cur) || used.has(cur))) cur = cur.nextSibling;
+      var n = kids[i], m = null;
+      k = keyOf(n);
+      if (k) {
+        want[k]--;
+        m = keyed[k];
+        if (m && (used.has(m) || m.tagName !== n.tagName)) m = null;
+      } else if (cur && fits(cur, n)) {
+        m = cur;
+      } else {
+        // A little further on, past nodes nothing else wants (one removed, say)?
+        for (var x = cur, steps = 0; x && steps < 8; x = x.nextSibling, steps++) {
+          if (used.has(x) || isNotice(x)) continue;
+          var xk = keyOf(x);
+          if (!xk && fits(x, n)) { m = x; break; }
+          if (xk && want[xk] > 0) break;
+        }
+      }
+      if (!m) {
+        var nn = document.importNode(n, true);
+        from.insertBefore(nn, cur);
+        markSrc(nn);
+        used.add(nn);
+        continue;
+      }
+      if (m !== cur) {
+        // Drop what comes before it that nothing wants any more, then bring it here, unless it
+        // is held (it stays where it is: never moved).
+        while (cur && cur !== m) {
+          if (isNotice(cur) || used.has(cur)) { cur = cur.nextSibling; continue; }
+          var ck = keyOf(cur);
+          if ((ck && want[ck] > 0) || holds(cur)) break;
+          var nx = cur.nextSibling;
+          from.removeChild(cur);
+          cur = nx;
+        }
+        if (cur !== m && !holds(m)) from.insertBefore(m, cur);
+      }
+      used.add(m);
+      if (m.nodeType === 1) morph(m, n);
+      else if (m.nodeValue !== n.nodeValue) m.nodeValue = n.nodeValue;
+      if (m === cur) cur = m.nextSibling;
+    }
+    // What is left is gone from the page, except what the owner is using: it stays, and a form
+    // in it says that what it was for is no longer here.
+    var rest = [];
+    for (c = from.firstChild; c; c = c.nextSibling) if (!used.has(c) && !isNotice(c)) rest.push(c);
+    rest.forEach(function (c) {
+      if (!holds(c)) { from.removeChild(c); return; }
+      reapplyWanted = true;
+      if (c.tagName === "FORM" || isField(c)) { if (inUse(c)) notice(c, true); return; }
+      var fs = c.querySelectorAll("form");
+      for (var j = 0; j < fs.length; j++) if (inUse(fs[j])) notice(fs[j], true);
+    });
+    // A notice whose form isn't held any more goes.
+    var ns = [];
+    for (c = from.firstChild; c; c = c.nextSibling) if (isNotice(c)) ns.push(c);
+    ns.forEach(function (c) { var p = c.previousSibling; if (!p || !holds(p)) from.removeChild(c); });
+  }
+
+  // ---- Fetching the page when the hub says something changed.
+  var meta = document.querySelector('meta[name="imgr-version"]');
+  var seen = meta ? meta.content : ""; // "boot:version" of the hub state this tab shows
+  var lastDoc = null, lastDocFor = ""; // the right half's newest fetch, applied again once a held form is let go
+  window.imgrPage = window.imgrPage || {}; // the right half's page hooks: beforeMorph(doc), onRefreshed(), onRuns(ids)
+  function versionOf(doc) { var m = doc.querySelector('meta[name="imgr-version"]'); return m ? m.content : ""; }
+  function patchRight(doc) {
+    reapplyWanted = false;
+    if (window.imgrPage.beforeMorph) window.imgrPage.beforeMorph(doc);
+    ["tabs", "main"].forEach(function (id) {
+      var n = doc.getElementById(id), o = document.getElementById(id);
+      if (n && o) morphKids(o, n);
+    });
+    if (doc.title && document.title !== doc.title) document.title = doc.title;
+    sync();
+    if (window.imgrPage.onRefreshed) window.imgrPage.onRefreshed();
+  }
+  var busy = false, again = false, behind = false;
+  function refresh() {
+    if (document.hidden) { behind = true; return; } // caught up when the tab is shown again
+    if (busy) { again = true; return; }
+    busy = true;
+    behind = false;
+    var was = shown, sel = chatSel();
+    get(location.pathname, true).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).then(function (html) {
+      var doc = parse(html);
+      var both = true;
+      if (chatSel() === sel) applyLeft(doc, false); else both = false; // unless the left half moved on meanwhile
+      if (shown === was) { lastDoc = doc; lastDocFor = shown; patchRight(doc); } else both = false; // unless the right half did
+      // What moved on was fetched on its own, perhaps before this: look again rather than take
+      // this version as shown.
+      var v = versionOf(doc);
+      if (!both) again = true;
+      else if (v) seen = v;
+    }).catch(function () { behind = true; }).finally(function () {
+      busy = false;
+      if (again) { again = false; refresh(); }
+    });
+  }
+  // A form held back from an update, let go (its text cleared, the focus gone from it): show
+  // what changed meanwhile.
+  var reapplyTimer = 0;
+  function reapplySoon() {
+    if (!reapplyWanted || !lastDoc) return;
+    clearTimeout(reapplyTimer);
+    reapplyTimer = setTimeout(function () { if (lastDoc && lastDocFor === shown) patchRight(lastDoc); }, 60);
+  }
+  document.addEventListener("focusout", reapplySoon);
+  document.addEventListener("change", reapplySoon);
+  document.addEventListener("input", function (e) { if (e.target && isField(e.target) && !changedField(e.target)) reapplySoon(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && behind) refresh(); });
+  markSrc(document.getElementById("main"));
   remember();
   toBottom();
-  // Ask every two seconds whether anything changed (no held-open connection, so any number
-  // of tabs can be open); skip while the tab is hidden.
-  // The same answer carries what is running, for the robot in the header; the header isn't
-  // replaced by the refresh, and this runs even while the refresh waits for typing.
-  var seen = null;
+
+  // ---- The header: what is running (the robot), the quota battery, the stop toggle and the
+  // storage warning, from each event.
   // The battery in the header (R-S53C): shown while the quota-pace setting is on, 🪫 while the usage
   // dashboard's verdict holds new worker runs back and 🔋 while it doesn't, its tooltip saying the
   // verdict and how each window stands.
@@ -716,7 +911,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     i.title = on ? (q.title || "") : "";
     i.setAttribute("aria-label", i.title);
   }
-  // The stop toggle in the header (R-99RZ): the poll keeps it current, so a change made with
+  // The stop toggle in the header (R-99RZ): each event keeps it current, so a change made with
   // imgr stop-runs shows without a reload; the form goes back to the page it was sent from.
   var stopForm = document.getElementById("stop-form");
   if (stopForm) stopForm.addEventListener("submit", function () {
@@ -739,20 +934,88 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     i.title = s.title || "";
     i.setAttribute("aria-label", i.title);
   }
-  function poll() {
-    if (document.hidden) return;
-    fetch("/ui/version", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (d) {
-      if (window.imgrShowActivity) window.imgrShowActivity(d.activity);
-      showQuota(d.quota);
-      showStop(d.stop);
-      showStorage(d.storage);
-      if (seen !== null && d.version !== seen) refresh();
-      seen = d.version;
-    }).catch(function () { if (window.imgrShowActivity) window.imgrShowActivity(null); });
+  function onEvent(m) {
+    if (!m) return;
+    if (m.down) { if (window.imgrShowActivity) window.imgrShowActivity(null); return; }
+    var h = m.header || {};
+    showTooMany(h.streams);
+    if (window.imgrShowActivity) window.imgrShowActivity(h.activity);
+    showQuota(h.quota);
+    showStop(h.stop);
+    showStorage(h.storage);
+    if (m.boot + ":" + m.version !== seen) refresh();
+    // The first event on a connection (m.fresh) names no runs: lines written while no tab held the
+    // stream are fetched then (runs null: whichever run the page shows).
+    if ((m.runs && m.runs.length) || m.fresh) {
+      if (document.hidden) behind = true;
+      else if (window.imgrPage.onRuns) window.imgrPage.onRuns(m.fresh ? null : m.runs);
+    }
   }
-  poll();
-  setInterval(poll, 2000);
-  document.addEventListener("visibilitychange", poll);
+
+  // ---- One stream per browser (D-GQQK). The tab holding the "imgr-events" lock holds the
+  // stream and passes each event to the hub's other tabs over a BroadcastChannel; when that tab
+  // closes, the lock passes to another tab, which opens the stream again. The browser reconnects
+  // on its own when the connection is lost (the hub restarting, say), and the first event on each
+  // connection is the hub's state then, so every tab catches up on what it missed. A new tab asks
+  // the holder for the last event, so its header is current at once.
+  var chan = null;
+  try { chan = new BroadcastChannel("imgr-events"); } catch (e) {}
+  var latest = null, leading = false;
+  function openStream() {
+    var es = new EventSource("/v1/events"), first = true;
+    es.addEventListener("open", function () { first = true; }); // each (re)connection
+    es.addEventListener("change", function (e) {
+      var m;
+      try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (first) { m.fresh = true; first = false; }
+      latest = m;
+      if (chan) chan.postMessage(m);
+      onEvent(m);
+    });
+    es.addEventListener("error", function () {
+      latest = null;
+      if (chan) chan.postMessage({down: true});
+      onEvent({down: true});
+      // The browser tries again by itself unless the hub answered with an error; then try anew.
+      if (es.readyState === EventSource.CLOSED) setTimeout(openStream, 3000);
+    });
+  }
+  window.imgrStream = {leading: function () { return leading; }}; // for checking which tab holds it
+  // A browser that can't share the stream gives each tab its own connection, and past about five
+  // (plain http://localhost allows six per site) pages stall: say so rather than stall silently
+  // (R-SK68).
+  var shared = !!(chan && navigator.locks && navigator.locks.request);
+  function showTooMany(n) {
+    var w = document.getElementById("too-many-tabs");
+    var on = !shared && n > 4;
+    if (!on) { if (w) w.parentNode.removeChild(w); return; }
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "too-many-tabs";
+      w.className = "flash err";
+      w.setAttribute("role", "status");
+      var hd = document.querySelector("body > header");
+      if (hd) hd.parentNode.insertBefore(w, hd.nextSibling); else document.body.insertBefore(w, document.body.firstChild);
+    }
+    w.textContent = "This browser can't share one connection to the hub between its tabs, and the hub has " + n +
+      " open: past about five, pages stop loading. Close some of the hub's tabs.";
+  }
+  function lead() {
+    leading = true;
+    openStream();
+    return new Promise(function () {}); // held while this tab is open
+  }
+  if (shared) {
+    chan.onmessage = function (e) {
+      var m = e.data;
+      if (m && m.hello) { if (leading && latest) chan.postMessage(latest); return; }
+      onEvent(m);
+    };
+    navigator.locks.request("imgr-events", lead);
+    chan.postMessage({hello: true});
+  } else {
+    lead(); // this browser can't share a stream between its tabs: each tab holds its own
+  }
 })();
 </script>
 </body>
