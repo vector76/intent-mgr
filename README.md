@@ -93,6 +93,7 @@ imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker r
 imgr reply W-XXXX "how to go on"         # for a held item
 imgr digest                              # decisions made on your behalf
 imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
+imgr settings --chat-enter newline       # in the UI's chat, Enter adds a line and Ctrl+Enter sends (default: send)
 imgr chat-log NAME                       # the conversation so far
 imgr audit NAME                          # a global audit; its findings go to the steward
 imgr storage --sort size                 # what the hub keeps, with sizes; also on the UI's Storage page

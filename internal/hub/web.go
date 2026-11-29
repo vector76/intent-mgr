@@ -168,6 +168,7 @@ type page struct {
 	ProjectAuditOK  map[string]bool   // per project name: it keeps a record to audit against
 	StorageWarn     StorageWarn       // the header's size warning, on every page (storage.go, R-M5ZB)
 	StorageWarnMB   int               // the threshold in force, for the settings form
+	EnterNewline    bool              // in the chat's box, Enter adds a line and Ctrl+Enter sends (R-MV1P)
 	Storage         *StorageView      // the storage view: what the hub keeps, by kind
 }
 
@@ -219,7 +220,8 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	})
 	post("/ui/settings", func(r *http.Request) (string, error) {
 		return h.changeSettingsWith(settingsChange{model: r.FormValue("model"), retain: r.FormValue("retain_days"), stewardModel: r.FormValue("steward_model"),
-			steward: r.FormValue("steward"), maxWorkers: r.FormValue("max_workers"), storageWarn: r.FormValue("storage_warn_mb")})
+			steward: r.FormValue("steward"), maxWorkers: r.FormValue("max_workers"), storageWarn: r.FormValue("storage_warn_mb"),
+			chatEnter: r.FormValue("chat_enter")})
 	})
 	// Purging by hand (storage.go): the page's confirmation says what goes and what it frees
 	// before it sends yes; without yes the hub only says what would go.
@@ -465,7 +467,8 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
 		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
 		Stop: h.stopView(), Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL,
-		StorageWarn: storageWarnFor(h.dataTotal(), h.storageWarnMB()), StorageWarnMB: h.storageWarnMB()}
+		StorageWarn: storageWarnFor(h.dataTotal(), h.storageWarnMB()), StorageWarnMB: h.storageWarnMB(),
+		EnterNewline: h.st.Settings.ChatEnterNewline}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}

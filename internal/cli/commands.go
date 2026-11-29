@@ -228,6 +228,7 @@ var Commands = []Command{
 			{Name: "steward", Arg: "on|off", Desc: "whether workers' questions and follow-ups go to the steward (your chat messages always do)"},
 			{Name: "guard", Arg: "on|off", Desc: "the command guard, for every project and every agent, running ones from their next command"},
 			{Name: "storage-warn-mb", Arg: "MB", Key: "storage_warn_mb", Desc: "the size of the hub's data, in MB, past which the header shows a warning; 'default' for 200"},
+			{Name: "chat-enter", Arg: "send|newline", Key: "chat_enter", Desc: "what Enter does in the steward chat's box: send (the default; Shift+Enter adds a line) or newline (Ctrl+Enter sends). Ctrl+Enter sends either way"},
 		},
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +

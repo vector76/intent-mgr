@@ -52,6 +52,8 @@
   <input type="text" name="steward_model" placeholder="{{.StewardModel}}">
   <label>Workers' questions and follow-ups go to the steward (your chat messages always do)</label>
   <select name="steward"><option value="">{{if .StewardOn}}on{{else}}off{{end}} (unchanged)</option><option value="on">on</option><option value="off">off</option></select>
+  <label>In the steward chat, for every project: what the Enter key does (Ctrl+Enter sends either way)</label>
+  <select name="chat_enter"><option value="">{{if .EnterNewline}}Enter adds a new line{{else}}Enter sends{{end}} (unchanged)</option><option value="send">Enter sends; Shift+Enter adds a new line</option><option value="newline">Enter adds a new line; Ctrl+Enter sends</option></select>
   <div class="row"><button class="primary">Save</button></div>
 </form>
 <h2 id="quota">Quota-pace throttle</h2>

@@ -55,6 +55,7 @@ func (h *Hub) changeSettings(model, retain, stewardModel, steward, guardSw, maxw
 type settingsChange struct {
 	model, retain, stewardModel, steward, guard, maxWorkers string
 	storageWarn                                             string // MB of hub data past which the header warns (storage.go, R-M5ZB)
+	chatEnter                                               string // what Enter does in the steward chat's box: send or newline (R-MV1P)
 }
 
 func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
@@ -68,6 +69,10 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 	}
 	if guardSw != "" && guardSw != "on" && guardSw != "off" {
 		return "", refuse(400, "--guard is on or off, not %q", guardSw)
+	}
+	chatEnter := strings.ToLower(strings.TrimSpace(c.chatEnter))
+	if chatEnter != "" && chatEnter != "send" && chatEnter != "newline" {
+		return "", refuse(400, "--chat-enter is send or newline, not %q", chatEnter)
 	}
 	var days int
 	if retain != "" {
@@ -131,6 +136,9 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 	if steward != "" {
 		h.st.Settings.StewardOff, changed = steward == "off", true
 	}
+	if chatEnter != "" && h.st.Settings.ChatEnterNewline != (chatEnter == "newline") {
+		h.st.Settings.ChatEnterNewline, changed = chatEnter == "newline", true
+	}
 	if guardSw != "" && h.st.Settings.GuardOff != (guardSw == "off") {
 		h.st.Settings.GuardOff, changed = guardSw == "off", true
 		h.st.log("", "the owner turned the command guard "+guardSw+" (for every project and running agent, from their next command)")
@@ -155,8 +163,18 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.\n"+
 		"  the header warns while the hub's data is over %d MB (imgr storage lists what it keeps).\n"+
 		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.\n"+
+		"  in the steward chat, %s.\n"+
 		"  %s\n  %s",
-		head, h.model(), src, h.maxWorkers(), limitSrc, h.retainDays(), h.storageWarnMB(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText(), h.quotaStateText()), nil
+		head, h.model(), src, h.maxWorkers(), limitSrc, h.retainDays(), h.storageWarnMB(), h.stewardModel(), onOff(!h.st.Settings.StewardOff),
+		chatEnterText(h.st.Settings.ChatEnterNewline), h.guardStateText(), h.quotaStateText()), nil
+}
+
+// chatEnterText says what the keys do in the steward chat's box under the setting (R-MV1P).
+func chatEnterText(newline bool) string {
+	if newline {
+		return "Enter adds a new line and Ctrl+Enter sends (chat-enter newline)"
+	}
+	return "Enter sends and Shift+Enter adds a new line (chat-enter send, the default)"
 }
 
 func onOff(b bool) string {

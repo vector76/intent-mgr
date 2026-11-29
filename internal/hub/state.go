@@ -287,6 +287,9 @@ type Settings struct {
 	StewardOff   bool   `json:",omitempty"` // workers' questions and follow-ups aren't sent to the steward
 	GuardOff     bool   `json:",omitempty"` // the command guard lets every command through (R-5YFH); on by default
 	MaxWorkers   int    `json:",omitempty"` // worker runs at once (R-Y3DA); 0 for the one imgr serve was given
+	// ChatEnterNewline makes Enter add a line in the steward chat's box, and only Ctrl+Enter
+	// send (R-MV1P); off by default, when Enter sends and Shift+Enter adds a line.
+	ChatEnterNewline bool `json:",omitempty"`
 	// The quota-pace throttle (quota.go, R-S53C): off by default; QuotaURL is the usage
 	// dashboard's address, empty for DefaultQuotaURL.
 	QuotaThrottle bool   `json:",omitempty"`

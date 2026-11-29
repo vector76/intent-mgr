@@ -75,7 +75,8 @@
       data-max-bytes="10485760" data-max-count="4">
   <input type="hidden" name="project" value="{{.ChatProject.Name}}">
   <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
-  <textarea name="text" id="chattext" placeholder="Message the steward (Ctrl+Enter to send; paste images with Ctrl+V)"></textarea>
+  {{if .EnterNewline}}<textarea name="text" id="chattext" data-enter="newline" placeholder="Message the steward (Ctrl+Enter to send; paste images with Ctrl+V)"></textarea>
+  {{else}}<textarea name="text" id="chattext" data-enter="send" placeholder="Message the steward (Enter to send, Shift+Enter for a new line; paste images with Ctrl+V)"></textarea>{{end}}
   <div class="attached" id="attached"></div>
   <div class="flash err" id="imgerr"></div>
   <div class="row">
@@ -178,8 +179,15 @@
   document.addEventListener("submit", function (e) {
     if (e.target && e.target.id === "chatform") { e.preventDefault(); send(); }
   });
+  // What Enter does is the hub's setting (R-MV1P), carried on the box: "send" (the default)
+  // sends on Enter and adds a line on Shift+Enter; "newline" adds a line on Enter. Ctrl+Enter
+  // (Cmd+Enter) sends either way. Enter while an input method is composing only confirms it.
   document.addEventListener("keydown", function (e) {
-    if (e.target && e.target.id === "chattext" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+    var t = e.target;
+    if (!t || t.id !== "chattext" || e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); send(); return; }
+    if (t.getAttribute("data-enter") === "newline" || e.shiftKey || e.altKey) return; // a new line, as usual
+    e.preventDefault(); send();
   });
   // The left half calls this after it is redrawn, so the strip of attached images comes back.
   window.imgrChatDrawn = draw;
