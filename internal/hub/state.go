@@ -226,10 +226,31 @@ type Event struct {
 type Steward struct {
 	Project, Name, Token, SessionID, State, CreatedAt string
 	Runs                                              int
-	Chat                                              string   `json:",omitempty"` // the current chat (chats.go); SessionID and Runs are its session's
-	Inbox                                             []string `json:",omitempty"` // what its next turn carries
-	Batch                                             []string `json:",omitempty"` // the owner's messages its running turn answers
-	Waiting                                           []string `json:",omitempty"` // intent entries it captured, not yet committed (repo-relative paths, R-B11Z)
+	Chat                                              string            `json:",omitempty"` // the current chat (chats.go); SessionID and Runs are its session's
+	Inbox                                             []string          `json:",omitempty"` // what its next turn carries
+	Batch                                             []string          `json:",omitempty"` // the owner's messages its running turn answers
+	Waiting                                           []string          `json:",omitempty"` // intent entries it captured, not yet committed (repo-relative paths, R-B11Z)
+	WaitingSums                                       map[string]string `json:",omitempty"` // SHA-256 of each waiting intent entry as capture wrote it (intentlog.go, R-5PVE)
+}
+
+// dropWaiting forgets the waiting entries in paths, once they are committed.
+func (s *Steward) dropWaiting(paths []string) {
+	s.Waiting = withoutPaths(s.Waiting, paths)
+	for _, p := range paths {
+		delete(s.WaitingSums, p)
+	}
+	if len(s.WaitingSums) == 0 {
+		s.WaitingSums = nil
+	}
+}
+
+// waitingSums copies WaitingSums, for use without h.mu.
+func (s *Steward) waitingSums() map[string]string {
+	out := map[string]string{}
+	for k, v := range s.WaitingSums {
+		out[k] = v
+	}
+	return out
 }
 
 // ChatMessage is one message in a project's chat: from the owner, the steward or the hub.

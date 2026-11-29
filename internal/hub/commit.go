@@ -325,6 +325,15 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 			}
 		}
 	}
+	// None of them may change a committed intent entry (R-5PVE); the kit entries the hub
+	// added for the worker are left out above, and only add.
+	if problems, err := entryChangesIn(p.Path, mine); err != nil {
+		hold("commit not checked", "the hub couldn't read what the commits change in the intent log: "+err.Error()+". Its files stay reserved; reply once git works again.")
+		return
+	} else if len(problems) > 0 {
+		hold("commit check failed", entryHold(problems))
+		return
+	}
 	if len(mine) == 0 {
 		for _, c := range all {
 			if first, _, _ := strings.Cut(c.Message, "\n"); strings.HasPrefix(first, it.ID) {
@@ -752,15 +761,23 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 		return
 	}
 	var c *gitCommit
-	n := 0
+	var its []gitCommit
 	for i := range all {
 		// A kit entry the hub made for the task (the owner's reply to it, held) isn't its commit.
 		if hasSession(all[i], w.SessionID) && !isKitEntry(all[i]) {
 			if c == nil {
 				c = &all[i]
 			}
-			n++
+			its = append(its, all[i])
 		}
+	}
+	n := len(its)
+	if problems, err := entryChangesIn(p.Path, its); err != nil {
+		hold("commit not checked", "the hub couldn't read what the commits change in the intent log: "+err.Error())
+		return
+	} else if len(problems) > 0 {
+		hold("commit check failed", entryHold(problems))
+		return
 	}
 	if c == nil && len(t.CommitFor) == 0 {
 		// Nothing waited to be committed, and the worker found nothing it should commit.

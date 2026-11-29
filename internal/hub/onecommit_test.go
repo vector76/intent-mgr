@@ -16,9 +16,9 @@ import (
 // a scratch repository.
 
 // realKitProject is a git repository holding a copy of this project's intent-kit tools and
-// config, with a vision and requirements committed, and two files left uncommitted that
-// no capture or commit may take: an untracked file at the top, and a stray intent entry in
-// the log that nobody captured through the hub.
+// config, with a vision and requirements committed, and an untracked file at the top that
+// no capture or commit may take. (A stray intent entry in the log that nobody captured
+// through the hub now stops the steward's commits altogether: intentlog_test.go.)
 func realKitProject(t *testing.T) string {
 	t.Helper()
 	for _, tool := range []string{"git", findPython()} {
@@ -54,7 +54,6 @@ func realKitProject(t *testing.T) string {
 	runGit(t, root, "commit", "-q", "-m", "start")
 	os.WriteFile(filepath.Join(root, "stray.txt"), []byte("someone else's work\n"), 0o600)
 	os.MkdirAll(filepath.Join(root, "intent-kit/intent/log"), 0o700)
-	os.WriteFile(filepath.Join(root, "intent-kit/intent/log/I-ZZZ9-stray.md"), []byte("---\nid: I-ZZZ9\nauthor: Someone\n---\n\nnot the steward's\n"), 0o600)
 	return root
 }
 
@@ -93,7 +92,7 @@ func headFiles(t *testing.T, root string) []string {
 func strayStaysOut(t *testing.T, root string) {
 	t.Helper()
 	status := gitOut(t, root, "status", "--porcelain", "-uall")
-	for _, f := range []string{"stray.txt", "intent-kit/intent/log/I-ZZZ9-stray.md"} {
+	for _, f := range []string{"stray.txt"} {
 		if !strings.Contains(status, "?? "+f) {
 			t.Errorf("%s should still be untracked; status:\n%s", f, status)
 		}
@@ -181,9 +180,9 @@ func TestCaptureAndCommitDocsAreOneCommit(t *testing.T) {
 	}
 }
 
-// Check 5: commit-docs with nothing captured commits the documents alone, not an entry
-// someone else left uncommitted in the log.
-func TestCommitDocsWithoutCaptureLeavesStrayEntry(t *testing.T) {
+// Check 5: commit-docs with nothing captured commits the documents alone, not other
+// files left uncommitted in the checkout.
+func TestCommitDocsWithoutCaptureLeavesStrayFile(t *testing.T) {
 	h, root := kitHub(t)
 	editDocs(t, root, "nothing")
 	if _, err := h.CommitDocs("steward-of-proj", "Vision: tidy"); err != nil {

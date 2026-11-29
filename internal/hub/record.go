@@ -141,8 +141,26 @@ func (h *Hub) commitWaitingEntries(steward string) {
 		h.mu.Unlock()
 		return
 	}
-	waiting, session, root := append([]string(nil), s.Waiting...), s.SessionID, p.Path
+	waiting, session, root, sums := append([]string(nil), s.Waiting...), s.SessionID, p.Path, s.waitingSums()
 	h.mu.Unlock()
+
+	// The same rule as commit-docs (R-5PVE): nothing goes in while the log has a change
+	// no commit may carry. The entries stay waiting, and the chat says why.
+	problems, lerr := intentLogProblems(root, waiting, sums)
+	if lerr != nil || len(problems) > 0 {
+		why := ""
+		if lerr != nil {
+			why = "the hub couldn't check the intent log: " + lerr.Error()
+		} else {
+			why = intentLogRefusal(problems)
+		}
+		h.mu.Lock()
+		h.addChat(s.Project, "hub", fmt.Sprintf("%s written but not committed: %s "+
+			"The hub tries again at the next imgr commit-docs or the end of the steward's next turn.", waitingWhat(waiting), why), "")
+		h.changed()
+		h.mu.Unlock()
+		return
+	}
 
 	args := []string{"intent-kit/tools/entry.py", "docs", "--entries-only"}
 	for _, e := range waiting {
@@ -158,7 +176,7 @@ func (h *Hub) commitWaitingEntries(steward string) {
 		h.changed()
 		return
 	}
-	s.Waiting = withoutPaths(s.Waiting, waiting)
+	s.dropWaiting(waiting)
 	h.changed()
 }
 

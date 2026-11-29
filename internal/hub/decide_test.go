@@ -155,7 +155,7 @@ func TestDecideRefusals(t *testing.T) {
 	if after := decisionFiles(t, root); len(after) != len(before) {
 		t.Errorf("files written: %v", after)
 	}
-	if log, _ := os.ReadDir(filepath.Join(root, "intent-kit/intent/log")); len(log) != 1 { // the stray entry only
+	if log, _ := os.ReadDir(filepath.Join(root, "intent-kit/intent/log")); len(log) != 0 {
 		t.Errorf("the intent log has %d files", len(log))
 	}
 	if subs := newCommits(t, root); len(subs) != 0 {

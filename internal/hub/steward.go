@@ -2,6 +2,7 @@ package hub
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -360,6 +361,10 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	if cerr != nil {
 		return "", refuse(500, "not recorded: %v", cerr)
 	}
+	sum := "" // the entry as capture wrote it, so an edit before the commit is seen (R-5PVE)
+	if path != "" {
+		sum = fileSum(filepath.Join(root, filepath.FromSlash(path)))
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, id := range mids {
@@ -370,6 +375,12 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	if path != "" {
 		if s := h.st.stewardByName(steward); s != nil {
 			s.Waiting = append(s.Waiting, path)
+			if sum != "" {
+				if s.WaitingSums == nil {
+					s.WaitingSums = map[string]string{}
+				}
+				s.WaitingSums[path] = sum
+			}
 		}
 	}
 	h.changed()
@@ -556,8 +567,16 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 		h.mu.Unlock()
 		return "", err
 	}
-	session, waiting := s.SessionID, append([]string(nil), s.Waiting...)
+	session, waiting, sums := s.SessionID, append([]string(nil), s.Waiting...), s.waitingSums()
 	h.mu.Unlock()
+	// Nothing goes in while the intent log has a change no commit may carry (R-5PVE).
+	problems, lerr := intentLogProblems(p.Path, waiting, sums)
+	if lerr != nil {
+		return "", refuse(500, "not committed: the hub couldn't check the intent log: %v", lerr)
+	}
+	if len(problems) > 0 {
+		return "", refuse(409, "nothing was committed, not even the documents: %s", intentLogRefusal(problems))
+	}
 	args := []string{"intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200)}
 	for _, e := range waiting {
 		args = append(args, "--entry", e)
@@ -576,7 +595,7 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 	}
 	if len(waiting) > 0 {
 		h.mu.Lock()
-		s.Waiting = withoutPaths(s.Waiting, waiting)
+		s.dropWaiting(waiting)
 		h.changed()
 		h.mu.Unlock()
 	}

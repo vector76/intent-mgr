@@ -692,6 +692,37 @@ def transcript_problem(latest: int = 5) -> str | None:
             "for a kit upgrade")
 
 
+def changed_entries(root: Path = REPO) -> list[str]:
+    """The committed intent entries whose content (at HEAD) differs from the content of the
+    commit that first added them, each with that commit. An entry is never edited, so one
+    listed was changed by accident or on purpose; a person looks at which."""
+    if git("rev-parse", "--verify", "-q", "HEAD", cwd=root).returncode != 0:
+        return []
+    r = git("log", "--diff-filter=A", "--no-renames", "--relative", "--format=%x00%H", "--name-only",
+            "--", LOG, cwd=root)
+    if r.returncode != 0:
+        return []
+    SEP, TAB = chr(0), chr(9)  # %x00 starts each commit; ls-tree puts a tab before the name
+    first = {}  # entry -> the commit that first added it (git log lists the newest first)
+    for chunk in r.stdout.split(SEP)[1:]:
+        lines = chunk.strip().splitlines()
+        for name in lines[1:]:
+            if name.strip().endswith(".md"):
+                first[name.strip()] = lines[0].strip()
+    now = {}
+    for line in git("ls-tree", "-r", "HEAD", "--", LOG, cwd=root).stdout.splitlines():
+        meta, _, name = line.partition(TAB)
+        if name.endswith(".md") and len(meta.split()) == 3:
+            now[name] = meta.split()[2]
+    names = sorted(n for n in now if n in first)
+    if not names:
+        return []
+    blobs = git("rev-parse", *[f"{first[n]}:./{n}" for n in names], cwd=root).stdout.split()
+    if len(blobs) != len(names):
+        return []
+    return [f"{n} (first added in {first[n][:10]})" for n, b in zip(names, blobs) if b != now[n]]
+
+
 def check(root: Path = REPO) -> list[str]:
     problems, notes = [], []
     cfg_path = root / CONFIG_NAME
@@ -780,6 +811,10 @@ def check(root: Path = REPO) -> list[str]:
     for place, ref in places:
         for eid, where in duplicate_ids(ref, cwd=root).items():
             problems.append(duplicate_problem(eid, where, place))
+    for e in changed_entries(root):
+        problems.append(f"intent entry {e} differs from the commit that first added it. An entry is never "
+                        "edited: show the owner, who decides whether to put the words back (git log -p -- PATH "
+                        "shows what changed); corrections go in a new entry")
     if not has_main:
         notes.append(f"no {TARGET} branch yet: make a first commit")
     if not any((root / LOG).glob("*.md")):
