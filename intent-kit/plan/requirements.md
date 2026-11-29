@@ -178,7 +178,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   beside the console mode, which stays as it is. In tray mode the hub has no window or
   console, and the programs it starts (workers, the steward, git, go and the like) open
   no console windows either. The tray menu opens the UI signed in as the owner through a
-  query parameter, with no token shown and nothing put on the clipboard (D-K0H0: a
+  query parameter, with no token shown and nothing put on the clipboard (D-T2VB: a
   fresh sign-in key per click); gives no token for owner commands; and quits the hub,
   warning first while runs are going. Hovering the icon says how many workers run and
   whether something waits for the owner, and a popup says when the owner is needed,
