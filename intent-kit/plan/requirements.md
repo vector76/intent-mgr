@@ -139,7 +139,14 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   only the part of the page it is about, never replaces or moves a form the owner is
   using, and never moves focus or submits anything. Updates arrive over server-sent
   events, one stream per browser shared by its tabs (D-GQQK). (I-5JSM, I-4R2J, I-8S19)
-  *Status: partly built (audit AU-1): the chat half keeps updating while the owner types and keeps its draft and images, but the right half waits while text is typed in it, showing "Updated. Show it", and showing the update loses what was typed there. Updates come from polling every two seconds, not a shared server-sent-event stream.*
+  *Status: built by W-WY2B (audit AU-9): one tab per browser holds the event stream and
+  passes events to the others; updates change only the parts that changed, and a form in
+  use stays as it is, with a notice beside it if what it belongs to changed; a warning
+  shows past four streams when a browser can't share one. Limits: run progress is tested
+  on the hub's side only, not in the browser test; the hub still checks the header's run
+  and quota state every two seconds on its own side of each stream; and the stream needs
+  no token, since it says only that something changed (provisional, in
+  internal/hub/events.go).*
 - **R-G1CD** (hard) The owner's authority reaches the browser through a link the hub
   prints when it starts; opening it sets a cookie, and no password or token is typed.
   The hub writes the owner's token to no file, so an agent on the machine can't read it
