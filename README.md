@@ -151,6 +151,31 @@ same entry (`go test ./internal/kit -run Extract` compares the two, on built tra
 the real ones on the machine; `IMGR_PARITY_ALL=1` compares every one). Inside a run the hub
 started, it only lists: the steward captures through the hub (`imgr capture`).
 
+The kit's setup and branch tools are built in as well: `imgr kit` takes `kit.py`'s command line,
+and `imgr land` and `imgr sync` take those of `land.py` and `sync.py`, locally, in either layout:
+
+```
+imgr kit check                           # verify the whole setup (also plain imgr kit)
+imgr kit render                          # METHOD-RULES.md from the config, CLAUDE.md's import, the hooks' command
+imgr kit cite SESSION --msg N [N ...] --keys visibility,layers
+imgr kit retention [--set DAYS]          # the user's own settings only, never a project's
+imgr kit attribute NAME [--apply]        # name the author of older entries that name none
+imgr kit uninstall [--apply]             # take the kit out of this clone, leaving its folder
+imgr land [BRANCH] [--no-push] [--dry-run]
+imgr sync [--quiet]
+```
+
+They print and change what the Python tools do on the same input: the same problems from
+check, a byte-identical METHOD-RULES.md, the same edits to the config and settings files, and
+the same landing (rebase and fast-forward, never a merge commit, with the merge policy too),
+refusing before anything changes when the combined result would use an identifier twice
+(`go test ./internal/kit -run 'TestKit|TestLand|TestRender|TestPyJSON'` compares them). Two
+things differ: a config that isn't valid JSON is reported by `imgr kit check`, where `kit.py`
+stops with a traceback, and a merge commit made with main not checked out has LF line ends
+on Windows, where `land.py` writes CRLF. `whoami` and `record` are still `kit.py`'s. Inside a
+run the hub started, only check, reading the retention, the dry runs of attribute, uninstall
+and land, and help run.
+
 ## Tests
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a

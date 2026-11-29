@@ -140,6 +140,9 @@ func TopHelp(role string) string {
 	if role == "owner" {
 		fmt.Fprintf(&b, "  %-17s %s\n", "serve", "Run the hub (imgr serve --help for its options).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "entry", "Add entries to the project's intent-kit and commit its documents, locally: no hub needed (imgr entry --help).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "kit", "Check, render and tend the project's intent-kit setup, locally: no hub needed (imgr kit --help).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "land", "Land a branch on main by the project's landing policy, locally (imgr land --help).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "sync", "Bring this branch up to date with main, locally (imgr sync --help).")
 	}
 	b.WriteString("\nRun 'imgr <command> --help' for one command, or 'imgr help --all' for all of them.\n")
 	b.WriteString("Results are printed as plain text. Exit code 0 means the hub accepted the call;\n" +
@@ -166,6 +169,13 @@ const EntryRefusedInRun = "imgr entry: refused inside a run the hub started: the
 // write an entry: there intent is captured through the hub. Listing a session's messages is allowed.
 const ExtractRefusedInRun = "imgr extract: refused inside a run the hub started: intent is captured through the hub " +
 	"(the steward uses imgr capture). Listing a session's messages (imgr extract SESSION --list) writes nothing and is allowed."
+
+// KitRefusedInRun is what imgr kit, imgr land and imgr sync say inside a run the hub started,
+// for anything that would change the project or its branches: there the owner lands the work
+// and changes the kit's setup (R-PJP0). Checks and dry runs change nothing and are allowed.
+const KitRefusedInRun = "refused inside a run the hub started: only the owner changes the kit's setup, lands or syncs branches. " +
+	"imgr kit check, imgr kit retention without --set, imgr kit attribute and imgr kit uninstall without --apply, " +
+	"and imgr land --dry-run change nothing and are allowed."
 
 // EntryAllowedInRun says whether imgr entry with these arguments may run inside a run the
 // hub started: only its help, a new identifier (id) and the duplicate check, which write nothing.

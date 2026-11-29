@@ -34,5 +34,16 @@ func main() {
 		}
 		os.Exit(kit.ExtractMain(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && (os.Args[1] == "kit" || os.Args[1] == "land" || os.Args[1] == "sync") {
+		// local: the kit's setup checks and rules, landing and syncing, with no hub (R-PJP0)
+		cmd, args := os.Args[1], os.Args[2:]
+		writes := map[string]func([]string) bool{"kit": kit.KitWrites, "land": kit.LandWrites, "sync": kit.SyncWrites}[cmd]
+		if cli.AsWorker() && writes(args) {
+			fmt.Fprintln(os.Stderr, "imgr "+cmd+": "+cli.KitRefusedInRun)
+			os.Exit(1)
+		}
+		run := map[string]func([]string) int{"kit": kit.KitMain, "land": kit.LandMain, "sync": kit.SyncMain}[cmd]
+		os.Exit(run(args))
+	}
 	os.Exit(cli.Main(os.Args[1:]))
 }
