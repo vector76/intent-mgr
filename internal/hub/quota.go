@@ -17,9 +17,9 @@ import (
 // configured activation profiles for the 5-hour session and weekly windows and its
 // deadlock-breakers when a window is absent (its docs/slack-indicator.md, "Server-side gates").
 // True means nothing is held back, false means new runs wait. The windows' percent used and
-// percent expected are read only to explain the verdict. Runs already going are never stopped,
-// the steward's turns are never held back, and if the dashboard can't be reached, or gives no
-// verdict, nothing is held.
+// percent expected, the green zone's allowed pace and the time to slack release are read only
+// to explain the verdict. Runs already going are never stopped, the steward's turns are never
+// held back, and if the dashboard can't be reached, or gives no verdict, nothing is held.
 
 // DefaultQuotaURL is the dashboard's address when the owner hasn't set one.
 const DefaultQuotaURL = "http://127.0.0.1:27812"
@@ -29,17 +29,37 @@ const quotaPoll = 20 * time.Second
 
 // slackResponse is the part of the dashboard's GET /slack answer the hub reads. A window is
 // null when it doesn't exist (between sessions); its percent_used is null when no in-window
-// measurement has arrived. release_recommended is the verdict.
+// measurement has arrived. release_recommended is the verdict. An older dashboard sends no
+// allowed_pace and no time to slack release; the hub then shows the expected pace instead.
 type slackResponse struct {
 	Session            *slackWindow `json:"session"`
 	Weekly             *slackWindow `json:"weekly"`
 	Paused             bool         `json:"paused"`
 	ReleaseRecommended *bool        `json:"release_recommended"`
+	ReleaseIn          string       `json:"time_to_slack_release"`         // "HH:MM:SS"
+	ReleaseInSeconds   *float64     `json:"time_to_slack_release_seconds"` // the same, in seconds
 }
 
 type slackWindow struct {
 	PercentUsed     *float64 `json:"percent_used"`
 	PercentExpected float64  `json:"percent_expected"`
+	AllowedPace     *float64 `json:"allowed_pace"` // the green zone's allowance by now (R-S53C, I-3MAM)
+}
+
+// releaseIn is how long until the dashboard expects to allow slack release; zero when it
+// doesn't say, or says zero.
+func (s slackResponse) releaseIn() time.Duration {
+	if s.ReleaseInSeconds != nil {
+		if *s.ReleaseInSeconds > 0 {
+			return time.Duration(*s.ReleaseInSeconds * float64(time.Second))
+		}
+		return 0
+	}
+	var h, m, sec int
+	if n, _ := fmt.Sscanf(s.ReleaseIn, "%d:%d:%d", &h, &m, &sec); n == 3 && h >= 0 && m >= 0 && sec >= 0 {
+		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+	}
+	return 0
 }
 
 // quotaWindow is how one window stands, to explain the dashboard's verdict.
@@ -48,6 +68,16 @@ type quotaWindow struct {
 	Absent   bool     // the dashboard has no such window now (between sessions)
 	Used     *float64 // percent of the quota used; nil before any in-window measurement
 	Expected float64  // percent a steady pace would have used by now
+	Allowed  *float64 // percent the dashboard's green zone allows by now; nil from an older dashboard
+}
+
+// pace is the pace shown beside the window's used share: the green zone's allowed pace, or,
+// from a dashboard that doesn't give it, the expected pace, labelled as such (R-S53C, I-3MAM).
+func (w quotaWindow) pace() string {
+	if w.Allowed != nil {
+		return fmt.Sprintf("%.1f%% allowed", *w.Allowed)
+	}
+	return fmt.Sprintf("%.1f%% expected", w.Expected)
 }
 
 func (w quotaWindow) String() string {
@@ -55,19 +85,39 @@ func (w quotaWindow) String() string {
 	case w.Absent:
 		return "no " + w.Window + " window now"
 	case w.Used == nil:
-		return fmt.Sprintf("%s not measured yet (%.1f%% expected by now)", w.Window, w.Expected)
+		return fmt.Sprintf("%s not measured yet (%s by now)", w.Window, w.pace())
 	}
-	return fmt.Sprintf("%s %.1f%% used, %.1f%% expected by now", w.Window, *w.Used, w.Expected)
+	return fmt.Sprintf("%s %.1f%% used, %s by now", w.Window, *w.Used, w.pace())
 }
 
-// line is the window's line in the icon's tooltip: its name, then its used share and its expected pace
-// side by side (R-S53C, I-G4X0).
+// line is the window's line in the icon's tooltip: its name, then its used share and its allowed
+// pace side by side, the linear expected pace after it in brackets (R-S53C, I-G4X0, I-3MAM). From
+// a dashboard that gives no allowed pace, the expected pace takes its place, labelled as expected.
 func (w quotaWindow) line() string {
 	name := strings.ToUpper(w.Window[:1]) + w.Window[1:]
-	if w.Used == nil {
-		return fmt.Sprintf("%s: not measured yet, %.1f%% expected pace", name, w.Expected)
+	pace := w.pace() + " pace"
+	if w.Allowed != nil {
+		pace = fmt.Sprintf("%s (linear pace %.1f%%)", w.pace(), w.Expected)
 	}
-	return fmt.Sprintf("%s: %.1f%% used, %.1f%% expected pace", name, *w.Used, w.Expected)
+	if w.Used == nil {
+		return fmt.Sprintf("%s: not measured yet, %s", name, pace)
+	}
+	return fmt.Sprintf("%s: %.1f%% used, %s", name, *w.Used, pace)
+}
+
+// waitText says how long a wait is, to the minute: "about 1 h 5 min", "about 12 min",
+// "less than a minute".
+func waitText(d time.Duration) string {
+	m := int((d + time.Minute - 1) / time.Minute) // rounded up: a run isn't promised early
+	switch {
+	case d < time.Minute:
+		return "less than a minute"
+	case m < 60:
+		return fmt.Sprintf("about %d min", m)
+	case m%60 == 0:
+		return fmt.Sprintf("about %d h", m/60)
+	}
+	return fmt.Sprintf("about %d h %d min", m/60, m%60)
 }
 
 // quotaReading is the dashboard's last answer, kept in memory only.
@@ -77,6 +127,7 @@ type quotaReading struct {
 	Held        bool          // the dashboard doesn't allow slack release: new runs wait
 	Paused      bool          // the dashboard's own pause is on
 	Windows     []quotaWindow // the session and weekly windows, to explain the verdict
+	ReleaseIn   time.Duration // how long, from At, until the dashboard expects slack release; zero when it doesn't say
 }
 
 // QuotaView is the throttle's state for the UI: the header's icon and the notes on the pages.
@@ -145,7 +196,7 @@ func (h *Hub) quotaView() QuotaView {
 	}
 	// The windows the dashboard reports, to explain the verdict; one it leaves out isn't listed.
 	// The reason an item that waits gives is one sentence; the tooltip is in lines, the verdict
-	// first, then one line per window with its used share and its expected pace, then the pause (I-G4X0).
+	// first, then one line per window with its used share and its allowed pace, then the pause (I-G4X0, I-3MAM).
 	var parts, lines []string
 	for _, w := range h.quota.Windows {
 		if !w.Absent {
@@ -173,8 +224,14 @@ func (h *Hub) quotaView() QuotaView {
 	if len(parts) > 0 {
 		v.Reason += ": " + strings.Join(parts, "; ")
 	}
-	v.Title = tip("New worker runs wait (the usage dashboard doesn't allow slack release)",
-		"They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back.")
+	var release []string
+	if h.quota.ReleaseIn > 0 {
+		if left := h.quota.ReleaseIn - time.Since(h.quota.At); left > 0 {
+			release = append(release, "Runs are released in "+waitText(left)+" (the dashboard's time to slack release)")
+		}
+	}
+	v.Title = tip("New worker runs wait (the usage dashboard doesn't allow slack release)", append(release,
+		"They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back.")...)
 	return v
 }
 
@@ -265,14 +322,14 @@ func readQuota(client *http.Client, addr string) quotaReading {
 		r.Unavailable = "the usage dashboard at " + addr + " doesn't say whether it allows slack release"
 		return r
 	}
-	r.Held, r.Paused = !*s.ReleaseRecommended, s.Paused
+	r.Held, r.Paused, r.ReleaseIn = !*s.ReleaseRecommended, s.Paused, s.releaseIn()
 	for _, w := range []struct {
 		name string
 		win  *slackWindow
 	}{{"5-hour session", s.Session}, {"weekly", s.Weekly}} {
 		qw := quotaWindow{Window: w.name, Absent: w.win == nil}
 		if w.win != nil {
-			qw.Used, qw.Expected = w.win.PercentUsed, w.win.PercentExpected
+			qw.Used, qw.Expected, qw.Allowed = w.win.PercentUsed, w.win.PercentExpected, w.win.AllowedPace
 		}
 		r.Windows = append(r.Windows, qw)
 	}

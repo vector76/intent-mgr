@@ -672,3 +672,114 @@ func TestQuotaIconTitle(t *testing.T) {
 		t.Errorf("unreachable: %+v", v)
 	}
 }
+
+// allowedBody is a /slack answer from a dashboard that gives the green zone's allowed pace and
+// the time to slack release (the sample in W-XVV5).
+const allowedBody = `{"now":"2026-11-28T12:00:00Z",` +
+	`"session":{"percent_used":12,"percent_expected":46.2,"allowed_pace":60.04,"slack_fraction":0.4},` +
+	`"weekly":{"percent_used":32,"percent_expected":28.01,"allowed_pace":41.01,"slack_fraction":-0.0399},` +
+	`"fable_weekly":null,"paused":false,"release_recommended":false,` +
+	`"time_to_slack_release":"01:04:30","time_to_slack_release_seconds":3870}`
+
+// W-XVV5 checks 1, 2 and 4: from a dashboard that gives the allowed pace, each window's line shows
+// its used share beside its allowed pace, labelled as allowed, with the linear pace after it; while
+// throttled, the tooltip says how long until runs are released; the verdict is still
+// release_recommended alone.
+func TestQuotaAllowedPace(t *testing.T) {
+	d := newFakeDashboard(t)
+	d.set(allowedBody)
+	th := newQuotaHub(t, "noreport")
+	if _, err := th.ChangeQuota("on", d.URL); err != nil {
+		t.Fatal(err)
+	}
+	v := th.waitQuota(func(v QuotaView) bool { return v.Throttled })
+	want := "New worker runs wait (the usage dashboard doesn't allow slack release)\n" +
+		"5-hour session: 12.0% used, 60.0% allowed (linear pace 46.2%)\n" +
+		"Weekly: 32.0% used, 41.0% allowed (linear pace 28.0%)\n" +
+		"Pause: off\n" +
+		"Runs are released in about 1 h 5 min (the dashboard's time to slack release)\n" +
+		"They start once"
+	if !strings.HasPrefix(v.Title, want) {
+		t.Errorf("tooltip:\n got %q\nwant prefix %q", v.Title, want)
+	}
+	if v.Reason != "the usage dashboard doesn't allow slack release: 5-hour session 12.0% used, 60.0% allowed by now; weekly 32.0% used, 41.0% allowed by now" {
+		t.Errorf("reason: %q", v.Reason)
+	}
+	if g := iconShown(th.quotaPage("/")); g != "🪫" {
+		t.Errorf("icon %q", g)
+	}
+	// both windows well inside their allowance, yet the dashboard says false: still held
+	d.set(strings.Replace(allowedBody, `"percent_used":32`, `"percent_used":1`, 1))
+	th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Title, "Weekly: 1.0% used") })
+	if !th.quotaHoldsNow() {
+		t.Error("not held though release_recommended is false")
+	}
+	// release_recommended true, a window over its allowance: not held, and no release time shown
+	d.set(strings.Replace(strings.Replace(allowedBody, `"percent_used":32`, `"percent_used":90`, 1), `"release_recommended":false`, `"release_recommended":true`, 1))
+	v = th.waitQuota(func(v QuotaView) bool { return !v.Throttled && v.Unavailable == "" })
+	if want := "Nothing is held back (the usage dashboard allows slack release)\n5-hour session: 12.0% used, 60.0% allowed (linear pace 46.2%)\nWeekly: 90.0% used, 41.0% allowed (linear pace 28.0%)\nPause: off"; v.Title != want || th.quotaHoldsNow() {
+		t.Errorf("released:\n got %q\nwant %q", v.Title, want)
+	}
+}
+
+// W-XVV5 checks 2 and 3: reading both kinds of answer, and the time to slack release in either form.
+func TestReadQuotaAllowedPace(t *testing.T) {
+	d := newFakeDashboard(t)
+	c := &http.Client{Timeout: time.Second}
+	d.set(allowedBody)
+	r := readQuota(c, d.URL)
+	if r.Unavailable != "" || !r.Held || len(r.Windows) != 2 || r.ReleaseIn != 3870*time.Second {
+		t.Fatalf("with allowed_pace: %+v", r)
+	}
+	if w := r.Windows[1]; w.Allowed == nil || *w.Allowed != 41.01 || w.Expected != 28.01 {
+		t.Errorf("weekly: %+v", w)
+	}
+	// only the HH:MM:SS form
+	d.set(strings.Replace(allowedBody, `,"time_to_slack_release_seconds":3870`, ``, 1))
+	if r := readQuota(c, d.URL); r.ReleaseIn != time.Hour+4*time.Minute+30*time.Second {
+		t.Errorf("HH:MM:SS only: %v", r.ReleaseIn)
+	}
+	// zero: nothing to say
+	d.set(strings.Replace(allowedBody, `"time_to_slack_release_seconds":3870`, `"time_to_slack_release_seconds":0`, 1))
+	if r := readQuota(c, d.URL); r.ReleaseIn != 0 {
+		t.Errorf("zero: %v", r.ReleaseIn)
+	}
+	// an older dashboard: no allowed_pace, no release time; the expected pace stands in, labelled as expected
+	d.set(slackBody(-0.125, 0.2, false))
+	r = readQuota(c, d.URL)
+	if r.Unavailable != "" || !r.Held || r.ReleaseIn != 0 || len(r.Windows) != 2 || r.Windows[0].Allowed != nil {
+		t.Fatalf("older dashboard: %+v", r)
+	}
+	if got := r.Windows[1].line(); got != "Weekly: 20.0% used, 40.0% expected pace" {
+		t.Errorf("older dashboard's line: %q", got)
+	}
+}
+
+// W-XVV5 check 2: the release time counts down from the reading, is left out once passed or when
+// not throttled, and reads in hours and minutes.
+func TestQuotaReleaseLine(t *testing.T) {
+	h := limitHub(t, t.TempDir())
+	used, allowed := 50.0, 40.0
+	wins := []quotaWindow{{Window: "weekly", Used: &used, Expected: 30, Allowed: &allowed}}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.st.Settings.QuotaThrottle = true
+	h.quota = quotaReading{At: time.Now().Add(-10 * time.Second), Held: true, Windows: wins, ReleaseIn: 10*time.Minute + 10*time.Second}
+	if v := h.quotaView(); !strings.Contains(v.Title, "\nRuns are released in about 10 min (the dashboard's time to slack release)\nThey start once") {
+		t.Errorf("counting down: %q", v.Title)
+	}
+	h.quota.At = time.Now().Add(-20 * time.Minute)
+	if v := h.quotaView(); strings.Contains(v.Title, "Runs are released") {
+		t.Errorf("a time already passed is shown: %q", v.Title)
+	}
+	h.quota = quotaReading{At: time.Now(), Windows: wins, ReleaseIn: time.Hour}
+	if v := h.quotaView(); strings.Contains(v.Title, "Runs are released") {
+		t.Errorf("shown while not throttled: %q", v.Title)
+	}
+	for d, want := range map[time.Duration]string{30 * time.Second: "less than a minute", 61 * time.Second: "about 2 min",
+		2 * time.Hour: "about 2 h", 2*time.Hour + 5*time.Minute: "about 2 h 5 min"} {
+		if got := waitText(d); got != want {
+			t.Errorf("waitText(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
