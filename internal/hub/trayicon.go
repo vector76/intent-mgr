@@ -29,12 +29,13 @@ func plainTrayLayers() trayLayers { return trayLayers{trayGreen, trayGreen, tray
 
 // trayState is what the three layers show, read from the hub (Hub.trayState).
 type trayState struct {
-	// InboxOwner: the inbox holds something in a section other than Decided for you
-	// (questions, held items, proposals to approve, blocked or waiting, waiting to be
-	// committed; R-ZYGD).
-	InboxOwner bool
-	// InboxDecided: Decided for you holds something.
-	InboxDecided bool
+	// InboxPopup: something waits that brings a popup when it arrives (a question, a held
+	// item, a parked item): a trayNeed marked Popup.
+	InboxPopup bool
+	// InboxWaiting: any section of the inbox holds something (R-ZYGD): questions, held
+	// items, proposals to approve, Decided for you, blocked or waiting, waiting to be
+	// committed.
+	InboxWaiting bool
 	// Steward: a steward's turn is running.
 	Steward bool
 	// Agents: a run other than a steward's turn is running (a worker's run, a review, a
@@ -45,17 +46,17 @@ type trayState struct {
 	HeldBack bool
 }
 
-// trayLayersFor maps the state to the layers' colours (I-SHR9, I-WGPA). Top: red when the
-// inbox holds anything other than Decided for you, yellow when Decided for you is all it
-// holds, green when it is empty. Middle: yellow while a steward's turn runs, green
+// trayLayersFor maps the state to the layers' colours (I-SHR9, I-WGPA, I-PAP8). Top: red
+// while something waits that brings a popup, otherwise yellow while anything else waits in
+// the inbox, green when it is empty. Middle: yellow while a steward's turn runs, green
 // otherwise. Bottom: yellow while any other run goes; with none, grey when the stop or the
 // throttle holds work back, green otherwise. Only the bottom layer is ever grey.
 func trayLayersFor(s trayState) trayLayers {
 	l := plainTrayLayers()
 	switch {
-	case s.InboxOwner:
+	case s.InboxPopup:
 		l[0] = trayRed
-	case s.InboxDecided:
+	case s.InboxWaiting:
 		l[0] = trayYellow
 	}
 	if s.Steward {

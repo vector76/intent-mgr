@@ -18,15 +18,15 @@ func TestTrayLayersFor(t *testing.T) {
 		want trayLayers
 	}{
 		{"idle", trayState{}, trayLayers{G, G, G}},
-		{"decided only", trayState{InboxDecided: true}, trayLayers{Y, G, G}},
-		{"owner needed", trayState{InboxOwner: true}, trayLayers{R, G, G}},
-		{"owner needed and decided", trayState{InboxOwner: true, InboxDecided: true}, trayLayers{R, G, G}},
+		{"inbox waits", trayState{InboxWaiting: true}, trayLayers{Y, G, G}},
+		{"popup", trayState{InboxPopup: true}, trayLayers{R, G, G}},
+		{"popup and more waiting", trayState{InboxPopup: true, InboxWaiting: true}, trayLayers{R, G, G}},
 		{"steward", trayState{Steward: true}, trayLayers{G, Y, G}},
 		{"agents", trayState{Agents: true}, trayLayers{G, G, Y}},
 		{"held back", trayState{HeldBack: true}, trayLayers{G, G, X}},
 		{"held back but running", trayState{HeldBack: true, Agents: true}, trayLayers{G, G, Y}},
 		{"held back with a steward", trayState{HeldBack: true, Steward: true}, trayLayers{G, Y, X}},
-		{"everything", trayState{InboxOwner: true, Steward: true, Agents: true, HeldBack: true}, trayLayers{R, Y, Y}},
+		{"everything", trayState{InboxPopup: true, InboxWaiting: true, Steward: true, Agents: true, HeldBack: true}, trayLayers{R, Y, Y}},
 	}
 	for _, c := range cases {
 		if got := trayLayersFor(c.s); got != c.want {
@@ -35,7 +35,7 @@ func TestTrayLayersFor(t *testing.T) {
 	}
 	// Only the bottom layer is ever grey, whatever the state.
 	for bits := 0; bits < 32; bits++ {
-		s := trayState{InboxOwner: bits&1 != 0, InboxDecided: bits&2 != 0, Steward: bits&4 != 0, Agents: bits&8 != 0, HeldBack: bits&16 != 0}
+		s := trayState{InboxPopup: bits&1 != 0, InboxWaiting: bits&2 != 0, Steward: bits&4 != 0, Agents: bits&8 != 0, HeldBack: bits&16 != 0}
 		l := trayLayersFor(s)
 		if l[0] == X || l[1] == X {
 			t.Errorf("%+v: top or middle layer grey: %v", s, l)
@@ -80,36 +80,93 @@ func wantLayers(t *testing.T, h *Hub, what string, want trayLayers) {
 	}
 }
 
+// inboxCase is one kind of thing that waits in the inbox, set up on a hub with an empty one.
+type inboxCase struct {
+	name       string
+	set, clear func()
+	popup      bool // brings a popup, and so turns the top layer red (I-PAP8)
+}
+
+func inboxCases(h *Hub) []inboxCase {
+	it := h.st.Items[1]
+	return []inboxCase{
+		{"a question", func() {
+			it.Status = StParked
+			h.st.Questions = append(h.st.Questions, &Question{ID: "Q-1", Item: "W-2", Worker: "w-2", Text: "Which port?"})
+		}, func() { h.st.Questions = nil; it.Status = StDone }, true},
+		{"a held item", func() { it.Status = StHeld }, func() { it.Status = StDone }, true},
+		{"a parked item", func() { it.Status = StParked }, func() { it.Status = StDone }, true},
+		{"a proposal", func() { it.Status = StProposed }, func() { it.Status = StDone }, false},
+		{"Decided for you", func() {
+			h.st.Decisions = append(h.st.Decisions, &Decision{ID: "PD-9", Item: "W-2", Status: "unconfirmed", Text: "Chose YAML."})
+		}, func() { h.st.Decisions = h.st.Decisions[:len(h.st.Decisions)-1] }, false},
+		{"waiting to be committed", func() { it.Uncommitted = true }, func() { it.Uncommitted = false }, false},
+		{"blocked or waiting", func() {
+			// A prerequisite no longer in the hub: it won't start without the owner (R-R7KW).
+			it.Status, it.Prereqs = StWaiting, []string{"W-GONE"}
+		}, func() { it.Status, it.Prereqs = StDone, nil }, false},
+	}
+}
+
 func TestTrayLayersInbox(t *testing.T) {
 	G, Y, R := trayGreen, trayYellow, trayRed
 	h := layersHub(t)
 	wantLayers(t, h, "empty inbox", trayLayers{G, G, G})
 
-	h.st.Decisions = append(h.st.Decisions, &Decision{ID: "PD-1", Item: "W-1", Status: "unconfirmed", Text: "Chose JSON."})
-	wantLayers(t, h, "Decided for you only", trayLayers{Y, G, G})
-
-	// Each of the other sections turns it red, on its own.
-	sections := map[string]struct{ set, clear func() }{
-		"a question": {func() {
-			h.st.Items[1].Status = StParked
-			h.st.Questions = append(h.st.Questions, &Question{ID: "Q-1", Item: "W-2", Worker: "w-2", Text: "Which port?"})
-		}, func() { h.st.Questions = nil; h.st.Items[1].Status = StDone }},
-		"a held item":             {func() { h.st.Items[1].Status = StHeld }, func() { h.st.Items[1].Status = StDone }},
-		"a proposal":              {func() { h.st.Items[1].Status = StProposed }, func() { h.st.Items[1].Status = StDone }},
-		"waiting to be committed": {func() { h.st.Items[1].Uncommitted = true }, func() { h.st.Items[1].Uncommitted = false }},
-		"blocked or waiting": {func() {
-			// A prerequisite no longer in the hub: it won't start without the owner (R-R7KW).
-			h.st.Items[1].Status, h.st.Items[1].Prereqs = StWaiting, []string{"W-GONE"}
-		}, func() { h.st.Items[1].Status, h.st.Items[1].Prereqs = StDone, nil }},
+	// Each kind on its own: red for what brings a popup, yellow for the rest; green again
+	// once it is gone.
+	for _, c := range inboxCases(h) {
+		c.set()
+		want := trayLayers{Y, G, G}
+		if c.popup {
+			want = trayLayers{R, G, G}
+		}
+		wantLayers(t, h, c.name+" only", want)
+		c.clear()
+		wantLayers(t, h, c.name+" cleared", trayLayers{G, G, G})
 	}
-	for name, s := range sections {
-		s.set()
-		wantLayers(t, h, name, trayLayers{R, G, G})
-		s.clear()
-		wantLayers(t, h, name+" cleared", trayLayers{Y, G, G})
+
+	// Red whatever else waits; when what brings a popup is answered or resumed and only
+	// yellow-tier things are left, yellow.
+	h.st.Decisions = append(h.st.Decisions, &Decision{ID: "PD-1", Item: "W-1", Status: "unconfirmed", Text: "Chose JSON."})
+	h.st.Items[0].Uncommitted = true
+	wantLayers(t, h, "yellow-tier things only", trayLayers{Y, G, G})
+	for _, c := range inboxCases(h) {
+		if !c.popup {
+			continue
+		}
+		c.set()
+		wantLayers(t, h, c.name+" with yellow-tier things", trayLayers{R, G, G})
+		c.clear()
+		wantLayers(t, h, c.name+" answered or resumed", trayLayers{Y, G, G})
 	}
 	h.st.Decisions[0].Status = "confirmed"
+	h.st.Items[0].Uncommitted = false
 	wantLayers(t, h, "everything cleared", trayLayers{G, G, G})
+}
+
+// What turns the top layer red is what brings a popup when it arrives, and nothing that turns
+// it only yellow does (R-53W3, I-PAP8): both read trayNeed.Popup.
+func TestTrayRedIsWhatBringsAPopup(t *testing.T) {
+	h := layersHub(t)
+	at := time.Now()
+	for _, c := range inboxCases(h) {
+		var n trayNotifier
+		n.observe(h.trayView().Needs, at) // the empty inbox, seen first
+		c.set()
+		v := h.trayView()
+		_, first := n.observe(v.Needs, at.Add(time.Second))
+		_, due := n.observe(v.Needs, at.Add(2*time.Second)) // nothing more arrived: due now
+		popup := first || due
+		red := v.Layers[0] == trayRed
+		if red != popup || popup != c.popup {
+			t.Errorf("%s: red %v, popup %v; want both %v", c.name, red, popup, c.popup)
+		}
+		if v.Layers[0] == trayGreen {
+			t.Errorf("%s: the top layer is green with something in the inbox", c.name)
+		}
+		c.clear()
+	}
 }
 
 func TestTrayLayersRuns(t *testing.T) {

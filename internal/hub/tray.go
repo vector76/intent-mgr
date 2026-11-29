@@ -159,7 +159,6 @@ func (h *Hub) trayView() trayView {
 	var v trayView
 	a := h.activity(time.Now())
 	v.Running = a.Running
-	v.Layers = trayLayersFor(h.trayState(a))
 	for _, r := range a.Running {
 		if r.Kind == "worker" {
 			v.Workers = append(v.Workers, r)
@@ -167,6 +166,16 @@ func (h *Hub) trayView() trayView {
 			v.Others++
 		}
 	}
+	v.Needs = h.trayNeeds()
+	v.Layers = trayLayersFor(h.trayState(a, v.Needs))
+	return v
+}
+
+// trayNeeds lists what waits for the owner, as the tray shows it. Its Popup marks are the one
+// place that says what brings a popup: the notifier announces those, and the top layer is red
+// while any of them waits (Hub.trayState). Callers hold h.mu.
+func (h *Hub) trayNeeds() []trayNeed {
+	var needs []trayNeed
 	asked := map[string]bool{}
 	for _, q := range h.st.Questions {
 		it := h.st.item(q.Item)
@@ -178,29 +187,30 @@ func (h *Hub) trayView() trayView {
 		if q.Restated != "" {
 			text = q.Restated
 		}
-		v.Needs = append(v.Needs, trayNeed{Key: "question:" + q.ID, Item: it.ID, Title: it.Title,
+		needs = append(needs, trayNeed{Key: "question:" + q.ID, Item: it.ID, Title: it.Title,
 			What: "has a question (" + q.ID + "): " + oneLine(text, 160), Popup: true})
 	}
 	for _, it := range h.st.Items {
 		switch {
 		case it.Status == StHeld:
-			v.Needs = append(v.Needs, trayNeed{Key: "held:" + it.ID, Item: it.ID, Title: it.Title,
+			needs = append(needs, trayNeed{Key: "held:" + it.ID, Item: it.ID, Title: it.Title,
 				What: "is held: " + oneLine(it.HoldReason, 160), Popup: true})
 		case it.Status == StParked && !asked[it.ID]:
-			v.Needs = append(v.Needs, trayNeed{Key: "parked:" + it.ID, Item: it.ID, Title: it.Title,
+			needs = append(needs, trayNeed{Key: "parked:" + it.ID, Item: it.ID, Title: it.Title,
 				What: "is parked: a question waits for you", Popup: true})
 		case it.Status == StProposed:
-			v.Needs = append(v.Needs, trayNeed{Key: "proposed:" + it.ID, Item: it.ID, Title: it.Title,
+			needs = append(needs, trayNeed{Key: "proposed:" + it.ID, Item: it.ID, Title: it.Title,
 				What: "waits for its acceptance checks to be approved"})
 		}
 	}
-	sort.SliceStable(v.Needs, func(i, j int) bool { return v.Needs[i].Item < v.Needs[j].Item })
-	return v
+	sort.SliceStable(needs, func(i, j int) bool { return needs[i].Item < needs[j].Item })
+	return needs
 }
 
-// trayState reads what the icon's layers show, from a (the hub's activity now) and the
-// inbox's sections as Inbox & work draws them. Callers hold h.mu.
-func (h *Hub) trayState(a Activity) trayState {
+// trayState reads what the icon's layers show, from a (the hub's activity now), needs (what
+// waits for the owner, as trayNeeds lists it) and the inbox's sections as Inbox & work draws
+// them. Callers hold h.mu.
+func (h *Hub) trayState(a Activity, needs []trayNeed) trayState {
 	var s trayState
 	for _, r := range a.Running {
 		if r.Kind == "steward" {
@@ -217,8 +227,14 @@ func (h *Hub) trayState(a Activity) trayState {
 		p.Deadlocks = append(p.Deadlocks, h.cycleText(c))
 	}
 	h.fillInbox(p)
-	s.InboxOwner = len(p.Questions) > 0 || len(p.Held) > 0 || len(p.Proposed) > 0 || p.BlockedCount > 0 || len(p.Uncommitted) > 0
-	s.InboxDecided = len(p.Digest) > 0
+	// Red is exactly what brings a popup, so the two can't drift apart (R-53W3, I-PAP8).
+	for _, n := range needs {
+		if n.Popup {
+			s.InboxPopup = true
+		}
+	}
+	s.InboxWaiting = len(p.Questions) > 0 || len(p.Held) > 0 || len(p.Proposed) > 0 || len(p.Digest) > 0 ||
+		p.BlockedCount > 0 || len(p.Uncommitted) > 0
 	return s
 }
 
