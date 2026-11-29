@@ -185,9 +185,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   opening the item's page when clicked. Errors go to a log file. The hub is not started
   at sign-in. (I-JYAQ) The icon is a square cut into three horizontal layers stacked
   vertically with small gaps, like stacked flat boxes, in a medium-dark green, drawn so
-  each layer's colour can be set on its own. (I-HSJ5) The top layer shows the inbox: red
-  when it holds anything other than Decided for you (R-ZYGD), yellow when Decided for you
-  is all it holds, green when it is empty. The middle layer shows the steward: yellow
+  each layer's colour can be set on its own. (I-HSJ5) The top layer shows the inbox in
+  tiers of severity: red while something waits that brings a popup (a question, a held
+  item, a parked item); otherwise yellow while anything else waits in the inbox (a
+  proposal to approve, Decided for you, an item blocked or waiting, one waiting to be
+  committed; R-ZYGD); green when it is empty. (I-PAP8) The middle layer shows the steward: yellow
   while a steward turn runs, green otherwise. The bottom layer shows the workers: yellow
   while any agent other than the steward runs (worker runs, reviews, audits, global
   audits), green when none does, and grey instead of green when none runs only because

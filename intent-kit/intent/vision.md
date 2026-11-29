@@ -399,9 +399,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   which tracks quota all the time, Intent Manager runs when it is used. (I-JYAQ) The icon
   is a square cut into three horizontal layers with small gaps, like stacked flat boxes, in
   a medium-dark green. (I-HSJ5) The top layer shows the inbox, the middle the steward and
-  the bottom the workers: the top is red when something in the inbox needs the owner,
-  yellow when all that waits is decisions made on the owner's behalf seeking approval, and
-  green when nothing waits; the middle is yellow while the steward runs; the bottom is
+  the bottom the workers: the top has tiers of severity, red for what brings a popup
+  (a question, a held or parked item), yellow when what waits brings no popup (proposals,
+  decisions made on the owner's behalf, items blocked or waiting to be committed), and
+  green when nothing waits (I-PAP8); the middle is yellow while the steward runs; the bottom is
   yellow while any agent other than the steward runs, audits included, and green when none
   does, or grey when none runs only because the owner's stop or the quota throttle holds
   back work that would otherwise run; the middle layer is green while the steward is
