@@ -2,7 +2,7 @@ package kit
 
 import (
 	"bytes"
-	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,12 +11,11 @@ import (
 	"testing"
 )
 
-// W-G740's acceptance checks, against the kit's own Python tools on the same input, in both
-// layouts: check reports the same problems and notes for each kind it knows; render writes
-// the same METHOD-RULES.md byte for byte; retention, cite, attribute and uninstall make the
-// same changes with the same messages; land and sync land, refuse and change nothing alike.
+// W-G740's checks of imgr kit, land and sync, in both layouts, as golden files (golden_test.go):
+// what check reports for each kind of problem it knows; the changes and messages of
+// retention, cite, attribute and uninstall; how land and sync land, refuse and change nothing.
 
-// kstep is one command run by both: kit.py, land.py or sync.py, and its imgr counterpart.
+// kstep is one command: imgr kit, imgr land or imgr sync.
 type kstep struct {
 	tool   string // "kit", "land" or "sync"
 	dir    string // where it runs, relative to the project folder ("" for the folder itself)
@@ -56,24 +55,6 @@ func wfile(root, rel, text string) {
 	os.WriteFile(p, []byte(text), 0o600)
 }
 
-// runPyTool runs one of the kit's Python tools (from the tools folder of the checkout the
-// step runs in) the way the rules tell agents to: from that folder.
-func runPyTool(t *testing.T, py, dir, tools string, env []string, tool string, args []string) (int, string) {
-	t.Helper()
-	cmd := exec.Command(py, append([]string{filepath.Join(tools, tool+".py")}, args...)...)
-	cmd.Dir, cmd.Env = dir, env
-	var out, errb strings.Builder
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	err := cmd.Run()
-	code := 0
-	if ee, ok := err.(*exec.ExitError); ok {
-		code = ee.ExitCode()
-	} else if err != nil {
-		t.Fatal(err)
-	}
-	return code, universal([]byte(out.String())) + "|" + universal([]byte(errb.String()))
-}
-
 func runGoTool(dir string, env []string, tool string, args []string) (int, string) {
 	var out, errb bytes.Buffer
 	var code int
@@ -108,9 +89,7 @@ func kitState(t *testing.T, root, home string, separate bool, env []string) stri
 	}
 	for _, r := range repos {
 		b.WriteString("== " + r + "\n")
-		// land.py hands commit-tree its message in text mode, which on Windows writes CRLF into
-		// a merge commit's message; imgr land writes LF, as land.py does elsewhere
-		b.WriteString(strings.ReplaceAll(sh(t, r, env, "log", "--all", "--format=%s%n%b", "--name-status", "--no-renames"), "", ""))
+		b.WriteString(sh(t, r, env, "log", "--all", "--format=%s%n%b", "--name-status", "--no-renames"))
 		b.WriteString(sh(t, r, env, "branch", "-v", "--no-abbrev"))
 		b.WriteString(sh(t, r, env, "status", "--porcelain", "-uall"))
 		for _, key := range []string{"core.hooksPath", "intent-kit.name"} {
@@ -142,67 +121,34 @@ func kitState(t *testing.T, root, home string, separate bool, env []string) stri
 	return normTool(b.String(), root, home)
 }
 
-// compareKitSteps runs the steps in two copies of a fixture, kit.py's tools in one and imgr's
-// code in the other, and compares what each step prints, its exit code, and what is left.
-func compareKitSteps(t *testing.T, separate bool, steps []kstep) {
+// runKitSteps runs the steps in a fixture and compares what each step prints, its exit code,
+// and what is left with the test's golden file.
+func runKitSteps(t *testing.T, separate bool, steps []kstep) {
 	t.Helper()
-	py := findPython()
-	if py == "" {
-		t.Skip("python is needed to compare with the kit's tools")
-	}
-	if _, err := os.Stat(filepath.Join("..", "..", "intent-kit", "tools", "kit.py")); err != nil {
-		t.Skip("this project's kit.py isn't here")
-	}
-	pRoot, pHome, pEnv := kitFixture(t, separate)
-	gRoot, gHome, gEnv := kitFixture(t, separate)
+	root, home, env := kitFixture(t, separate)
+	var b strings.Builder
 	for i, s := range steps {
 		if s.before != nil {
-			s.before(pRoot, pHome)
-			s.before(gRoot, gHome)
+			s.before(root, home)
 		}
-		tools := filepath.Join("intent-kit", "tools")
-		if separate && s.dir != "" {
-			tools = "tools" // a worktree of the kit's own repository is a kit folder
-		}
-		pc, po := runPyTool(t, py, filepath.Join(pRoot, s.dir), tools, pEnv, s.tool, s.args)
-		gc, gout := runGoTool(filepath.Join(gRoot, s.dir), gEnv, s.tool, s.args)
-		isCheck := s.tool == "kit" && len(s.args) > 0 && s.args[0] == "check"
-		if pc != gc && !isCheck {
-			t.Errorf("step %d %s %v: exit %d from Python, %d from Go\npy: %s\ngo: %s", i, s.tool, s.args, pc, gc, po, gout)
-			continue
-		}
-		if pc == 2 && strings.Contains(po, "usage:") {
-			continue // a wrong command line: argparse's wording isn't kept
-		}
-		pn, gn := normTool(asImgr(po), pRoot, pHome), normTool(gout, gRoot, gHome)
-		if isCheck {
-			pc, pn = checkComparable(pc, pn)
-			gc, gn = checkComparable(gc, gn)
-			if pc != gc {
-				t.Errorf("step %d %s %v: exit %d from Python, %d from Go, past what differs by design\npy: %s\ngo: %s", i, s.tool, s.args, pc, gc, pn, gn)
-			}
-		}
-		t.Logf("step %d %s %v: %d %s", i, s.tool, s.args, pc, pn)
-		if pn != gn {
-			t.Errorf("step %d %s %v:\nPython: %q\nGo:     %q", i, s.tool, s.args, pn, gn)
-		}
+		code, out := runGoTool(filepath.Join(root, s.dir), env, s.tool, s.args)
+		fmt.Fprintf(&b, "== step %d: %s %s (in %q): exit %d\n%s\n", i, s.tool, strings.Join(s.args, " "),
+			filepath.ToSlash(s.dir), code, normTool(out, root, home))
 	}
-	if ps, gs := asImgr(kitState(t, pRoot, pHome, separate, pEnv)), kitState(t, gRoot, gHome, separate, gEnv); ps != gs {
-		if d := os.Getenv("KIT_PARITY_DUMP"); d != "" {
-			os.WriteFile(filepath.Join(d, "py.txt"), []byte(ps), 0o600)
-			os.WriteFile(filepath.Join(d, "go.txt"), []byte(gs), 0o600)
-		}
-		t.Errorf("what is left differs:\n--- Python:\n%s\n--- Go:\n%s", ps, gs)
+	b.WriteString("== left behind\n" + kitState(t, root, home, separate, env))
+	golden(t, t.Name(), b.String())
+}
+
+func layoutName(separate bool) string {
+	if separate {
+		return "separate"
 	}
+	return "tracked"
 }
 
 func bothLayouts(t *testing.T, steps func(separate bool) []kstep) {
 	for _, separate := range []bool{false, true} {
-		name := "tracked"
-		if separate {
-			name = "separate"
-		}
-		t.Run(name, func(t *testing.T) { compareKitSteps(t, separate, steps(separate)) })
+		t.Run(layoutName(separate), func(t *testing.T) { runKitSteps(t, separate, steps(separate)) })
 	}
 }
 
@@ -248,21 +194,38 @@ func del(rel string) func(root, home string) {
 	return func(root, home string) { os.Remove(filepath.Join(root, filepath.FromSlash(rel))) }
 }
 
-const goodHook = `python \"$CLAUDE_PROJECT_DIR/intent-kit/tools/capture_session.py\"`
+// pythonHook is the capture hook a project set up with the Python kit has, written as it
+// stands in a JSON string: what imgr kit check points out and imgr kit convert replaces.
+const pythonHook = `python \"$CLAUDE_PROJECT_DIR/intent-kit/tools/capture_session.py\"`
 
+// hooksJSON is a settings file whose three capture hooks run cmd (as it stands in a JSON
+// string), with a timeout on the SessionEnd hook if one is given, and another hook beside them.
 func hooksJSON(cmd string, endTimeout string) string {
-	h := func(extra string) string {
-		return `[{"hooks": [{"type": "command", "command": "` + cmd + `"` + extra + `}]}]`
+	return hooksJSONFor(func(string) string { return cmd }, endTimeout)
+}
+
+// imgrHooksJSON is hooksJSON with the capture hooks imgr kit render writes.
+func imgrHooksJSON(endTimeout string) string {
+	return hooksJSONFor(func(event string) string {
+		q := pyJSONStr(hookCommandFor(event), false)
+		return q[1 : len(q)-1]
+	}, endTimeout)
+}
+
+func hooksJSONFor(cmd func(event string) string, endTimeout string) string {
+	h := func(event, extra string) string {
+		return `[{"hooks": [{"type": "command", "command": "` + cmd(event) + `"` + extra + `}]}]`
 	}
 	end := ""
 	if endTimeout != "" {
 		end = `, "timeout": ` + endTimeout
 	}
-	return `{"model": "x", "hooks": {"SessionStart": ` + h("") + `, "Stop": ` + h("") + `, "SessionEnd": ` + h(end) +
+	return `{"model": "x", "hooks": {"SessionStart": ` + h("SessionStart", "") + `, "Stop": ` + h("Stop", "") +
+		`, "SessionEnd": ` + h("SessionEnd", end) +
 		`, "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "other"}]}]}}`
 }
 
-func TestKitCheckParity(t *testing.T) {
+func TestKitCheck(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		hookSettings := ".claude/settings.json"
 		if separate {
@@ -287,15 +250,14 @@ func TestKitCheckParity(t *testing.T) {
 				func(root, home string) { initRecord(t, root) },
 				put(hookSettings, hooksJSON("python capture_session.py", ""))),
 			check(put("intent-kit/record/.gitattributes", "transcript-dirs.txt merge=union\n"),
-				put(hookSettings, hooksJSON(goodHook, "")),
+				put(hookSettings, hooksJSON(pythonHook, "")),
 				putHome(".claude/settings.json", `{"cleanupPeriodDays": 100}`)),
-			check(put(hookSettings, hooksJSON(goodHook, "30")),
-				put(".claude/settings.json", `{"cleanupPeriodDays": 9999, "hooks": `+strings.TrimPrefix(strings.TrimSuffix(hooksJSON(goodHook, "30"), "}"), `{"model": "x", "hooks": `)+`}`),
+			check(put(hookSettings, imgrHooksJSON("30")),
+				put(".claude/settings.json", `{"cleanupPeriodDays": 9999, "hooks": `+strings.TrimPrefix(strings.TrimSuffix(imgrHooksJSON("30"), "}"), `{"model": "x", "hooks": `)+`}`),
 				putHome(".claude/settings.json", `{"cleanupPeriodDays": 99999}`)),
-			check(put(".claude/settings.json", hooksJSON(goodHook, "30")),
+			check(put(".claude/settings.json", imgrHooksJSON("30")),
 				put("intent-kit/intent/vision.md", "# Vision\n\nNo section.\n"),
 				put("intent-kit/README.md", "Run to_main.py.\n"),
-				del("intent-kit/tools/land.py"),
 				putHome(".claude/settings.json", `{not json`)),
 			// a changed entry, an identifier used twice, an entry naming no author, a wrong hooksPath
 			check(put("intent-kit/intent/log/I-0001-first.md", "---\nid: I-0001\nauthor: Owner\n---\n\nOther words.\n"),
@@ -320,20 +282,16 @@ func TestKitCheckParity(t *testing.T) {
 			check(func(root, home string) {
 				jsonl(t, filepath.Join(transcripts(root, home), "s2.jsonl"), human("2026-11-29T10:01:00Z", "s2", "Hello."))
 				cfg, _ := os.ReadFile(filepath.Join(root, "intent-kit", "config.json"))
-				s := strings.Replace(string(cfg), `"python": "python"`, `"python": "no-such-python-here"`, 1)
-				s = strings.Replace(s, `"kit_version"`, `"sources": {"x": [1]}, "kit_version"`, 1)
-				wfile(root, "intent-kit/config.json", s)
+				wfile(root, "intent-kit/config.json", strings.Replace(string(cfg), `"project"`, `"sources": {"x": [1]}, "project"`, 1))
 			}),
 			// record/ tracked, then not ignored; CLAUDE.md without the import
 			check(put("CLAUDE.md", "# Project\n"),
 				func(root, home string) {
-					cfg, _ := os.ReadFile(filepath.Join(root, "intent-kit", "config.json"))
-					wfile(root, "intent-kit/config.json", strings.Replace(string(cfg), `"no-such-python-here"`, `"python"`, 1))
 					ign := ".gitignore"
 					if separate {
 						ign = "intent-kit/.gitignore"
 					}
-					wfile(root, ign, "__pycache__/\n")
+					wfile(root, ign, "/out/\n")
 				}),
 			check(func(root, home string) {
 				repo := kitRepo(root, separate)
@@ -359,7 +317,7 @@ func TestKitCheckParity(t *testing.T) {
 	})
 }
 
-func TestKitRetentionParity(t *testing.T) {
+func TestKitRetention(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		ret := func(args []string, before ...func(root, home string)) kstep {
 			return kstep{tool: "kit", args: append([]string{"retention"}, args...), before: seq(before...)}
@@ -379,7 +337,7 @@ func TestKitRetentionParity(t *testing.T) {
 	})
 }
 
-func TestKitCiteParity(t *testing.T) {
+func TestKitCite(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		tr := filepath.Join("session.jsonl")
 		write := func(root, home string) {
@@ -404,7 +362,7 @@ func TestKitCiteParity(t *testing.T) {
 	})
 }
 
-func TestKitAttributeParity(t *testing.T) {
+func TestKitAttribute(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		attr := func(args []string, before ...func(root, home string)) kstep {
 			return kstep{tool: "kit", args: append([]string{"attribute"}, args...), before: seq(before...)}
@@ -426,7 +384,7 @@ func TestKitAttributeParity(t *testing.T) {
 	})
 }
 
-func TestKitUninstallParity(t *testing.T) {
+func TestKitUninstall(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		hookSettings := ".claude/settings.json"
 		if separate {
@@ -436,7 +394,7 @@ func TestKitUninstallParity(t *testing.T) {
 			return kstep{tool: "kit", args: append([]string{"uninstall"}, args...), before: seq(before...)}
 		}
 		return []kstep{
-			un(nil, put(hookSettings, hooksJSON(goodHook, "30"))),
+			un(nil, put(hookSettings, imgrHooksJSON("30"))),
 			un([]string{"--apply"}),
 			un(nil),
 			un([]string{"--apply"},
@@ -451,7 +409,7 @@ func TestKitUninstallParity(t *testing.T) {
 	})
 }
 
-func TestLandSyncParity(t *testing.T) {
+func TestLandSync(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		// worktrees of the kit's repository, inside the project folder and ignored by it
 		wt := func(name string) string {
@@ -514,45 +472,26 @@ func TestLandSyncParity(t *testing.T) {
 }
 
 // pyLoads accepts and rejects what json.loads does, with its message, and pyDumps writes
-// what json.dumps(indent=2) writes.
-func TestPyJSONMatchesPython(t *testing.T) {
-	py := findPython()
-	if py == "" {
-		t.Skip("python is needed")
-	}
+// what json.dumps(indent=2) writes (with and without ensure_ascii), as the golden file
+// recorded when they were compared with Python's.
+func TestPyJSON(t *testing.T) {
 	texts := []string{`{}`, `[]`, `{"a":1,}`, `[1,]`, ``, `  `, `{"a" 1}`, `[1 2]`, `"abc`, `{"a":1} x`, `"\q"`, "\"a\x01\"",
 		"\ufeff{}", `[1e400, -1e400, NaN, Infinity, -Infinity]`, `{"a":-0, "b":1E2, "c":1.5e-7, "d":1e16, "e": 12345678901234567890}`,
 		`[0.1, 100.0, 1e-5, 0.0001, 123456789012345678.0, -0.0, 5e-324, 1.7976931348623157e308, 1.0e+2, 3.14159]`,
 		`{"a": {"b": [], "c": {}}, "a": 2, "z": "é\u00e9\ud83d\ude00\n\t\"\\/\u007f"}`, `"\u12"`, `"\u12g4"`, `"\ud83d\uzzzz"`,
 		`{"a"`, `{"a":`, `{"a":1`, `[`, `{`, `{1:2}`, "{\n\"a\":\n tru}", `01`, `-`, `1.`, `.5`, `1e`, `[1e5]`, `"\`,
 		"\"\u2028\"", `{"x": [true, false, null, "s", 1, 2.5, {"y": []}]}`, `   [ 1 , 2 ]   `, "\t\r\n{\"a\":\r\n1}"}
-	data, _ := json.Marshal(texts)
-	script := "import json, sys\ntexts = json.loads(sys.stdin.buffer.read().decode('utf-8'))\nout = []\n" +
-		"for t in texts:\n  try:\n    v = json.loads(t)\n    out.append(['ok', json.dumps(v, indent=2), json.dumps(v, indent=2, ensure_ascii=False)])\n" +
-		"  except json.JSONDecodeError as e:\n    out.append(['err', str(e), ''])\n" +
-		"sys.stdout.buffer.write(json.dumps(out).encode('utf-8'))\n"
-	cmd := exec.Command(py, "-I", "-c", script)
-	cmd.Stdin = bytes.NewReader(data)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python: %v", err)
-	}
-	var want [][3]string
-	if err := json.Unmarshal(out, &want); err != nil {
-		t.Fatal(err)
-	}
+	var b strings.Builder
 	for i, text := range texts {
+		fmt.Fprintf(&b, "== text %d: %q\n", i, text)
 		v, err := pyLoads([]byte(text))
-		var got [3]string
 		if err != nil {
-			got = [3]string{"err", err.Error(), ""}
-		} else {
-			got = [3]string{"ok", pyDumps(v, true), pyDumps(v, false)}
+			fmt.Fprintf(&b, "err %s\n", err.Error())
+			continue
 		}
-		if got != want[i] {
-			t.Errorf("text %d %q:\nPython: %q\nGo:     %q", i, text, want[i], got)
-		}
+		fmt.Fprintf(&b, "ok\n%s\n-- not ASCII:\n%s\n", pyDumps(v, true), pyDumps(v, false))
 	}
+	golden(t, t.Name(), b.String())
 }
 
 func initRecord(t *testing.T, root string) {
@@ -562,7 +501,7 @@ func initRecord(t *testing.T, root string) {
 }
 
 // The "merge" landing policy, and landing when main isn't checked out anywhere (both policies).
-func TestLandMergeParity(t *testing.T) {
+func TestLandMerge(t *testing.T) {
 	for _, policy := range []string{"merge", "linear"} {
 		t.Run(policy, func(t *testing.T) {
 			bothLayouts(t, func(separate bool) []kstep {
@@ -627,26 +566,4 @@ func TestLandMergeParity(t *testing.T) {
 func readStr(root, rel string) string {
 	data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	return string(data)
-}
-
-// divergedRe are the problems imgr kit check reports differently from kit.py by design since
-// the switch to imgr (R-BY45): the hooks (imgr's, not Python's), the commit hook, the Python
-// command and tools (no longer needed), the version of the kit files (R-NWN9), and what sets
-// a project up or restores a missing METHOD.md (imgr init, from its built-in kit files, R-2C9H).
-var divergedRe = regexp.MustCompile(`(?m)^kit: PROBLEM: .*(hook running|hooks don't run|isn't the kit's commit hook|` +
-	`the Python command in|is Python \d|/tools/\w+\.py is missing|kit files are imgr's|kit files are an older imgr's|` +
-	`METHOD\.md is missing|this project isn't set up).*\n`)
-
-// checkComparable is check's output without the problems that differ by design, and the exit
-// code it would have without them.
-func checkComparable(code int, out string) (int, string) {
-	out = divergedRe.ReplaceAllString(out, "")
-	out = strings.Replace(out, "kit: check passed\n", "", 1)
-	if code == 0 || code == 1 {
-		code = 0
-		if strings.Contains(out, "kit: PROBLEM: ") {
-			code = 1
-		}
-	}
-	return code, out
 }

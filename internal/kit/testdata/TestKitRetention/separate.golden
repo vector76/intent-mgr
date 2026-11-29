@@ -1,0 +1,118 @@
+== step 0: kit retention (in ""): exit 0
+kit: Claude Code keeps session transcripts on this machine for 30 days, its default: <ROOT>/.claude/settings.json doesn't set cleanupPeriodDays
+kit: Sessions are meant to be kept for a long time, to learn from later, and a session Claude Code has deleted can't be resumed. The record keeps its own copy of each captured session either way. With the owner's OK: imgr kit retention --set 9999
+|
+== step 1: kit retention --set 0 (in ""): exit 1
+kit: FAILED: Claude Code accepts 1 day or more
+|
+== step 2: kit retention --set 9999 (in ""): exit 0
+kit: Claude Code now keeps session transcripts on this machine for 9999 days (cleanupPeriodDays in <ROOT>/.claude/settings.json; it was unset). This is the user's own setting and applies to every project here
+|
+== step 3: kit retention (in ""): exit 0
+kit: Claude Code keeps session transcripts on this machine for 9999 days (cleanupPeriodDays in <ROOT>/.claude/settings.json)
+kit: .claude/settings.json sets cleanupPeriodDays too. Take it out: the cleanup covers every project on the machine, so the value belongs in the user's settings only
+kit: .claude/settings.local.json sets cleanupPeriodDays too. Take it out: the cleanup covers every project on the machine, so the value belongs in the user's settings only
+|
+== step 4: kit retention --set 12000 (in ""): exit 0
+kit: Claude Code now keeps session transcripts on this machine for 12000 days (cleanupPeriodDays in <ROOT>/.claude/settings.json; it was 30.5). This is the user's own setting and applies to every project here
+|
+== step 5: kit retention (in ""): exit 0
+kit: Claude Code keeps session transcripts on this machine for 1e+06 days (cleanupPeriodDays in <ROOT>/.claude/settings.json)
+kit: .claude/settings.json sets cleanupPeriodDays too. Take it out: the cleanup covers every project on the machine, so the value belongs in the user's settings only
+kit: .claude/settings.local.json sets cleanupPeriodDays too. Take it out: the cleanup covers every project on the machine, so the value belongs in the user's settings only
+|
+== step 6: kit retention --set 3 (in ""): exit 1
+kit: FAILED: <ROOT>/.claude/settings.json isn't valid JSON, so it wasn't changed. Fix it, or set cleanupPeriodDays by hand
+|
+== step 7: kit retention (in ""): exit 1
+kit: <ROOT>/.claude/settings.json isn't valid JSON
+|
+== step 8: kit retention --set 3 (in ""): exit 1
+kit: FAILED: <ROOT>/.claude/settings.json doesn't hold a settings object, so it wasn't changed
+|
+== step 9: kit retention --set=40 (in ""): exit 0
+kit: Claude Code now keeps session transcripts on this machine for 40 days (cleanupPeriodDays in <ROOT>/.claude/settings.json; it was unset). This is the user's own setting and applies to every project here
+|
+== left behind
+== <ROOT>
+code
+
+
+A	CLAUDE.md
+A	main.go
+* main <SHA> code
+?? .claude/settings.json
+?? .claude/settings.local.json
+core.hooksPath=no-hooks
+intent-kit.name=Owner
+== <ROOT>/intent-kit
+start
+Session: <SHA>-65e4-43d6-b9d4-<SHA>
+
+
+A	.gitignore
+A	METHOD-RULES.md
+A	PROJECT-RULES.md
+A	config.json
+A	githooks/prepare-commit-msg
+A	intent/log/I-0001-first.md
+A	intent/vision.md
+A	plan/decisions/D-AAAA-old.md
+A	plan/requirements.md
+* main <SHA> start
+core.hooksPath=githooks
+intent-kit.name=Owner
+-- CLAUDE.md:
+# Project
+
+@intent-kit/METHOD-RULES.md
+
+-- .claude/settings.json:
+{"cleanupPeriodDays": 5}
+-- .claude/settings.local.json:
+{"cleanupPeriodDays": 7.5}
+-- intent-kit/config.json:
+{
+  "imgr_kit_version": 1,
+  "project": "Notes",
+  "summary": "A notes tool.",
+  "main_branch": "main",
+  "visibility": "publishable",
+  "layers": [
+    "research",
+    "concepts",
+    "experiments"
+  ],
+  "stances": [],
+  "landing": "linear",
+  "push_on_land": false,
+  "agents": "claude-only",
+  "backplane": false,
+  "record_commit_every": 10,
+  "not_human_prefixes": []
+}
+
+-- intent-kit/METHOD-RULES.md:
+# Rules
+
+-- intent-kit/intent/vision.md:
+# Vision
+
+A notes tool.
+
+## Open questions and tensions
+
+None.
+
+-- intent-kit/intent/log/I-0001-first.md:
+---
+id: I-0001
+author: Owner
+---
+
+The first words.
+
+-- home settings: {
+  "cleanupPeriodDays": 40
+}
+

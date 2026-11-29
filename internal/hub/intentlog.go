@@ -24,7 +24,7 @@ import (
 //     for the owner. The entries the hub writes are the owner's words it records for a
 //     worker, which it commits at once in kit commits of its own, and the steward's captures,
 //     which may still be uncommitted when a worker commits (hubWroteEntries).
-//   - The kit's check (kit.py check) flags a committed entry that differs from the commit
+//   - The kit's check (imgr kit check) flags a committed entry that differs from the commit
 //     that first added it.
 
 // intentLogDir is the intent log, relative to the project folder.

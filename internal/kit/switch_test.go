@@ -134,7 +134,7 @@ func switchedKit(t *testing.T, separate bool) (root, home string, env []string) 
 	if separate {
 		settings = ".claude/settings.local.json"
 	}
-	wfile(root, settings, hooksJSON(goodHook, ""))
+	wfile(root, settings, hooksJSON(pythonHook, ""))
 	wfile(root, "intent-kit/githooks/prepare-commit-msg", pythonCommitHook)
 	wfile(root, "intent-kit/METHOD.md", "# Method\n")
 	cfgPath := filepath.Join(root, "intent-kit", "config.json")
@@ -203,7 +203,7 @@ func TestSwitchedKitPassesCheck(t *testing.T) {
 			t.Errorf("the commit hook: %q", data)
 		}
 		// the Python kit's hooks, put back, are reported
-		wfile(root, settings, hooksJSON(goodHook, "30"))
+		wfile(root, settings, hooksJSON(pythonHook, "30"))
 		out.Reset()
 		if code := KitRun(root, env, []string{"check"}, &out, &errb); code != 1 || !strings.Contains(out.String(), "hooks don't run imgr capture-session") {
 			t.Errorf("python hooks: %d %s", code, out.String())

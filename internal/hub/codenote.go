@@ -169,7 +169,7 @@ func (h *Hub) writeCodeNote(j codeNoteJob) (string, error) {
 		if strings.Contains(out, "nothing to commit") || strings.Contains(out, "no changes added") {
 			return gitHead(kit), nil // the same note was committed already
 		}
-		// Leave nothing staged: a later commit in the kit (entry.py docs) mustn't carry it.
+		// Leave nothing staged: a later commit in the kit (imgr entry docs) mustn't carry it.
 		kitGit(kit, j.session, append([]string{"reset", "-q", "--"}, paths...)...)
 		return "", err
 	}

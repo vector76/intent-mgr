@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sort"
@@ -32,7 +31,6 @@ type Config struct {
 	Claude     string        // the claude command
 	Imgr       string        // the client binary workers get on their PATH
 	RunTimeout time.Duration // a run longer than this is ended and its item held
-	Python     string        // runs the project's intent-kit tools
 	ForceGuard bool          // install the command guard even before it has rules (tests)
 	QuotaPoll  time.Duration // how often the usage dashboard is asked (quota.go); 0 for the default
 }
@@ -86,9 +84,6 @@ func New(cfg Config) (*Hub, error) {
 	}
 	if cfg.RunTimeout <= 0 {
 		cfg.RunTimeout = 60 * time.Minute
-	}
-	if cfg.Python == "" {
-		cfg.Python = findPython()
 	}
 	if err := os.MkdirAll(dataPath(cfg.Dir, "runs"), 0o700); err != nil {
 		return nil, err
@@ -145,15 +140,6 @@ func New(cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	return h, h.save()
-}
-
-func findPython() string {
-	for _, p := range []string{"python", "python3", "py"} {
-		if path, err := exec.LookPath(p); err == nil {
-			return path
-		}
-	}
-	return "python"
 }
 
 // save writes the state; callers hold h.mu.

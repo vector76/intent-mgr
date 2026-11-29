@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -231,45 +231,52 @@ func fakeClaude(mode string) int {
 
 // --- fixtures -------------------------------------------------------------------------
 
-const entryStub = `import sys, pathlib
-a = sys.argv[1:]
-if a[0] == "docs":
-    print("entry: committed the documents on main")
-    sys.exit(0)
-src = pathlib.Path(a[a.index("--file") + 1]).read_text(encoding="utf-8")
-slug = a[a.index("--slug") + 1]
-log = pathlib.Path("intent-kit/intent/log")
-log.mkdir(parents=True, exist_ok=True)
-n = len(list(log.glob("*.md"))) + 1
-eid = "I-T%03d" % n
-(log / f"{eid}-{slug}.md").write_bytes(src.replace("{ID}", eid).encode("utf-8"))
-print(f"entry: committed intent-kit/intent/log/{eid}-{slug}.md on main")
-`
-
-// The hub runs the kit's entries in Go (runEntry), not entry.py. A project whose entry.py
-// is entryStub is a stand-in kit: stubEntry does in its place what the stub script does
-// (numbered I-T001, ... entries, no git), so tests of the hub's own behaviour need no
-// repository. Every other project gets the real kit code.
+// A stand-in kit is a project whose kit config names, under "stand_in", the parts of the
+// kit's real code the tests of the hub's own behaviour do without: "entries" (stubEntry
+// writes numbered I-T001, ... entries in place of runEntry, with no git) and "sweep" (the
+// record sweep, runSweep, does nothing: there is no record repository to sweep into). Every
+// other project gets the real kit code.
 func init() {
 	real := runEntry
 	runEntry = func(root string, env []string, args ...string) ([]byte, error) {
-		if data, err := os.ReadFile(filepath.Join(root, "intent-kit", "tools", "entry.py")); err == nil && string(data) == entryStub {
+		if standsIn(root, "entries") {
 			return stubEntry(root, args)
 		}
 		return real(root, env, args...)
 	}
-	// Likewise the record sweep (runSweep), for a project whose capture_session.py is the
-	// stand-in sweepStub: there is no record repository to sweep into.
 	realSweep := runSweep
 	runSweep = func(root string, env []string) ([]byte, error) {
-		if data, err := os.ReadFile(filepath.Join(root, "intent-kit", "tools", "capture_session.py")); err == nil && string(data) == sweepStub {
+		if standsIn(root, "sweep") {
 			return []byte("swept\n"), nil
 		}
 		return realSweep(root, env)
 	}
 }
 
-const sweepStub = "print('swept')\n"
+// standsIn says whether the project's kit config names part under "stand_in".
+func standsIn(root, part string) bool {
+	data, err := os.ReadFile(filepath.Join(root, "intent-kit", "config.json"))
+	if err != nil {
+		return false
+	}
+	var cfg struct {
+		StandIn []string `json:"stand_in"`
+	}
+	json.Unmarshal(data, &cfg)
+	return slices.Contains(cfg.StandIn, part)
+}
+
+// writeKit gives the project an imgr kit (its config and rules), with the parts of it named
+// standing in (standsIn).
+func writeKit(t *testing.T, root string, parts ...string) {
+	t.Helper()
+	cfg, _ := json.Marshal(map[string]any{"imgr_kit_version": 1, "stand_in": append([]string{}, parts...)})
+	os.MkdirAll(filepath.Join(root, "intent-kit"), 0o700)
+	if err := os.WriteFile(filepath.Join(root, "intent-kit", "config.json"), append(cfg, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(root, "intent-kit", "METHOD-RULES.md"), []byte("# Rules\n"), 0o600)
+}
 
 func stubEntry(root string, a []string) ([]byte, error) {
 	if a[0] == "docs" {
@@ -301,11 +308,10 @@ func stubEntry(root string, a []string) ([]byte, error) {
 func makeProject(t *testing.T, kit bool) string {
 	root := t.TempDir()
 	if kit {
-		for _, d := range []string{"intent-kit/tools", "intent-kit/plan/decisions", "intent-kit/intent"} {
+		for _, d := range []string{"intent-kit/plan/decisions", "intent-kit/intent"} {
 			os.MkdirAll(filepath.Join(root, d), 0o700)
 		}
-		os.WriteFile(filepath.Join(root, "intent-kit/tools/entry.py"), []byte(entryStub), 0o600)
-		os.WriteFile(filepath.Join(root, "intent-kit/tools/capture_session.py"), []byte("print('swept')\n"), 0o600)
+		writeKit(t, root, "entries", "sweep")
 		os.WriteFile(filepath.Join(root, "intent-kit/plan/requirements.md"), []byte(
 			"# Requirements\n\n- **R-AB12** (hard) Notes can be exported.\n  Continuation line.\n- **R-CD34** (target) Something else.\n"), 0o600)
 		os.WriteFile(filepath.Join(root, "intent-kit/plan/decisions/D-0003-archived.md"), []byte("# D-0003\n\nArchived notes are left out of exports.\n"), 0o600)
@@ -321,9 +327,6 @@ type testHub struct {
 }
 
 func newTestHub(t *testing.T, mode string) *testHub {
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for the intent-kit stubs")
-	}
 	out := t.TempDir()
 	t.Setenv("FAKECLAUDE_MODE", mode)
 	t.Setenv("FAKECLAUDE_OUT", out)
@@ -1103,9 +1106,6 @@ func TestNoGuardNoRuns(t *testing.T) {
 	old := guardReady
 	guardReady = func() bool { return false }
 	defer func() { guardReady = old }()
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for the intent-kit stubs")
-	}
 	t.Setenv("FAKECLAUDE_MODE", "noreport")
 	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", MaxWorkers: 2, Model: "fake",
 		Claude: os.Args[0], Imgr: os.Args[0], RunTimeout: 30 * time.Second})

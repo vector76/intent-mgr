@@ -120,8 +120,8 @@ branch, and commits it in the kit's repository. Audits find an item's code throu
 (`imgr code W-XXXX` shows the commit's changes; `imgr code` lists the notes). A project with no
 kit keeps answers in the hub only.
 
-The kit's core is built into `imgr` too (R-PJP0). `imgr entry` takes the kit's `entry.py`
-command line and works locally, with no hub, in either layout, from anywhere in the project:
+The kit's core is built into `imgr` too (R-PJP0). `imgr entry` works locally, with no hub, in
+either layout, from anywhere in the project:
 
 ```
 imgr entry intent|decision|lesson|research|concept|experiment --slug NAME --file DRAFT [--no-commit]
@@ -130,13 +130,13 @@ imgr entry id R                          # a new identifier, for a requirement w
 imgr entry duplicates                    # identifiers used more than once, here and on main
 ```
 
-It writes and commits what `entry.py` does on the same input, refusals and the secret guard
-included (`go test ./internal/kit -run Parity` compares the two). The hub's capture, decide and
-commit-docs call the same code, so they need no Python. Inside a run the hub started, `imgr
+What it writes, commits and prints, refusals and the secret guard included, is checked against
+golden files (`go test ./internal/kit -run 'TestEntrySteps|TestRefusals|TestSecretGuard'`). The
+hub's capture, decide and commit-docs call the same code. Inside a run the hub started, `imgr
 entry` only draws identifiers and checks for duplicates; the record is written through the hub.
 
-Capturing intent from a plain Claude Code session is built in too. `imgr extract` takes the
-kit's `extract_human_messages.py` command line and works the same way, locally:
+Capturing intent from a plain Claude Code session is built in too. `imgr extract` works the
+same way, locally:
 
 ```
 imgr extract SESSION --list              # the session's messages, with * c [dialog] [program?] [inherited]
@@ -145,13 +145,11 @@ imgr extract SESSION --slug NAME --msg 4 [5 ...] [--question "<the agent's words
     [--author NAME] [--tags a,b] [--supersedes I-0001] [--no-commit] [--redact-secrets | --keep-secrets]
 ```
 
-It lists, refuses and writes what the Python tool does on the same transcript, and commits the
-same entry (`go test ./internal/kit -run Extract` compares the two, on built transcripts and on
-the real ones on the machine; `IMGR_PARITY_ALL=1` compares every one). Inside a run the hub
-started, it only lists: the steward captures through the hub (`imgr capture`).
+What it lists, refuses, writes and commits is checked against golden files, on built
+transcripts (`go test ./internal/kit -run Extract`). Inside a run the hub started, it only
+lists: the steward captures through the hub (`imgr capture`).
 
-The kit's setup and branch tools are built in as well: `imgr kit` takes `kit.py`'s command line,
-and `imgr land` and `imgr sync` take those of `land.py` and `sync.py`, locally, in either layout:
+The kit's setup and branch tools are built in as well, locally, in either layout:
 
 ```
 imgr kit check                           # verify the whole setup (also plain imgr kit)
@@ -166,18 +164,14 @@ imgr land [BRANCH] [--no-push] [--dry-run]
 imgr sync [--quiet]
 ```
 
-They print and change what the Python tools do on the same input: the same problems from
-check, a byte-identical METHOD-RULES.md, the same edits to the config and settings files, and
-the same landing (rebase and fast-forward, never a merge commit, with the merge policy too),
-refusing before anything changes when the combined result would use an identifier twice
-(`go test ./internal/kit -run 'TestKit|TestLand|TestRender|TestPyJSON'` compares them). Two
-things differ: a config that isn't valid JSON is reported by `imgr kit check`, where `kit.py`
-stops with a traceback, and a merge commit made with main not checked out has LF line ends
-on Windows, where `land.py` writes CRLF. Inside a run the hub started, only check, reading the
-retention and the name, the dry runs of attribute, uninstall and land, and help run.
+Landing rebases and fast-forwards, never a merge commit (or merges, under the merge policy),
+and refuses before anything changes when the combined result would use an identifier twice.
+What check reports, the edits to the config and settings files and how landing and syncing
+go are checked against golden files (`go test ./internal/kit -run
+'TestKit|TestLand|TestRender|TestPyJSON'`). Inside a run the hub started, only check, reading
+the retention and the name, the dry runs of attribute, uninstall and land, and help run.
 
-Recording sessions is built in too. `imgr capture-session` does what `capture_session.py`
-does, and `imgr record-secrets` what `record_secrets.py` does, locally, in either layout:
+Recording sessions is built in too, locally, in either layout:
 
 ```
 imgr capture-session < HOOK-JSON         # as Claude Code's SessionStart, Stop and SessionEnd hooks run it
@@ -188,10 +182,10 @@ imgr record-secrets ignore ID [ID ...]
 imgr record-secrets scrub ID [ID ...] [--sources]   # rewrites the record's history: the owner's call
 ```
 
-They copy the same files into the record, note the same author, make the same record commits,
-find the same secrets and leave the same scan state and history after a scrub as the Python
-tools (`go test ./internal/kit -run TestRecord` compares them on the same transcripts, in both
-layouts). The hub's record sweep after each run calls the same code, so it needs no Python.
+What they copy into the record, the authors they note, the record commits they make, the
+secrets they find and the scan state and history a scrub leaves are checked against golden
+files, in both layouts (`go test ./internal/kit -run TestRecord`). The hub's record sweep after
+each run calls the same code.
 Inside a run the hub started, `capture-session` runs (the kit's hooks run in the hub's runs
 too) and `record-secrets` only lists and scans: ignoring or scrubbing a finding is the owner's.
 
@@ -224,7 +218,10 @@ this in both layouts.
 ## Tests
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a
-  stand-in for `claude`.
+  stand-in for `claude`. It needs no Python.
+- `go test ./internal/kit -update`: rewrite the kit's golden files (`internal/kit/testdata/`)
+  after a deliberate change to what its commands print or leave; read the diff before
+  committing it.
 - `IMGR_REAL_CLAUDE=1 go test ./internal/hub -run TestRealAuditor`: the auditor with real
   claude on a scratch project (three small runs, Sonnet unless `IMGR_REAL_MODEL` says otherwise).
 - `python scripts/e2e.py`: the same loop with a real Haiku worker on a scratch project

@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,40 +10,31 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"intent-mgr/internal/kit"
 )
 
 // W-PPY5 (R-B11Z): a steward's intent entry and the documents updated from it land in one
-// commit. These run the kit's real code (package kit, which the hub calls in place of
-// entry.py) in a scratch repository.
+// commit. These run the kit's real code (package kit, which the hub calls) in a scratch
+// repository.
 
-// realKitProject is a git repository holding a copy of this project's intent-kit tools and
-// config, with a vision and requirements committed, and an untracked file at the top that
-// no capture or commit may take. (A stray intent entry in the log that nobody captured
-// through the hub now stops the steward's commits altogether: intentlog_test.go.)
+// realKitProject is a git repository holding an imgr kit with this project's kit config,
+// nothing standing in (writeKit), with a vision and requirements committed, and an untracked
+// file at the top that no capture or commit may take. (A stray intent entry in the log that
+// nobody captured through the hub now stops the steward's commits altogether:
+// intentlog_test.go.)
 func realKitProject(t *testing.T) string {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is needed")
 	}
-	kit := filepath.Join("..", "..", "intent-kit")
-	tools, _ := filepath.Glob(filepath.Join(kit, "tools", "*.py"))
-	if len(tools) == 0 {
-		t.Skip("this project's intent-kit tools aren't here")
-	}
 	root := makeProject(t, true)
-	for _, src := range tools {
-		data, err := os.ReadFile(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		os.WriteFile(filepath.Join(root, "intent-kit", "tools", filepath.Base(src)), data, 0o600)
-	}
-	cfg, err := os.ReadFile(filepath.Join(kit, "config.json"))
+	cfg, err := os.ReadFile(filepath.Join("..", "..", "intent-kit", "config.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(root, "intent-kit", "config.json"), cfg, 0o600)
-	os.WriteFile(filepath.Join(root, ".gitignore"), []byte("__pycache__/\nintent-kit/.state/\n"), 0o600)
+	os.WriteFile(filepath.Join(root, ".gitignore"), []byte("intent-kit/.state/\n"), 0o600)
 	runGit(t, root, "init", "-q", "-b", "main")
 	runGit(t, root, "config", "user.name", "Test")
 	runGit(t, root, "config", "user.email", "test@example.invalid")
@@ -254,51 +246,44 @@ func TestTurnEndCommitsWaitingEntry(t *testing.T) {
 	}
 }
 
-// Check 4: run by hand without --no-commit, entry.py intent and extract_human_messages.py
-// commit the entry at once, as before.
+// Check 4: run by hand without --no-commit, imgr entry intent and imgr extract commit the
+// entry at once, as before.
 func TestHandRunToolsStillCommitAtOnce(t *testing.T) {
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for the kit's own tools")
-	}
 	root := realKitProject(t)
-	py := findPython()
-	run := func(args ...string) string {
+	run := func(tool func(dir string, env []string, args []string, out, errb io.Writer) int, args ...string) string {
 		t.Helper()
-		cmd := exec.Command(py, args...)
-		cmd.Dir = root
-		cmd.Env = kitEnv("hand-session")
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("%v: %v\n%s", args, err, out)
+		var out strings.Builder
+		if code := tool(root, kitEnv("hand-session"), args, &out, &out); code != 0 {
+			t.Fatalf("%v: exit %d\n%s", args, code, out.String())
 		}
-		return string(out)
+		return out.String()
 	}
 	draft := filepath.Join(t.TempDir(), "draft.md")
 	os.WriteFile(draft, []byte("---\nid: {ID}\ndate: 2026-11-28\n---\n\nHand-written words.\n"), 0o600)
-	out := run("intent-kit/tools/entry.py", "intent", "--slug", "by-hand", "--file", draft)
+	out := run(kit.Run, "intent", "--slug", "by-hand", "--file", draft)
 	id := intentIDRe.FindString(out)
 	if subs := newCommits(t, root); len(subs) != 1 || subs[0] != "Add "+id+": by-hand" {
-		t.Fatalf("entry.py intent: commits %q (%s)", subs, out)
+		t.Fatalf("imgr entry intent: commits %q (%s)", subs, out)
 	}
 
 	transcript := filepath.Join(t.TempDir(), "session-hand.jsonl")
 	at := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 	os.WriteFile(transcript, []byte(`{"type":"user","sessionId":"hand-session","timestamp":"`+at+`","message":{"role":"user","content":"I want the export to be fast."}}`+"\n"), 0o600)
-	out = run("intent-kit/tools/extract_human_messages.py", transcript, "--slug", "fast-export", "--msg", "1", "--author", "Owner")
+	out = run(kit.Extract, transcript, "--slug", "fast-export", "--msg", "1", "--author", "Owner")
 	id2 := intentIDRe.FindString(out)
 	if subs := newCommits(t, root); len(subs) != 2 || subs[0] != "Capture "+id2+": fast-export" {
-		t.Fatalf("extract_human_messages.py: commits %q (%s)", subs, out)
+		t.Fatalf("imgr extract: commits %q (%s)", subs, out)
 	}
 	strayStaysOut(t, root)
 
-	// and with --no-commit, the extractor leaves it for entry.py docs
+	// and with --no-commit, the extractor leaves it for imgr entry docs
 	os.WriteFile(transcript, []byte(`{"type":"user","sessionId":"hand-session","timestamp":"`+at+`","message":{"role":"user","content":"And small."}}`+"\n"), 0o600)
-	out = run("intent-kit/tools/extract_human_messages.py", transcript, "--slug", "small", "--msg", "1", "--author", "Owner", "--no-commit")
+	out = run(kit.Extract, transcript, "--slug", "small", "--msg", "1", "--author", "Owner", "--no-commit")
 	id3 := intentIDRe.FindString(out)
 	if subs := newCommits(t, root); len(subs) != 2 {
 		t.Fatalf("--no-commit committed: %q", subs)
 	}
-	run("intent-kit/tools/entry.py", "docs", "-m", "Vision: small", "--entry", "intent-kit/intent/log/"+id3+"-small.md")
+	run(kit.Run, "docs", "-m", "Vision: small", "--entry", "intent-kit/intent/log/"+id3+"-small.md")
 	if subs := newCommits(t, root); len(subs) != 3 || subs[0] != "Add "+id3+": small" {
 		t.Fatalf("docs with only an entry waiting: commits %q", subs)
 	}
@@ -306,8 +291,7 @@ func TestHandRunToolsStillCommitAtOnce(t *testing.T) {
 
 // W-MZ75 (R-PJP0): the steward's capture, decide and commit-docs need no Python. The hub
 // runs the kit's code itself; here every folder on the PATH that holds a python is taken off
-// it (git keeps the rest of its environment), and the hub's own setting names a python that
-// doesn't exist.
+// it (git keeps the rest of its environment).
 func TestStewardToolsWithoutPython(t *testing.T) {
 	root := realKitProject(t)
 	var keep []string
@@ -333,8 +317,7 @@ func TestStewardToolsWithoutPython(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git shares a folder with python on this PATH")
 	}
-	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", Model: "fake", Claude: "claude-not-run",
-		Python: filepath.Join(t.TempDir(), "no-such-python")})
+	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", Model: "fake", Claude: "claude-not-run"})
 	if err != nil {
 		t.Fatal(err)
 	}

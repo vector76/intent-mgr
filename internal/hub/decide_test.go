@@ -2,13 +2,13 @@ package hub
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"intent-mgr/internal/cli"
+	"intent-mgr/internal/kit"
 )
 
 // W-GCGH (R-5PVE, R-B11Z): the steward records a new decision through the hub, committed in
@@ -188,28 +188,24 @@ func TestDecideListed(t *testing.T) {
 	}
 }
 
-// Check 7: kit.py check finds nothing wrong with the decision once committed. The scratch
+// Check 7: imgr kit check finds nothing wrong with the decision once committed. The scratch
 // repository isn't a full kit setup (no hooks, no record, no rendered rules), so check
 // reports those; nothing it reports may be about the decision or its identifier.
 func TestDecideKitCheck(t *testing.T) {
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for kit.py check")
-	}
 	h, root := kitHub(t)
 	did, _ := decide(t, h, "plain-exports", decisionDraft)
 	if _, err := h.CommitDocs("steward-of-proj", "Decision: plain exports"); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(findPython(), "intent-kit/tools/kit.py", "check")
-	cmd.Dir = root
-	cmd.Env = kitEnv("")
-	out, _ := cmd.CombinedOutput()
-	if !strings.Contains(string(out), "kit:") {
-		t.Fatalf("kit.py check didn't run: %s", out)
+	var b strings.Builder
+	kit.KitRun(root, kitEnv(""), []string{"check"}, &b, &b)
+	out := b.String()
+	if !strings.Contains(out, "kit:") {
+		t.Fatalf("imgr kit check didn't run: %s", out)
 	}
-	for _, line := range strings.Split(string(out), "\n") {
+	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "PROBLEM") && (strings.Contains(line, did) || strings.Contains(line, "decisions")) {
-			t.Errorf("kit.py check on the decision: %s", line)
+			t.Errorf("imgr kit check on the decision: %s", line)
 		}
 	}
 }

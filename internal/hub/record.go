@@ -331,10 +331,9 @@ var runSweep = func(root string, env []string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// runEntry runs the kit's entries and document commits (imgr entry: entry.py's command
-// line in Go, package kit) on the project's kit folder, in this process, with env as the
-// tool's environment. It returns what the tool printed, and an error if it refused. Tests
-// replace it to stand in for a kit.
+// runEntry runs the kit's entries and document commits (imgr entry's code, package kit) on
+// the project's kit folder, in this process, with env as the tool's environment. It returns
+// what the tool printed, and an error if it refused. Tests replace it to stand in for a kit.
 var runEntry = func(root string, env []string, args ...string) ([]byte, error) {
 	var buf bytes.Buffer
 	if code := kit.Run(filepath.Join(root, "intent-kit"), env, args, &buf, &buf); code != 0 {
@@ -355,7 +354,7 @@ func (h *Hub) kitEntry(root, session string, args ...string) ([]byte, error) {
 // kitEnv is the environment of a kit tool run for the given session ("" for none): the
 // session goes to it as CLAUDE_CODE_SESSION_ID, as Claude Code gives it to the kit's hooks.
 func kitEnv(session string) []string {
-	env := append(childEnv(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
+	env := childEnv()
 	if session != "" {
 		env = append(env, "CLAUDE_CODE_SESSION_ID="+session)
 	}

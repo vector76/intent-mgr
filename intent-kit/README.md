@@ -9,7 +9,6 @@ plan/             requirements (R-), decisions (D-), lessons learned (L-)
 research/         what is known outside this project, with sources (N-)
 concepts/         candidate designs and hypotheses (C-)
 experiments/      builds, tests and calculations that answer open questions (E-)
-tools/            record-keeping scripts
 githooks/         the hook that adds a Session: trailer to each commit
 config.json       how this project is run, citing what set each choice
 METHOD-RULES.md   working rules for agents, generated from config.json

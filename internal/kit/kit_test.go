@@ -11,10 +11,32 @@ import (
 	"testing"
 )
 
-// fixture is a project with this repository's kit config (all three layers), commit hook
-// and, if present, its Python tools: the kit tracked by the project's repository, or
-// (separate) a repository of its own inside the project folder, excluded from the code
-// repository. It returns the project folder and the environment the kit runs in.
+// fixtureConfig is a fixture's kit config: an imgr kit's, with all three layers.
+const fixtureConfig = `{
+  "imgr_kit_version": 1,
+  "project": "Notes",
+  "summary": "A notes tool.",
+  "main_branch": "main",
+  "visibility": "publishable",
+  "layers": [
+    "research",
+    "concepts",
+    "experiments"
+  ],
+  "stances": [],
+  "landing": "linear",
+  "push_on_land": false,
+  "agents": "claude-only",
+  "backplane": false,
+  "record_commit_every": 10,
+  "not_human_prefixes": []
+}
+`
+
+// fixture is a project with an imgr kit (fixtureConfig, and this repository's commit hook):
+// the kit tracked by the project's repository, or (separate) a repository of its own inside
+// the project folder, excluded from the code repository. It returns the project folder and
+// the environment the kit runs in.
 func fixture(t *testing.T, separate bool) (string, []string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -33,11 +55,6 @@ func fixture(t *testing.T, separate bool) (string, []string) {
 			t.Fatal(err)
 		}
 	}
-	tools, _ := filepath.Glob(filepath.Join(src, "tools", "*.py"))
-	for _, f := range tools {
-		copyFile(f, filepath.Join(kit, "tools", filepath.Base(f)))
-	}
-	copyFile(filepath.Join(src, "config.json"), filepath.Join(kit, "config.json"))
 	copyFile(filepath.Join(src, "githooks", "prepare-commit-msg"), filepath.Join(kit, "githooks", "prepare-commit-msg"))
 	write := func(rel, text string) {
 		p := filepath.Join(root, filepath.FromSlash(rel))
@@ -46,6 +63,7 @@ func fixture(t *testing.T, separate bool) (string, []string) {
 			t.Fatal(err)
 		}
 	}
+	write("intent-kit/config.json", fixtureConfig)
 	write("intent-kit/intent/vision.md", "# Vision\n\nA notes tool.\n\n## Open questions and tensions\n\nNone.\n")
 	write("intent-kit/plan/requirements.md", "# Requirements\n\n- **R-AB12** (hard) Notes can be exported.\n")
 	write("intent-kit/plan/decisions/D-AAAA-old.md", "---\nid: D-AAAA\ndate: 2026-11-01\nstatus: active\nfrom: []\nagreed_by: [Owner]\n---\n# Old\n")
@@ -69,7 +87,7 @@ func fixture(t *testing.T, separate bool) (string, []string) {
 	}
 	if separate {
 		write("CLAUDE.md", "# Project\n\n@intent-kit/METHOD-RULES.md\n")
-		write("intent-kit/.gitignore", "__pycache__/\n/.state/\n/record/\n")
+		write("intent-kit/.gitignore", "/.state/\n/record/\n")
 		write("intent-kit/PROJECT-RULES.md", "# Project rules\n")
 		setup(root, "no-hooks")
 		write(".git/info/exclude", "/intent-kit/\n")
@@ -77,12 +95,14 @@ func fixture(t *testing.T, separate bool) (string, []string) {
 		git(root, "commit", "-q", "-m", "code")
 		setup(kit, "githooks")
 		git(kit, "add", "-A")
+		git(kit, "update-index", "--chmod=+x", "githooks/prepare-commit-msg") // as on every platform
 		git(kit, "commit", "-q", "-m", "start")
 	} else {
 		write("CLAUDE.md", "# Project\n\n@intent-kit/METHOD-RULES.md\n")
-		write(".gitignore", "__pycache__/\nintent-kit/.state/\nintent-kit/record/\n")
+		write(".gitignore", "intent-kit/.state/\nintent-kit/record/\n")
 		setup(root, "intent-kit/githooks")
 		git(root, "add", "-A")
+		git(root, "update-index", "--chmod=+x", "intent-kit/githooks/prepare-commit-msg")
 		git(root, "commit", "-q", "-m", "start")
 	}
 	var env []string
@@ -91,7 +111,7 @@ func fixture(t *testing.T, separate bool) (string, []string) {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "CLAUDE_CODE_SESSION_ID=test-session", "PYTHONUTF8=1", "PYTHONIOENCODING=utf-8", "PYTHONDONTWRITEBYTECODE=1")
+	env = append(env, "CLAUDE_CODE_SESSION_ID=test-session")
 	return root, env
 }
 
@@ -340,7 +360,7 @@ func TestSecretDetectors(t *testing.T) {
 	}
 }
 
-// The refusals entry.py makes, made the same way.
+// imgr entry's refusals.
 func TestRefusals(t *testing.T) {
 	root, env := fixture(t, false)
 	for _, c := range []struct {

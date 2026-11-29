@@ -1,0 +1,171 @@
+== step 0: land  (in ""): exit 1
+|land: FAILED: name the branch to land (or run this on that branch, not on main)
+
+== step 1: land nosuch (in ""): exit 1
+|land: FAILED: no local branch 'nosuch'
+
+== step 2: land b1 (in ""): exit 0
+land: nothing to land: b1 has no commits that main lacks
+|
+== step 3: sync  (in "intent-kit/.wt/b1"): exit 0
+sync: b1 already has everything on main
+|
+== step 4: land b1 --dry-run (in ""): exit 0
+land: b1 -> main by linear (1 commit(s), 1 new on main)
+  <SHA> on b1: plan/decisions/D-BBBB-new.md
+land: dry run; would land, then push to: (none)
+|
+== step 5: sync  (in "intent-kit/.wt/b1"): exit 0
+sync: rebased 1 commit(s) onto main (1 new commit(s) from main)
+|
+== step 6: land b1 (in ""): exit 1
+|land: FAILED: b1 has uncommitted changes in <ROOT>/intent-kit/.wt/b1; they would not be landed. Commit them first.
+
+== step 7: land b1 (in ""): exit 0
+land: b1 -> main by linear (1 commit(s))
+  <SHA> on b1: plan/decisions/D-BBBB-new.md
+land: main is now at <SHA>
+land: landed locally only
+|
+== step 8: land b1 (in ""): exit 0
+land: nothing to land: b1 has no commits that main lacks
+|
+== step 9: land b2 (in ""): exit 1
+|land: FAILED: landing would use an identifier twice; nothing was changed.
+  D-CCCC is used more than once in main with b2 (plan/decisions/D-CCCC-one.md, plan/decisions/D-CCCC-two.md). Tell the owner: a person decides which keeps it, gives the other a new identifier (imgr entry id D) and fixes the citations of the one that changed
+
+== step 10: sync  (in "intent-kit/.wt/b2"): exit 1
+sync: rebased 1 commit(s) onto main (1 new commit(s) from main)
+|sync: PROBLEM: D-CCCC is used more than once in b2 (plan/decisions/D-CCCC-one.md, plan/decisions/D-CCCC-two.md). Tell the owner: a person decides which keeps it, gives the other a new identifier (imgr entry id D) and fixes the citations of the one that changed
+
+== step 11: land b3 (in ""): exit 1
+land: b3 -> main by linear (1 commit(s), 1 new on main)
+  <SHA> on b3: intent/vision.md
+|sync: FAILED: b3 conflicts with main in:
+  intent/vision.md
+Nothing was changed. Resolve by hand, or ask the owner.
+land: FAILED: rebase onto main failed; nothing was changed (see above)
+
+== step 12: sync  (in "intent-kit/.wt/b3"): exit 1
+|sync: FAILED: b3 conflicts with main in:
+  intent/vision.md
+Nothing was changed. Resolve by hand, or ask the owner.
+
+== step 13: sync  (in "intent-kit/.wt/b4"): exit 0
+sync: fast-forwarded to main (1 new commit(s) from main)
+|
+== step 14: land b4 --no-push (in ""): exit 0
+land: nothing to land: b4 has no commits that main lacks
+|
+== left behind
+== <ROOT>
+code
+
+
+A	CLAUDE.md
+A	main.go
+* main <SHA> code
+core.hooksPath=no-hooks
+intent-kit.name=Owner
+== <ROOT>/intent-kit
+on b1: plan/decisions/D-BBBB-new.md
+Session: test-session
+
+
+A	plan/decisions/D-BBBB-new.md
+on b2: plan/decisions/D-CCCC-one.md
+Session: test-session
+
+
+A	plan/decisions/D-CCCC-one.md
+on b3: intent/vision.md
+Session: test-session
+
+
+M	intent/vision.md
+on main: research/b.md
+Session: test-session
+
+
+A	research/b.md
+on main: research/a.md
+Session: test-session
+
+
+A	research/a.md
+start
+Session: <SHA>-65e4-43d6-b9d4-<SHA>
+
+
+A	.gitignore
+A	METHOD-RULES.md
+A	PROJECT-RULES.md
+A	config.json
+A	githooks/prepare-commit-msg
+A	intent/log/I-0001-first.md
+A	intent/vision.md
+A	plan/decisions/D-AAAA-old.md
+A	plan/requirements.md
+on main: plan/decisions/D-CCCC-two.md
+Session: test-session
+
+
+A	plan/decisions/D-CCCC-two.md
+on main: intent/vision.md
+Session: test-session
+
+
+M	intent/vision.md
++ b1   <SHA> on b1: plan/decisions/D-BBBB-new.md
++ b2   <SHA> on b2: plan/decisions/D-CCCC-one.md
++ b3   <SHA> on b3: intent/vision.md
++ b4   <SHA> on main: research/b.md
+* main <SHA> on main: research/b.md
+core.hooksPath=githooks
+intent-kit.name=Owner
+-- CLAUDE.md:
+# Project
+
+@intent-kit/METHOD-RULES.md
+
+-- .claude/settings.json: none
+-- .claude/settings.local.json: none
+-- intent-kit/config.json:
+{
+  "imgr_kit_version": 1,
+  "project": "Notes",
+  "summary": "A notes tool.",
+  "main_branch": "main",
+  "visibility": "publishable",
+  "layers": [
+    "research",
+    "concepts",
+    "experiments"
+  ],
+  "stances": [],
+  "landing": "linear",
+  "push_on_land": false,
+  "agents": "claude-only",
+  "backplane": false,
+  "record_commit_every": 10,
+  "not_human_prefixes": []
+}
+
+-- intent-kit/METHOD-RULES.md:
+# Rules
+
+-- intent-kit/intent/vision.md:
+# Vision
+
+Main's.
+
+-- intent-kit/intent/log/I-0001-first.md:
+---
+id: I-0001
+author: Owner
+---
+
+The first words.
+
+-- home settings: 
+(none)

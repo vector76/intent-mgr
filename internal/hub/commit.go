@@ -125,10 +125,10 @@ func repoPrefix(root string) string {
 	return strings.TrimSpace(out)
 }
 
-// kitEntryRe is the subject entry.py gives an entry it adds ("Add I-K7QM: slug").
+// kitEntryRe is the subject imgr entry gives an entry it adds ("Add I-K7QM: slug").
 var kitEntryRe = regexp.MustCompile(`^Add [A-Z]-[0-9A-Z]{4}: `)
 
-// isKitEntry says whether c is an entry the kit's entry.py committed, as the hub does for
+// isKitEntry says whether c is an entry imgr entry committed, as the hub does for
 // a worker when it records the owner's answer, reply or overturn: it carries the worker's
 // session (kitEnv) but isn't the worker's own commit.
 func isKitEntry(c gitCommit) bool {

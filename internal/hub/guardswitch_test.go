@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -283,9 +282,6 @@ func TestNoGuardRunsOnlyWhileOff(t *testing.T) {
 	old := guardReady
 	guardReady = func() bool { return false }
 	defer func() { guardReady = old }()
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for the intent-kit stubs")
-	}
 	t.Setenv("FAKECLAUDE_MODE", "noreport")
 	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", MaxWorkers: 2, Model: "fake",
 		Claude: os.Args[0], Imgr: os.Args[0], RunTimeout: 30 * time.Second})

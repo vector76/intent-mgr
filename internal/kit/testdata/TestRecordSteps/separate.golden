@@ -1,0 +1,544 @@
+== step 0: kit whoami: exit 0
+kit: this clone records sessions and intent as Owner's
+|
+== step 1: kit whoami --set   : exit 1
+|kit: a name is one line of text
+
+== step 2: secrets : exit 1
+|record_secrets: <ROOT>/intent-kit/record isn't set up (imgr kit record)
+
+== step 3: capture --all: exit 1
+|capture_session: FAILED: intent-kit/record/ is not set up as its own git repository (in the main checkout: imgr kit record [--remote <private url>]); nothing copied. Run imgr kit check.
+
+== step 4: capture : exit 0
+intent-kit WARNING: this session is NOT being recorded: intent-kit/record/ is not set up as its own git repository (in the main checkout: imgr kit record [--remote <private url>]). Tell the owner and run `imgr kit check`.
+|
+== step 5: kit record: exit 0
+kit: record/ is now its own git repository
+|
+== step 6: kit record: exit 0
+|
+== step 7: capture : exit 0
+intent-kit: the private record holds 1 possible secret(s) that haven't been dealt with. Tell the owner. `imgr record-secrets` lists them, masked. Scrub or ignore them only when the owner asks, and suggest revoking any real one.
+|
+== step 8: secrets list: exit 0
+1 possible secret(s) in the record (masked):
+  <SHA>  GitHub token       ghp_... (44 chars)       sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl, sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+Ask the owner: scrub ID ... (rewrites the record's history) or ignore ID ... (not a secret).
+|
+== step 9: capture : exit 0
+{"systemMessage": "intent-kit: 1 possible secret(s) just reached the private record. `imgr record-secrets` lists them, masked; ask the agent to scrub or ignore them."}
+|
+== step 10: capture : exit 0
+|
+== step 11: capture : exit 0
+|
+== step 12: capture : exit 0
+|
+== step 13: capture : exit 0
+|capture_session: 'list' object has no attribute 'get'
+
+== step 14: capture : exit 0
+|
+== step 15: capture --all --commit: exit 0
+capture_session: synced 4 session(s) into <ROOT>/intent-kit/record/sessions
+|
+== step 16: secrets : exit 0
+2 possible secret(s) in the record (masked):
+  <SHA>  GitHub token       ghp_... (44 chars)       sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl, sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+  <SHA>  assigned secret    Q1w2... (16 chars)       sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+Ask the owner: scrub ID ... (rewrites the record's history) or ignore ID ... (not a secret).
+|
+== step 17: secrets scan: exit 0
+2 possible secret(s) in the record (masked):
+  <SHA>  GitHub token       ghp_... (44 chars)       sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl, sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+  <SHA>  assigned secret    Q1w2... (16 chars)       sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+Ask the owner: scrub ID ... (rewrites the record's history) or ignore ID ... (not a secret).
+|
+== step 18: secrets scan --full: exit 0
+2 possible secret(s) in the record (masked):
+  <SHA>  GitHub token       ghp_... (44 chars)       sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl, sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+  <SHA>  assigned secret    Q1w2... (16 chars)       sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+Ask the owner: scrub ID ... (rewrites the record's history) or ignore ID ... (not a secret).
+|
+== step 19: secrets ignore zz: exit 1
+|record_secrets: 'zz' matches 0 findings; use the ID from the list
+
+== step 20: secrets bogus: exit 1
+|imgr record-secrets: find secrets that have reached the private record, and scrub
+them when the owner asks. It works locally: no hub is needed.
+
+  imgr record-secrets                  list what's been found and not dealt with
+  imgr record-secrets scan [--full]    look again: new transcript text, or all of it
+  imgr record-secrets ignore ID [ID ...]
+                                       not a secret (or one the owner accepts): stop reminding
+  imgr record-secrets scrub ID [ID ...] [--sources]
+                                       redact them from the record's files and rewrite the
+                                       record's history so no commit holds them; --sources
+                                       also redacts Claude Code's own transcript copies (all
+                                       but this session's)
+
+A finding is shown by its ID, kind, a masked preview and the files it's in, never in full.
+Scrubbing rewrites the record's history, so do it only when the owner asks; it can't undo a
+leak, so a real secret should be revoked or changed as well. It does what the kit's
+record_secrets.py did, with the same record.
+
+== step 21: secrets scrub --sources: exit 1
+|imgr record-secrets: find secrets that have reached the private record, and scrub
+them when the owner asks. It works locally: no hub is needed.
+
+  imgr record-secrets                  list what's been found and not dealt with
+  imgr record-secrets scan [--full]    look again: new transcript text, or all of it
+  imgr record-secrets ignore ID [ID ...]
+                                       not a secret (or one the owner accepts): stop reminding
+  imgr record-secrets scrub ID [ID ...] [--sources]
+                                       redact them from the record's files and rewrite the
+                                       record's history so no commit holds them; --sources
+                                       also redacts Claude Code's own transcript copies (all
+                                       but this session's)
+
+A finding is shown by its ID, kind, a masked preview and the files it's in, never in full.
+Scrubbing rewrites the record's history, so do it only when the owner asks; it can't undo a
+leak, so a real secret should be revoked or changed as well. It does what the kit's
+record_secrets.py did, with the same record.
+
+== step 22: secrets scrub 3c37b797b7fd --sources: exit 0
+record_secrets: scrubbed 1 secret(s); 4 commit(s) of the record rewritten
+record_secrets: redacted 2 of Claude Code's own transcript file(s)
+record_secrets: scrubbing doesn't undo exposure. If a secret was real, revoke or change it.
+|
+== step 23: secrets : exit 0
+1 possible secret(s) in the record (masked):
+  <SHA>  assigned secret    Q1w2... (16 chars)       sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+Ask the owner: scrub ID ... (rewrites the record's history) or ignore ID ... (not a secret).
+|
+== step 24: capture --all --commit: exit 0
+capture_session: synced 4 session(s) into <ROOT>/intent-kit/record/sessions
+|
+== step 25: kit whoami --set  Some One : exit 0
+kit: sessions and intent in this clone are now recorded as Some One's (kept in its git config; not committed)
+|
+== step 26: kit whoami: exit 0
+kit: this clone records sessions and intent as Some One's
+|
+== step 27: capture : exit 0
+intent-kit: this clone doesn't know who is working in it, so this session and the intent captured from it can't be attributed. Before other work, ask the person "What shall I call you?", suggesting "Test", then run `imgr kit whoami --set "<name>"`. Use the name they give, not a guess.
+intent-kit: the private record holds 1 possible secret(s) that haven't been dealt with. Tell the owner. `imgr record-secrets` lists them, masked. Scrub or ignore them only when the owner asks, and suggest revoking any real one.
+|
+== step 28: kit whoami: exit 1
+kit: this clone doesn't know who works in it. Ask them what to call them (suggest 'Dee Ess'), then: imgr kit whoami --set "<name>"
+|
+== step 29: kit record --remote REMOTE: exit 0
+kit: record/ pushed to <ROOT>-remote.git and tracks it
+|
+== step 30: kit record --remote OTHER: exit 1
+|kit: FAILED: record/ already has a remote 'origin' (<ROOT>-remote.git); change it with git -C record remote set-url origin <url>
+
+== step 31: kit record --remote REMOTE: exit 0
+kit: record/ tracks its remote; push and pull it like any repo (git -C record push)
+|
+== step 32: secrets ignore cb7712009ca9: exit 0
+record_secrets: nothing open
+|
+== step 33: secrets : exit 0
+record_secrets: nothing open
+|
+== left behind
+-- record/.gitattributes:
+# Lists that every machine appends to. Merging two records keeps the lines from both
+# sides instead of stopping on a conflict (the tools ignore repeated lines).
+transcript-dirs.txt merge=union
+redactions.txt merge=union
+secrets-ignored.txt merge=union
+
+-- record/README.md:
+# Record (private)
+
+The raw session transcripts of Notes, copied here by the project's
+`imgr capture-session` hooks, and candid notes (`notes/`). This is its own git repository,
+deliberately kept out of the project repository: transcripts hold system prompts, file
+contents, tool output and personal details.
+
+Never publish it. It may have a private remote of its own, for backup or so that
+several people can push and pull the record. Session files are named by their unique
+session id, so merging records from several machines doesn't conflict.
+
+-- record/redactions.txt:
+3c37b797b7fdde1ef6d5c963f117aaa2033d51516413dbfa155aaed99ea72de9
+
+-- record/secrets-ignored.txt:
+cb7712009ca981c8da77d877227a7d903a913d4a0149f62bf51cb739fd28ef51
+
+-- record/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author:
+Owner
+
+-- record/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl:
+{"type":"summary"}
+{"type":"user","timestamp":"2026-11-28T08:00:00.000Z","message":{"role":"user","content":"Old worktree."}}
+
+-- record/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author:
+Owner
+
+-- record/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl:
+{"type":"user","timestamp":"2026-11-29T10:00:00.000Z","message":{"role":"user","content":"Start. The key is [REDACTED:<SHA>]."}}
+{"type":"user","timestamp":"2026-11-29T10:01:00.000Z","message":{"role":"user","content":"ü and more"}}
+{"type":"user","timestamp":"2026-11-29T10:10:00.000Z","message":{"role":"user","content":"More words."}}
+{"type":"user","timestamp":"2026-11-29T10:20:00.000Z","message":{"role":"user","content":"Again [REDACTED:<SHA>]."}}
+
+-- record/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl:
+{"type":"user","timestamp":"2026-11-29T10:02:00.000Z","message":{"role":"user","content":"sub"}}
+{"type":"user","timestamp":"2026-11-29T10:11:00.000Z","message":{"role":"user","content":"sub more"}}
+
+-- record/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt:
+tool output [REDACTED:<SHA>]
+
+-- record/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author:
+Owner
+
+-- record/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl:
+{"type":"user","timestamp":"2026-11-30T09:00:00.000Z","message":{"role":"user","content":"The db password: <PASSWORD-XX> is set."}}
+{"type":"user","timestamp":"2026-11-30T09:05:00.000Z","message":{"role":"user","content":"Bye."}}
+
+-- record/sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl:
+{"type":"user","timestamp":"2026-12-01T08:00:00.000Z","message":{"role":"user","content":"Hello."}}
+
+-- record/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author:
+Owner
+
+-- record/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl:
+no timestamp here
+
+-- record/transcript-dirs.txt:
+<MANGLED>
+
+-- scan state (file):
+{<CR>
+ "scanned": {<CR>
+  "sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author": 6,<CR>
+  "sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl": 126,<CR>
+  "sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author": 6,<CR>
+  "sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl": 470,<CR>
+  "sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author": 6,<CR>
+  "sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl": 233,<CR>
+  "sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author": 6,<CR>
+  "sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl": 18,<CR>
+  "sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl": 199,<CR>
+  "sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt": 36,<CR>
+  "sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl": 100<CR>
+ },<CR>
+ "found": {<CR>
+  "3c37b797b7fdde1ef6d5c963f117aaa2033d51516413dbfa155aaed99ea72de9": {<CR>
+   "kind": "GitHub token",<CR>
+   "preview": "ghp_... (44 chars)",<CR>
+   "where": [<CR>
+    "sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl",<CR>
+    "sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt"<CR>
+   ]<CR>
+  },<CR>
+  "cb7712009ca981c8da77d877227a7d903a913d4a0149f62bf51cb739fd28ef51": {<CR>
+   "kind": "assigned secret",<CR>
+   "preview": "Q1w2... (16 chars)",<CR>
+   "where": [<CR>
+    "sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl"<CR>
+   ]<CR>
+  }<CR>
+ }<CR>
+}
+Mark possible secret(s) as not secret
+
+
+A	secrets-ignored.txt
+sync at start of session <SHA>-eeee-4eee-8eee-<SHA>
+
+
+A	sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl
+sync 4 session(s)
+
+
+M	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+Redact 1 secret(s)
+
+
+A	redactions.txt
+sync 4 session(s)
+
+
+M	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+M	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+session <SHA>-cccc-4ccc-8ccc-<SHA>
+
+
+M	sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+session <SHA>-cccc-4ccc-8ccc-<SHA>: turn 2
+
+
+A	sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author
+A	sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+sync at start of session <SHA>-aaaa-4aaa-8aaa-<SHA>
+
+
+A	sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author
+A	sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+A	sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author
+A	sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl
+A	transcript-dirs.txt
+Start the private record
+
+
+A	.gitattributes
+A	README.md
+Mark possible secret(s) as not secret
+
+diff --git a/secrets-ignored.txt b/secrets-ignored.txt
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/secrets-ignored.txt
+@@ -0,0 +1 @@
++cb7712009ca981c8da77d877227a7d903a913d4a0149f62bf51cb739fd28ef51
+sync at start of session <SHA>-eeee-4eee-8eee-<SHA>
+
+diff --git a/sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl b/sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl
+@@ -0,0 +1 @@
++{"type":"user","timestamp":"2026-12-01T08:00:00.000Z","message":{"role":"user","content":"Hello."}}
+sync 4 session(s)
+
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+index <SHA>..<SHA> 100644
+--- a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+@@ -1,3 +1,4 @@
+ {"type":"user","timestamp":"2026-11-29T10:00:00.000Z","message":{"role":"user","content":"Start. The key is [REDACTED:<SHA>]."}}
+ {"type":"user","timestamp":"2026-11-29T10:01:00.000Z","message":{"role":"user","content":"ü and more"}}
+ {"type":"user","timestamp":"2026-11-29T10:10:00.000Z","message":{"role":"user","content":"More words."}}
++{"type":"user","timestamp":"2026-11-29T10:20:00.000Z","message":{"role":"user","content":"Again [REDACTED:<SHA>]."}}
+Redact 1 secret(s)
+
+diff --git a/redactions.txt b/redactions.txt
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/redactions.txt
+@@ -0,0 +1 @@
++3c37b797b7fdde1ef6d5c963f117aaa2033d51516413dbfa155aaed99ea72de9
+sync 4 session(s)
+
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+index <SHA>..<SHA> 100644
+--- a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+@@ -1,2 +1,3 @@
+ {"type":"user","timestamp":"2026-11-29T10:00:00.000Z","message":{"role":"user","content":"Start. The key is [REDACTED:<SHA>]."}}
+ {"type":"user","timestamp":"2026-11-29T10:01:00.000Z","message":{"role":"user","content":"ü and more"}}
++{"type":"user","timestamp":"2026-11-29T10:10:00.000Z","message":{"role":"user","content":"More words."}}
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+index <SHA>..<SHA> 100644
+--- a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+@@ -1 +1,2 @@
+ {"type":"user","timestamp":"2026-11-29T10:02:00.000Z","message":{"role":"user","content":"sub"}}
++{"type":"user","timestamp":"2026-11-29T10:11:00.000Z","message":{"role":"user","content":"sub more"}}
+session <SHA>-cccc-4ccc-8ccc-<SHA>
+
+diff --git a/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl b/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+index <SHA>..<SHA> 100644
+--- a/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
++++ b/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+@@ -1 +1,2 @@
+ {"type":"user","timestamp":"2026-11-30T09:00:00.000Z","message":{"role":"user","content":"The db password: <PASSWORD-XX> is set."}}
++{"type":"user","timestamp":"2026-11-30T09:05:00.000Z","message":{"role":"user","content":"Bye."}}
+session <SHA>-cccc-4ccc-8ccc-<SHA>: turn 2
+
+diff --git a/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author b/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author
+@@ -0,0 +1 @@
++Owner
+diff --git a/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl b/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+@@ -0,0 +1 @@
++{"type":"user","timestamp":"2026-11-30T09:00:00.000Z","message":{"role":"user","content":"The db password: <PASSWORD-XX> is set."}}
+sync at start of session <SHA>-aaaa-4aaa-8aaa-<SHA>
+
+diff --git a/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author b/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author
+@@ -0,0 +1 @@
++Owner
+diff --git a/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl b/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl
+@@ -0,0 +1,2 @@
++{"type":"summary"}
++{"type":"user","timestamp":"2026-11-28T08:00:00.000Z","message":{"role":"user","content":"Old worktree."}}
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author
+@@ -0,0 +1 @@
++Owner
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+@@ -0,0 +1,2 @@
++{"type":"user","timestamp":"2026-11-29T10:00:00.000Z","message":{"role":"user","content":"Start. The key is [REDACTED:<SHA>]."}}
++{"type":"user","timestamp":"2026-11-29T10:01:00.000Z","message":{"role":"user","content":"ü and more"}}
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+@@ -0,0 +1 @@
++{"type":"user","timestamp":"2026-11-29T10:02:00.000Z","message":{"role":"user","content":"sub"}}
+diff --git a/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+@@ -0,0 +1 @@
++tool output [REDACTED:<SHA>]
+diff --git a/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author b/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author
+@@ -0,0 +1 @@
++Owner
+diff --git a/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl b/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl
+@@ -0,0 +1 @@
++no timestamp here
+diff --git a/transcript-dirs.txt b/transcript-dirs.txt
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/transcript-dirs.txt
+@@ -0,0 +1 @@
++<MANGLED>
+Start the private record
+
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1,5 @@
++# Lists that every machine appends to. Merging two records keeps the lines from both
++# sides instead of stopping on a conflict (the tools ignore repeated lines).
++transcript-dirs.txt merge=union
++redactions.txt merge=union
++secrets-ignored.txt merge=union
+diff --git a/README.md b/README.md
+new file mode 100644
+index <SHA>..<SHA>
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,10 @@
++# Record (private)
++
++The raw session transcripts of Notes, copied here by the project's
++`imgr capture-session` hooks, and candid notes (`notes/`). This is its own git repository,
++deliberately kept out of the project repository: transcripts hold system prompts, file
++contents, tool output and personal details.
++
++Never publish it. It may have a private remote of its own, for backup or so that
++several people can push and pull the record. Session files are named by their unique
++session id, so merging records from several machines doesn't conflict.
+* main <SHA> [origin/main: ahead 1] Mark possible secret(s) as not secret
+remotes: origin	<ROOT>-remote.git (fetch)
+origin	<ROOT>-remote.git (push)
+remote log:
+sync at start of session <SHA>-eeee-4eee-8eee-<SHA>
+
+A	sessions/2026-12-01_55555555-eeee-4eee-8eee-<SHA>.jsonl
+sync 4 session(s)
+
+M	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+Redact 1 secret(s)
+
+A	redactions.txt
+sync 4 session(s)
+
+M	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+M	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+session <SHA>-cccc-4ccc-8ccc-<SHA>
+
+M	sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+session <SHA>-cccc-4ccc-8ccc-<SHA>: turn 2
+
+A	sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.author
+A	sessions/2026-11-30_33333333-cccc-4ccc-8ccc-<SHA>.jsonl
+sync at start of session <SHA>-aaaa-4aaa-8aaa-<SHA>
+
+A	sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.author
+A	sessions/2026-11-28_22222222-bbbb-4bbb-8bbb-<SHA>.jsonl
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.author
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>.jsonl
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl
+A	sessions/2026-11-29_11111111-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt
+A	sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.author
+A	sessions/undated_44444444-dddd-4ddd-8ddd-<SHA>.jsonl
+A	transcript-dirs.txt
+Start the private record
+
+A	.gitattributes
+A	README.md
+-- state/current-session:
+<SHA>-eeee-4eee-8eee-<SHA><CR>
+
+-- state/record-turns/<SHA>-cccc-4ccc-8ccc-<SHA>:
+2<CR>
+
+-- state/record-turns/<SHA>-dddd-4ddd-8ddd-<SHA>:
+1<CR>
+
+intent-kit.name=-- projects/<MANGLED>--claude-worktrees-old/<SHA>-bbbb-4bbb-8bbb-<SHA>.jsonl:
+{"type":"summary"}
+{"type":"user","timestamp":"2026-11-28T08:00:00.000Z","message":{"role":"user","content":"Old worktree."}}
+
+-- projects/<MANGLED>-wt/<SHA>-dddd-4ddd-8ddd-<SHA>.jsonl:
+no timestamp here
+
+-- projects/<MANGLED>/<SHA>-aaaa-4aaa-8aaa-<SHA>.jsonl:
+{"type":"user","timestamp":"2026-11-29T10:00:00.000Z","message":{"role":"user","content":"Start. The key is [REDACTED:<SHA>]."}}
+{"type":"user","timestamp":"2026-11-29T10:01:00.000Z","message":{"role":"user","content":"ü and more"}}
+{"type":"user","timestamp":"2026-11-29T10:10:00.000Z","message":{"role":"user","content":"More words."}}
+{"type":"user","timestamp":"2026-11-29T10:20:00.000Z","message":{"role":"user","content":"Again <TOKEN>."}}
+
+-- projects/<MANGLED>/<SHA>-aaaa-4aaa-8aaa-<SHA>/subagents/agent-1.jsonl:
+{"type":"user","timestamp":"2026-11-29T10:02:00.000Z","message":{"role":"user","content":"sub"}}
+{"type":"user","timestamp":"2026-11-29T10:11:00.000Z","message":{"role":"user","content":"sub more"}}
+
+-- projects/<MANGLED>/<SHA>-aaaa-4aaa-8aaa-<SHA>/tool-results/r1.txt:
+tool output [REDACTED:<SHA>]
+
+-- projects/<MANGLED>/<SHA>-cccc-4ccc-8ccc-<SHA>.jsonl:
+{"type":"user","timestamp":"2026-11-30T09:00:00.000Z","message":{"role":"user","content":"The db password: <PASSWORD-XX> is set."}}
+{"type":"user","timestamp":"2026-11-30T09:05:00.000Z","message":{"role":"user","content":"Bye."}}
+
+-- projects/<MANGLED>/<SHA>-eeee-4eee-8eee-<SHA>.jsonl:
+{"type":"user","timestamp":"2026-12-01T08:00:00.000Z","message":{"role":"user","content":"Hello."}}
+

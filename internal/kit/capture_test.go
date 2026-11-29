@@ -2,10 +2,8 @@ package kit
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -60,14 +58,9 @@ func TestExtractWrites(t *testing.T) {
 	}
 }
 
-// lightEdit and the difflib port agree with the kit's light_edit, which uses Python's
-// difflib.SequenceMatcher, over edits of every size.
-func TestLightEditParityWithPython(t *testing.T) {
-	py := findPython()
-	tools, _ := filepath.Abs(filepath.Join("..", "..", "intent-kit", "tools"))
-	if py == "" || !isFile(filepath.Join(tools, "extract_human_messages.py")) {
-		t.Skip("python and the kit's extract_human_messages.py are needed")
-	}
+// lightEdit and the difflib port, over edits of every size, as the golden file recorded when
+// they were compared with the Python kit's light_edit (Python's difflib.SequenceMatcher).
+func TestLightEdit(t *testing.T) {
 	vocab := strings.Fields("the a notes export fast slow keep it simple [home] [REDACTED:ab12] please, Markdown. um uh x y z é ü (paren) --- ...")
 	rng := rand.New(rand.NewPCG(7, 11))
 	sentence := func(n int) []string {
@@ -97,43 +90,23 @@ func TestLightEditParityWithPython(t *testing.T) {
 		}
 		pairs = append(pairs, [2]string{strings.Join(a, " "), strings.Join(b, " ")})
 	}
-	data, _ := json.Marshal(pairs)
-	script := "import json, sys, os\nsys.path.insert(0, sys.argv[1])\nos.chdir(sys.argv[1])\nimport extract_human_messages as x\n" +
-		"pairs = json.loads(sys.stdin.buffer.read().decode('utf-8'))\n" +
-		"print(json.dumps([[x.light_edit(a, b), x.difflib.SequenceMatcher(None, x._words(a), x._words(b), autojunk=False).get_opcodes()] for a, b in pairs]))\n"
-	cmd := exec.Command(py, "-I", "-c", script, tools)
-	cmd.Stdin = strings.NewReader(string(data))
-	cmd.Env = append(os.Environ(), "PYTHONUTF8=1", "PYTHONDONTWRITEBYTECODE=1")
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python: %v", err)
-	}
-	var want [][]any
-	if err := json.Unmarshal(out, &want); err != nil {
-		t.Fatalf("python said %.200s: %v", out, err)
-	}
-	light := 0
-	for _, w := range want {
-		if w[0] == true {
-			light++
-		}
-	}
-	if light == 0 || light == len(want) {
-		t.Fatalf("the cases are all one way: %d of %d light", light, len(want))
-	}
 	names := map[byte]string{'r': "replace", 'd': "delete", 'i': "insert", 'e': "equal"}
+	light := 0
+	var b strings.Builder
 	for i, p := range pairs {
-		var ops [][]any
+		ops := [][]any{}
 		for _, o := range opcodes(editWords(p[0]), editWords(p[1])) {
 			ops = append(ops, []any{names[o.tag], o.a1, o.a2, o.b1, o.b2})
 		}
-		if ops == nil {
-			ops = [][]any{}
+		le := lightEdit(p[0], p[1])
+		if le {
+			light++
 		}
-		got, _ := json.Marshal([]any{lightEdit(p[0], p[1]), ops})
-		wn, _ := json.Marshal(want[i])
-		if string(got) != string(wn) {
-			t.Errorf("%q -> %q: Go %s, Python %s", p[0], p[1], got, wn)
-		}
+		data, _ := json.Marshal([]any{le, ops})
+		fmt.Fprintf(&b, "== pair %d: %q -> %q\n%s\n", i, p[0], p[1], data)
 	}
+	if light == 0 || light == len(pairs) {
+		t.Fatalf("the cases are all one way: %d of %d light", light, len(pairs))
+	}
+	golden(t, t.Name(), b.String())
 }

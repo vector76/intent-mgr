@@ -24,7 +24,7 @@ func newKitRepo(t *testing.T) (*Hub, string) {
 		t.Skip("the kit's prepare-commit-msg hook isn't here: " + err.Error())
 	}
 	root := makeProject(t, true)
-	os.WriteFile(filepath.Join(root, "intent-kit/tools/entry.py"), []byte("# the hub runs the kit's entries in Go\n"), 0o600)
+	writeKit(t, root, "sweep") // the kit's entries are real
 	os.MkdirAll(filepath.Join(root, "intent-kit/githooks"), 0o700)
 	os.WriteFile(filepath.Join(root, "intent-kit/githooks/prepare-commit-msg"), hook, 0o755)
 	os.MkdirAll(filepath.Join(root, "intent-kit/.state"), 0o700)
@@ -118,7 +118,7 @@ func TestSweepRecordWithoutPython(t *testing.T) {
 	if _, err := exec.LookPath(filepath.Join(filepath.Dir(gitPath), "python")); err == nil {
 		t.Skip("python is in git's folder")
 	}
-	os.Remove(filepath.Join(root, "intent-kit/tools/capture_session.py")) // not the stand-in sweep
+	writeKit(t, root) // the real sweep too
 	os.WriteFile(filepath.Join(root, ".gitignore"), []byte("intent-kit/record/\nintent-kit/.state/\n"), 0o600)
 	home := t.TempDir()
 	t.Setenv("USERPROFILE", home)

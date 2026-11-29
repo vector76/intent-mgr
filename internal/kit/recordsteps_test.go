@@ -2,6 +2,7 @@ package kit
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -12,12 +13,11 @@ import (
 	"time"
 )
 
-// W-ZY10's acceptance checks against the kit's own Python tools, in both layouts: on the
-// same transcripts, imgr capture-session copies the same files into the record (worktree
-// sessions included), notes the same author and makes the same record commits as
-// capture_session.py, with the same messages for each hook event; imgr record-secrets finds,
-// lists (masked), ignores and scrubs the same secrets as record_secrets.py, leaving the same
-// record, history and scan state; imgr kit whoami and imgr kit record do what kit.py does.
+// W-ZY10's acceptance checks, as golden files (golden_test.go), in both layouts: what imgr
+// capture-session copies into the record (worktree sessions included), the author it notes
+// and the record commits it makes, with its messages for each hook event; what imgr
+// record-secrets finds, lists (masked), ignores and scrubs, and the record, history and scan
+// state it leaves; what imgr kit whoami and imgr kit record do.
 
 const (
 	recSidA = "11111111-aaaa-4aaa-8aaa-000000000001" // the main checkout's, with a subagent
@@ -67,7 +67,7 @@ func projectDirs(root, home string) (main, gone, wt string) {
 		filepath.Join(projects, mangle(resolve(root+"-wt")))
 }
 
-// rstep is one command run by both: a Python tool and its imgr counterpart.
+// rstep is one command: imgr kit, imgr capture-session or imgr record-secrets.
 type rstep struct {
 	tool   string // "kit", "capture" or "secrets"
 	args   []string
@@ -83,23 +83,6 @@ func hookJSON(event, sid string, transcript func(root, home string) string) func
 		}
 		return `{"hook_event_name": "` + event + `", "session_id": "` + sid + `", "transcript_path": ` + pyJSONStr(tp, false) + `}`
 	}
-}
-
-func runPyStdin(t *testing.T, py, dir string, env []string, script string, args []string, stdin string) (int, string) {
-	t.Helper()
-	cmd := exec.Command(py, append([]string{filepath.Join(dir, "intent-kit", "tools", script)}, args...)...)
-	cmd.Dir, cmd.Env = dir, env
-	cmd.Stdin = strings.NewReader(stdin)
-	var out, errb strings.Builder
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	err := cmd.Run()
-	code := 0
-	if ee, ok := err.(*exec.ExitError); ok {
-		code = ee.ExitCode()
-	} else if err != nil {
-		t.Fatal(err)
-	}
-	return code, universal([]byte(out.String())) + "|" + universal([]byte(errb.String()))
 }
 
 func runGoRecordTool(dir string, env []string, tool string, args []string, stdin string) (int, string) {
@@ -176,12 +159,7 @@ func recordState(t *testing.T, root, home string, separate bool, env []string) s
 	return b.String()
 }
 
-func TestRecordParityWithPython(t *testing.T) {
-	py := findPython()
-	tools := filepath.Join("..", "..", "intent-kit", "tools")
-	if py == "" || !isFile(filepath.Join(tools, "capture_session.py")) || !isFile(filepath.Join(tools, "record_secrets.py")) {
-		t.Skip("python and the kit's capture_session.py and record_secrets.py are needed")
-	}
+func TestRecordSteps(t *testing.T) {
 	idA, idC := sha(leakA)[:12], sha(leakC)[:12]
 	mainT := func(sid string) func(root, home string) string {
 		return func(root, home string) string {
@@ -252,79 +230,45 @@ func TestRecordParityWithPython(t *testing.T) {
 	}
 
 	for _, separate := range []bool{false, true} {
-		name := "tracked"
-		if separate {
-			name = "separate"
-		}
-		t.Run(name, func(t *testing.T) {
-			pyRoot, pyHome, env := kitFixture(t, separate)
-			goRoot, goHome, _ := kitFixture(t, separate)
+		t.Run(layoutName(separate), func(t *testing.T) {
+			root, home, env := kitFixture(t, separate)
 			env = withEnv(env, "GIT_AUTHOR_NAME=Rec", "GIT_AUTHOR_EMAIL=rec@example.invalid",
 				"GIT_COMMITTER_NAME=Rec", "GIT_COMMITTER_EMAIL=rec@example.invalid")
-			pyEnv := withEnv(env, "USERPROFILE="+pyHome, "HOME="+pyHome)
-			goEnv := withEnv(env, "USERPROFILE="+goHome, "HOME="+goHome)
-			for _, rh := range [][2]string{{pyRoot, pyHome}, {goRoot, goHome}} {
-				root, home := rh[0], rh[1]
-				cfg := filepath.Join(root, "intent-kit", "config.json")
-				data, _ := os.ReadFile(cfg)
-				os.WriteFile(cfg, bytes.Replace(data, []byte(`"record_commit_every": 10`), []byte(`"record_commit_every": 2`), 1), 0o600)
-				sh(t, root, env, "worktree", "add", "-q", "-b", "side", root+"-wt")
-				m, gone, wt := projectDirs(root, home)
-				putTranscript(t, filepath.Join(m, recSidA+".jsonl"), tline("2026-11-29T10:00:00.000Z", "Start. The key is "+leakA+".")+
-					tline("2026-11-29T10:01:00.000Z", "ü and more"), false)
-				putTranscript(t, filepath.Join(m, recSidA, "subagents", "agent-1.jsonl"), tline("2026-11-29T10:02:00.000Z", "sub"), false)
-				putTranscript(t, filepath.Join(m, recSidA, "tool-results", "r1.txt"), "tool output "+leakA+"\n", false)
-				putTranscript(t, filepath.Join(gone, recSidB+".jsonl"), "{\"type\":\"summary\"}\n"+tline("2026-11-28T08:00:00.000Z", "Old worktree."), false)
-				putTranscript(t, filepath.Join(wt, recSidD+".jsonl"), "no timestamp here\n", false)
-			}
-			if cfg, _ := os.ReadFile(filepath.Join(pyRoot, "intent-kit", "config.json")); !strings.Contains(string(cfg), `"record_commit_every": 2`) {
+			cfg := filepath.Join(root, "intent-kit", "config.json")
+			data, _ := os.ReadFile(cfg)
+			if !bytes.Contains(data, []byte(`"record_commit_every": 10`)) {
 				t.Fatal("the fixture's config has no record_commit_every to change")
 			}
+			os.WriteFile(cfg, bytes.Replace(data, []byte(`"record_commit_every": 10`), []byte(`"record_commit_every": 2`), 1), 0o600)
+			sh(t, root, env, "worktree", "add", "-q", "-b", "side", root+"-wt")
+			m, gone, wt := projectDirs(root, home)
+			putTranscript(t, filepath.Join(m, recSidA+".jsonl"), tline("2026-11-29T10:00:00.000Z", "Start. The key is "+leakA+".")+
+				tline("2026-11-29T10:01:00.000Z", "ü and more"), false)
+			putTranscript(t, filepath.Join(m, recSidA, "subagents", "agent-1.jsonl"), tline("2026-11-29T10:02:00.000Z", "sub"), false)
+			putTranscript(t, filepath.Join(m, recSidA, "tool-results", "r1.txt"), "tool output "+leakA+"\n", false)
+			putTranscript(t, filepath.Join(gone, recSidB+".jsonl"), "{\"type\":\"summary\"}\n"+tline("2026-11-28T08:00:00.000Z", "Old worktree."), false)
+			putTranscript(t, filepath.Join(wt, recSidD+".jsonl"), "no timestamp here\n", false)
+			var b strings.Builder
 			for i, s := range steps {
 				if s.before != nil {
-					s.before(pyRoot, pyHome)
-					s.before(goRoot, goHome)
+					s.before(root, home)
 				}
-				sub := func(root string, args []string) []string {
-					out := make([]string, len(args))
-					for j, a := range args {
-						out[j] = strings.NewReplacer("REMOTE", filepath.ToSlash(root+"-remote.git"), "OTHER", filepath.ToSlash(root+"-other.git")).Replace(a)
-					}
-					return out
+				args := make([]string, len(s.args))
+				for j, a := range s.args {
+					args[j] = strings.NewReplacer("REMOTE", filepath.ToSlash(root+"-remote.git"), "OTHER", filepath.ToSlash(root+"-other.git")).Replace(a)
 				}
-				in := func(root, home string) string {
-					if s.stdin == nil {
-						return ""
-					}
-					return s.stdin(root, home)
+				in := ""
+				if s.stdin != nil {
+					in = s.stdin(root, home)
 				}
-				script := map[string]string{"kit": "kit.py", "capture": "capture_session.py", "secrets": "record_secrets.py"}[s.tool]
-				pc, po := runPyStdin(t, py, pyRoot, pyEnv, script, sub(pyRoot, s.args), in(pyRoot, pyHome))
-				gc, gout := runGoRecordTool(goRoot, goEnv, s.tool, sub(goRoot, s.args), in(goRoot, goHome))
-				po, gout = normRecord(asImgr(po), pyRoot, pyHome), normRecord(gout, goRoot, goHome)
-				t.Logf("step %d %s %v: %d %s", i, s.tool, s.args, pc, po)
-				if strings.Contains(po, "Find secrets that have reached the private record") {
-					// a wrong command line: record_secrets.py prints its docstring, imgr its own help
-					if pc != gc || !strings.Contains(gout, "imgr record-secrets:") {
-						t.Errorf("step %d %v: exit %d from Python, %d from Go: %q", i, s.args, pc, gc, gout)
-					}
-					continue
+				code, out := runGoRecordTool(root, env, s.tool, args, in)
+				if strings.Contains(out, leakA) || strings.Contains(out, leakC) {
+					t.Errorf("step %d printed a secret in full", i)
 				}
-				if pc != gc || po != gout {
-					t.Errorf("step %d %s %v:\nPython (%d): %q\nGo     (%d): %q", i, s.tool, s.args, pc, po, gc, gout)
-				}
-				for _, out := range []string{po, gout} {
-					if strings.Contains(out, leakA) || strings.Contains(out, leakC) {
-						t.Errorf("step %d printed a secret in full", i)
-					}
-				}
+				fmt.Fprintf(&b, "== step %d: %s %s: exit %d\n%s\n", i, s.tool, strings.Join(s.args, " "), code, normRecord(out, root, home))
 			}
-			ps := normRecord(asImgr(recordState(t, pyRoot, pyHome, separate, env)), pyRoot, pyHome)
-			raw := recordState(t, goRoot, goHome, separate, env)
-			gs := normRecord(raw, goRoot, goHome)
-			if ps != gs {
-				t.Errorf("the records differ:\n--- Python:\n%s\n--- Go:\n%s", ps, gs)
-			}
+			raw := recordState(t, root, home, separate, env)
+			b.WriteString("== left behind\n" + normRecord(raw, root, home))
 			// what the steps were meant to show is there: worktree sessions, authors, the commits, the scrub
 			for _, want := range []string{"record/sessions/2026-11-29_" + recSidA + ".author:\nOwner\n",
 				"record/sessions/2026-11-28_" + recSidB + ".jsonl", "record/sessions/undated_" + recSidD + ".jsonl",
@@ -339,6 +283,7 @@ func TestRecordParityWithPython(t *testing.T) {
 			if rec, _, _ := strings.Cut(raw, "intent-kit.name="); strings.Contains(rec, leakA) {
 				t.Errorf("the scrubbed secret is still in the record or its history")
 			}
+			golden(t, t.Name(), b.String())
 		})
 	}
 }

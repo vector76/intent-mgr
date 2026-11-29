@@ -72,9 +72,6 @@ func slackBody(session, weekly float64, release bool) string {
 const noVerdict = `{"now":"2026-11-28T12:00:00Z","session":null,"weekly":{"window_start":"2026-11-23T00:00:00Z","window_end":"2026-11-30T00:00:00Z","percent_used":90,"percent_expected":71.4,"slack_fraction":-0.186},"fable_weekly":null,"slack_combined_fraction":null,"paused":false,"gates":{}}`
 
 func newQuotaHub(t *testing.T, mode string) *testHub {
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for the intent-kit stubs")
-	}
 	out := t.TempDir()
 	t.Setenv("FAKECLAUDE_MODE", mode)
 	t.Setenv("FAKECLAUDE_OUT", out)

@@ -85,9 +85,6 @@ func fakeServingSteward() int {
 // ended, even though it holds the turn's output open; it ends when the hub stops (R-QD62,
 // W-ZGYF). What a worker's run starts is still ended with the run (TestHubEndsWhatARunLeftRunning).
 func TestStewardServerOutlivesItsTurn(t *testing.T) {
-	if _, err := exec.LookPath(findPython()); err != nil {
-		t.Skip("python is needed for the intent-kit stubs")
-	}
 	out := t.TempDir()
 	t.Setenv("FAKECLAUDE_MODE", "stewardserver")
 	t.Setenv("FAKECLAUDE_OUT", out)

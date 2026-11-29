@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -12,19 +11,10 @@ import (
 	"unicode/utf8"
 )
 
-// Acceptance checks 2 and 6: on the same input, the Go code writes the same files and makes
-// the same commits (paths, content, subject, Session line) as the kit's entry.py, and prints
-// the same, refusals included; kit.py check says the same of both. Identifiers are random,
-// so each run's new ones are numbered in the order they appear, and short hashes masked.
-
-func findPython() string {
-	for _, p := range []string{"python", "python3", "py"} {
-		if path, err := exec.LookPath(p); err == nil {
-			return path
-		}
-	}
-	return ""
-}
+// Acceptance checks 2 and 6 of W-MZ75, as golden files (golden_test.go): what imgr entry
+// writes and commits (paths, content, subject, Session line) and prints, refusals included,
+// in both layouts, and what imgr kit check then says of it. Identifiers are random, so each
+// run's new ones are numbered in the order they appear, and short hashes masked.
 
 // normalizer replaces a run's drawn identifiers, in the order it first meets them, its
 // folders and its commits' short hashes.
@@ -60,7 +50,7 @@ func (n *normalizer) norm(s string) string {
 
 type step struct {
 	args   []string
-	before func(root string) // edits made first, the same in both runs
+	before func(root string) // edits made first
 }
 
 func appendTo(rel, text string) func(string) {
@@ -79,14 +69,7 @@ func writeTo(rel, text string) func(string) {
 	}
 }
 
-func TestParityWithEntryPy(t *testing.T) {
-	py := findPython()
-	if py == "" {
-		t.Skip("python is needed to compare with entry.py")
-	}
-	if _, err := os.Stat(filepath.Join("..", "..", "intent-kit", "tools", "entry.py")); err != nil {
-		t.Skip("this project's entry.py isn't here")
-	}
+func TestEntrySteps(t *testing.T) {
 	dir := t.TempDir()
 	d := func(name, text string) string {
 		p := filepath.Join(dir, name)
@@ -157,105 +140,44 @@ func TestParityWithEntryPy(t *testing.T) {
 	}
 
 	for _, separate := range []bool{false, true} {
-		name := "tracked"
-		if separate {
-			name = "separate"
-		}
-		t.Run(name, func(t *testing.T) {
-			pyRoot, env := fixture(t, separate)
-			goRoot, _ := fixture(t, separate)
+		t.Run(layoutName(separate), func(t *testing.T) {
+			root, env := fixture(t, separate)
+			home := t.TempDir() // where check looks for the user's settings and transcripts
+			env = withEnv(env, "HOME="+home, "USERPROFILE="+home)
 			known := map[string]bool{"D-AAAA": true, "I-0001": true, "R-AB12": true, "R-CD34": true, "I-H4ND": true,
 				"I-B4DD": true, "I-B4DE": true, "I-0000": true, "D-ZZZZ": true}
-			for _, id := range anyIDRe.FindAllString(readAll(t, filepath.Join(pyRoot, "intent-kit", "tools")), -1) {
-				known[id] = true
-			}
-			pn := &normalizer{ids: map[string]string{}, known: known, roots: []string{pyRoot, dir}}
-			gn := &normalizer{ids: map[string]string{}, known: known, roots: []string{goRoot, dir}}
+			n := &normalizer{ids: map[string]string{}, known: known, roots: []string{root, dir, home}}
+			var b strings.Builder
 			for i, s := range steps {
 				if s.before != nil {
-					s.before(pyRoot)
-					s.before(goRoot)
+					s.before(root)
 				}
-				cmd := exec.Command(py, append([]string{filepath.Join("intent-kit", "tools", "entry.py")}, s.args...)...)
-				cmd.Dir, cmd.Env = pyRoot, env
-				var pout, perr strings.Builder
-				cmd.Stdout, cmd.Stderr = &pout, &perr
-				err := cmd.Run()
-				pcode := 0
-				if ee, ok := err.(*exec.ExitError); ok {
-					pcode = ee.ExitCode()
-				} else if err != nil {
-					t.Fatal(err)
-				}
-				gcode, gout, gerr := goEntry(goRoot, env, s.args...)
-				if pcode != gcode {
-					t.Errorf("step %d %v: exit %d from entry.py, %d from Go\npy: %s%s\ngo: %s%s", i, s.args, pcode, gcode, pout.String(), perr.String(), gout, gerr)
-					continue
-				}
-				if pcode == 2 {
-					continue // a wrong command line: argparse's wording isn't kept
-				}
-				po, ge := pn.norm(asImgr(universal([]byte(pout.String()))+"|"+universal([]byte(perr.String())))), gn.norm(gout+"|"+gerr)
-				t.Logf("step %d %v: %d %s", i, s.args, pcode, po)
-				if po != ge {
-					t.Errorf("step %d %v:\nentry.py: %q\nGo:       %q", i, s.args, po, ge)
-				}
+				code, out, errs := goEntry(root, env, s.args...)
+				fmt.Fprintf(&b, "== step %d: entry %s: exit %d\n%s\n", i, n.norm(strings.Join(s.args, " ")), code, n.norm(out+"|"+errs))
 			}
-			pRepo, gRepo := kitRepo(pyRoot, separate), kitRepo(goRoot, separate)
-			logArgs := []string{"log", "-p", "--no-color", "--format=commit%n%B", "--no-renames"}
-			if pl, gl := pn.norm(gitOut(t, pRepo, logArgs...)), gn.norm(gitOut(t, gRepo, logArgs...)); pl != gl {
-				t.Errorf("the histories differ:\n--- entry.py:\n%s\n--- Go:\n%s", pl, gl)
-			}
-			if ps, gs := gitOut(t, pRepo, "status", "--porcelain", "-uall"), gitOut(t, gRepo, "status", "--porcelain", "-uall"); pn.norm(ps) != gn.norm(gs) {
-				t.Errorf("the checkouts differ: %q, %q", ps, gs)
-			}
-			// kit.py check says the same of both
-			check := func(root string, n *normalizer) (int, string) {
-				cmd := exec.Command(py, filepath.Join("intent-kit", "tools", "kit.py"), "check")
-				cmd.Dir, cmd.Env = root, env
-				out, err := cmd.CombinedOutput()
-				code := 0
-				if ee, ok := err.(*exec.ExitError); ok {
-					code = ee.ExitCode()
-				}
-				return code, n.norm(universal(out))
-			}
+			repo := kitRepo(root, separate)
+			b.WriteString("== history\n" + n.norm(gitOut(t, repo, "log", "-p", "--no-color", "--format=commit%n%B", "--no-renames")))
+			b.WriteString("== status\n" + n.norm(gitOut(t, repo, "status", "--porcelain", "-uall")))
 			// the stray hand-written entries are a person's business, not the tools'
-			for _, root := range []string{pyRoot, goRoot} {
-				os.Remove(filepath.Join(root, "intent-kit/intent/log/I-B4DD-bad.md"))
-				os.Remove(filepath.Join(root, "intent-kit/intent/log/I-B4DE-bad.md"))
+			os.Remove(filepath.Join(root, "intent-kit/intent/log/I-B4DD-bad.md"))
+			os.Remove(filepath.Join(root, "intent-kit/intent/log/I-B4DE-bad.md"))
+			var out, errb strings.Builder
+			code := KitRun(root, env, []string{"check"}, &out, &errb)
+			check := n.norm(out.String() + errb.String())
+			fmt.Fprintf(&b, "== imgr kit check: exit %d\n%s", code, check)
+			if strings.Contains(check, "differs from the commit") || strings.Contains(check, "used more than once") {
+				t.Errorf("imgr kit check finds a problem with the entries: %s", check)
 			}
-			pc, po := check(pyRoot, pn)
-			gc, gout := check(goRoot, gn)
-			if pc != gc || po != gout {
-				t.Errorf("kit.py check differs:\nentry.py's (%d): %s\nGo's (%d): %s", pc, po, gc, gout)
-			}
-			if strings.Contains(gout, "differs from the commit") || strings.Contains(gout, "used more than once") {
-				t.Errorf("kit.py check finds a problem with the Go code's entries: %s", gout)
-			}
+			golden(t, t.Name(), b.String())
 		})
 	}
 }
 
-func readAll(t *testing.T, dir string) string {
-	var b strings.Builder
-	files, _ := filepath.Glob(filepath.Join(dir, "*.py"))
-	for _, f := range files {
-		data, _ := os.ReadFile(f)
-		b.Write(data)
-	}
-	return b.String()
-}
-
-// The secret detectors find what record_secrets.find finds, at the same places: tricky
-// boundaries, Unicode, overlaps and private keys. The texts are built at run time, so no
-// file holds a likely secret.
-func TestSecretsParityWithPython(t *testing.T) {
-	py := findPython()
-	tools, _ := filepath.Abs(filepath.Join("..", "..", "intent-kit", "tools"))
-	if py == "" || !isFile(filepath.Join(tools, "record_secrets.py")) {
-		t.Skip("python and the kit's record_secrets.py are needed")
-	}
+// The secret detectors' findings, at their places: tricky boundaries, Unicode, overlaps and
+// private keys, as the golden file recorded when they were compared with record_secrets.find.
+// The texts are built at run time, so no file holds a likely secret; the golden file gives
+// each finding's kind, length, place and hash.
+func TestSecretFindings(t *testing.T) {
 	gh := "gh" + "p_" + strings.Repeat("a1B2c3D4e5", 4)
 	key := func(body string) string {
 		return "-----BEGIN " + "RSA PRIVATE KEY-----" + body + "-----END " + "RSA PRIVATE KEY-----"
@@ -266,7 +188,7 @@ func TestSecretsParityWithPython(t *testing.T) {
 		"AKIA" + "ABCDEFGHIJKLMNOP", "AKIA" + "ABCDEFGHIJKLMNOPé", "AKIA" + "ABCDEFGHIJKLMNOP-AKIA" + "QRSTUVWXYZ234567",
 		"sk-" + "ant-" + strings.Repeat("x", 30), "sk-" + strings.Repeat("ab12", 9), "sk-" + "proj-" + strings.Repeat("Zx9", 12),
 		"https://user:" + "s3cr3tPassw0rd@host", "postgres://u:" + "aaaaaaaa@h",
-		"api_key: \"" + "Q1w2E3r4T5y6U7" + "\"", "PASSWORD=" + "Q1w2E3r4T5y6U7xx", "token = " + "Q1w2E3r4T5y6U7",
+		"api_key: \"" + "Q1w2E3r4T5y6U7" + "\"", "PASSWORD=" + "Q1w2E3r4T5y6U7xx", "token = " + "Q1w2E3r4T5y6U7",
 		"password = " + "example_example_1", "\\\"secret\\\": \\\"" + "Zz9Yy8Xx7Ww6Vv5" + "\\\"",
 		"eyJ" + "abcdefgh12.eyJ" + "ijklmnop34.qrstuvwx56",
 		"AIza" + strings.Repeat("Ab1_", 9) + "x",
@@ -275,53 +197,14 @@ func TestSecretsParityWithPython(t *testing.T) {
 		"-----BEGIN " + "PRIVATE KEY-----" + strings.Repeat("x", 30) + gh + "-----END " + "PRIVATE KEY-----",
 		"ü " + gh + " then " + "https://me:" + "Pa55w0rdXyz@host and token=" + "Q1w2E3r4T5y6U7",
 	}
-	data, _ := json.Marshal(texts)
-	script := "import json, sys\nsys.path.insert(0, sys.argv[1])\nimport record_secrets as rs\n" +
-		"texts = json.loads(sys.stdin.buffer.read().decode('utf-8'))\n" +
-		"print(json.dumps([[[k, len(s), len(t[:a]), rs.sha(s)] for k, s, a, b in rs.find(t)] for t in texts]))\n"
-	cmd := exec.Command(py, "-I", "-c", script, tools)
-	cmd.Stdin = strings.NewReader(string(data))
-	cmd.Env = append(os.Environ(), "PYTHONUTF8=1", "PYTHONDONTWRITEBYTECODE=1")
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python: %v", err)
-	}
-	var want [][][]any
-	if err := json.Unmarshal(out, &want); err != nil {
-		t.Fatalf("python said %s: %v", out, err)
-	}
+	var b strings.Builder
 	for i, text := range texts {
-		var got [][]any
+		got := [][]any{}
 		for _, h := range findSecrets(text) {
-			got = append(got, []any{h.kind, float64(utf8.RuneCountInString(h.s)), float64(utf8.RuneCountInString(text[:h.start])), sha(h.s)})
+			got = append(got, []any{h.kind, utf8.RuneCountInString(h.s), utf8.RuneCountInString(text[:h.start]), sha(h.s)})
 		}
-		g, _ := json.Marshal(got)
-		w, _ := json.Marshal(want[i])
-		if string(g) != string(w) && !(len(got) == 0 && len(want[i]) == 0) {
-			t.Errorf("text %d: Go %s, Python %s", i, g, w)
-		}
+		data, _ := json.Marshal(got)
+		fmt.Fprintf(&b, "text %d: %s\n", i, data)
 	}
-}
-
-// asImgr is what a Python tool prints with the tools it names given as imgr's commands, which
-// imgr names since the switch to imgr (R-BY45): the rest is compared as it was.
-func asImgr(s string) string {
-	tools := `[\w./-]*tools/`
-	for _, r := range [][2]string{
-		{`python ` + tools + `kit\.py `, "imgr kit "},
-		{`python ` + tools + `record_secrets\.py`, "imgr record-secrets"},
-		{`python ` + tools + `entry\.py `, "imgr entry "},
-		{tools + `entry\.py docs`, "imgr entry docs"},
-		{"`entry[.]py docs`", "`imgr entry docs`"},
-		{tools + `kit\.py whoami`, "imgr kit whoami"},
-		{`\(` + tools + `sync\.py\)`, "(imgr sync)"},
-		{`see extract_human_messages\.py --list`, "see imgr extract --list"},
-		{`compare one with ` + tools + `extract_human_messages\.py, and look for a kit upgrade`,
-			"compare one with what imgr extract reads, and look for an imgr update"},
-		{"`capture_session[.]py` hooks", "`imgr capture-session` hooks"},
-		{`\(replaced by entry\.py\)`, "(replaced by imgr entry)"},
-	} {
-		s = regexp.MustCompile(r[0]).ReplaceAllLiteralString(s, r[1])
-	}
-	return s
+	golden(t, t.Name(), b.String())
 }

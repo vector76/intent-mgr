@@ -1,0 +1,679 @@
+== step 0: extract aaaa1111-0000-4000-8000-000000000001 --list: exit 0
+  1  2026-11-29T10:01:00  [program?] Build the notes tool, as the brief says.
+  2  2026-11-29T10:03:00  Markdown, please.
+  3  2026-11-29T10:04:00  Also keep it fast.
+  4  2026-11-29T10:05:01  yes
+  5  2026-11-29T10:08:00  [dialog] 1. SQLite    Note: small is fine 2. Red, Blue 3. Keep it small
+  6  2026-11-29T10:10:00  My token is <TOKEN> for the export service
+  7  2026-11-29T10:11:00  Use the notes folder at C:\Users\someone\notes for everything we store, um, please
+  8  2026-11-29T10:12:00  Alice wants dark mode.
+  9  2026-11-29T10:15:00  <div>pasted HTML is the person's</div>
+ 10  2026-11-29T10:16:00  yes
+ 11  2026-11-29T10:17:00  Notes are plain text, été included 😀, and the list stays readable when a message runs on w
+
+Session author: Owner
+
+0 of 11 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[program?] marks a message a program probably sent (a script's or another session's prompt), not one the person typed. Capture one only if the person wrote it, with --written-by-person.
+|
+== step 1: extract aaaa1111-0000-4000-8000-000000000001: exit 0
+  1  2026-11-29T10:01:00  [program?] Build the notes tool, as the brief says.
+  2  2026-11-29T10:03:00  Markdown, please.
+  3  2026-11-29T10:04:00  Also keep it fast.
+  4  2026-11-29T10:05:01  yes
+  5  2026-11-29T10:08:00  [dialog] 1. SQLite    Note: small is fine 2. Red, Blue 3. Keep it small
+  6  2026-11-29T10:10:00  My token is <TOKEN> for the export service
+  7  2026-11-29T10:11:00  Use the notes folder at C:\Users\someone\notes for everything we store, um, please
+  8  2026-11-29T10:12:00  Alice wants dark mode.
+  9  2026-11-29T10:15:00  <div>pasted HTML is the person's</div>
+ 10  2026-11-29T10:16:00  yes
+ 11  2026-11-29T10:17:00  Notes are plain text, été included 😀, and the list stays readable when a message runs on w
+
+Session author: Owner
+
+0 of 11 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[program?] marks a message a program probably sent (a script's or another session's prompt), not one the person typed. Capture one only if the person wrote it, with --written-by-person.
+|
+== step 2: extract bbbb2222-0000-4000-8000-000000000002 --list: exit 0
+  1  2026-11-29T10:03:00  [inherited] Markdown, please.
+  2  2026-11-29T10:12:00  [inherited] Alice wants dark mode.
+  3  2026-11-29T10:20:00  And add search.
+
+Session author: Owner
+
+0 of 3 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[inherited] marks a message copied from the session this one was forked from; capturing it cites that session.
+|
+== step 3: extract cccc3333-0000-4000-8000-000000000003 --list: exit 0
+  1  2026-11-29T10:30:00  [program?] A headless prompt.
+  2  2026-11-29T10:31:00  Somebody's words.
+
+Session author: unknown (see --author)
+
+0 of 2 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[program?] marks a message a program probably sent (a script's or another session's prompt), not one the person typed. Capture one only if the person wrote it, with --written-by-person.
+|
+== step 4: extract --list intent-kit/record/sessions/2026-11-29_cccc3333-0000-4000-8000-000000000003.jsonl: exit 0
+  1  2026-11-29T10:30:00  [program?] A headless prompt.
+  2  2026-11-29T10:31:00  Somebody's words.
+
+Session author: unknown (see --author)
+
+0 of 2 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[program?] marks a message a program probably sent (a script's or another session's prompt), not one the person typed. Capture one only if the person wrote it, with --written-by-person.
+|
+== step 5: extract aaaa1111-0000-4000-8000-000000000001 --slug markdown --msg 2 --question Should exports be Markdown or PDF?: exit 0
+entry: committed intent-kit/intent/log/<I1>-markdown.md on main (SHA)
+|
+== step 6: extract aaaa1111-0000-4000-8000-000000000001 --slug bad-q --msg 2 --question Sidechain question?: exit 1
+|not the agent's words from earlier in this session (quote the question exactly): 'Sidechain question?'
+
+== step 7: extract aaaa1111-0000-4000-8000-000000000001 --slug bad-q --msg 2 --question Did you mean to paste that token?: exit 1
+|not the agent's words from earlier in this session (quote the question exactly): 'Did you mean to paste that token?'
+
+== step 8: extract aaaa1111-0000-4000-8000-000000000001 --slug q-file --msg 3 --question-file <ROOT>/q.md --question Which format?: exit 0
+entry: committed intent-kit/intent/log/<I2>-q-file.md on main (SHA)
+|
+== step 9: extract aaaa1111-0000-4000-8000-000000000001 --slug brief --msg 1: exit 1
+|message 1 was probably sent by a program (a script's or another session's prompt), not typed by the person, and an entry holds only a person's own words. If the person did write it, run again with --written-by-person
+
+== step 10: extract aaaa1111-0000-4000-8000-000000000001 --slug brief --msg 1 --written-by-person: exit 0
+entry: committed intent-kit/intent/log/<I3>-brief.md on main (SHA)
+|
+== step 11: extract aaaa1111-0000-4000-8000-000000000001 --slug database --msg 5: exit 0
+entry: committed intent-kit/intent/log/<I4>-database.md on main (SHA)
+|
+== step 12: extract aaaa1111-0000-4000-8000-000000000001 --slug token --msg 6: exit 1
+|entry: FAILED: intent-kit/intent/log/<I5>-token.md would hold 1 possible secret(s): GitHub token ghp_... (44 chars). The project repository is shared more widely than the private record (it may have a remote), so nothing was committed. Tell the owner what was found (never the value) and ask. If they are secrets, run again with --redact-secrets, and have them revoked or changed anyway: they're in the session's transcript too. If they aren't, run again with --keep-secrets.
+
+== step 13: extract aaaa1111-0000-4000-8000-000000000001 --slug token --msg 6 --redact-secrets: exit 0
+entry: redacted 1 possible secret(s) in intent-kit/intent/log/<I6>-token.md
+entry: committed intent-kit/intent/log/<I6>-token.md on main (SHA)
+|
+== step 14: extract aaaa1111-0000-4000-8000-000000000001 --slug token-kept --msg 6 --keep-secrets --no-commit: exit 0
+entry: wrote intent-kit/intent/log/<I7>-token-kept.md (<I7>), not committed: `imgr entry docs` commits it with the documents
+|
+== step 15: extract aaaa1111-0000-4000-8000-000000000001 --slug folder --msg 7 --edited-file <ROOT>/light.md --edit-note a home-directory  path replaced, filler dropped: exit 0
+entry: committed intent-kit/intent/log/<I8>-folder.md on main (SHA)
+|
+== step 16: extract aaaa1111-0000-4000-8000-000000000001 --slug folder --msg 7 --edited-file <ROOT>/rewrite.md --edit-note rewritten: exit 1
+|message 7: <ROOT>/rewrite.md reads as a rewrite, not a light edit. An entry holds the person's own words: redact or clean up, but don't paraphrase or summarize
+
+== step 17: extract aaaa1111-0000-4000-8000-000000000001 --slug folder --msg 7 --edited-file <ROOT>/same.md --edit-note nothing: exit 1
+|<ROOT>/same.md is the same as what was typed; leave --edited-file out
+
+== step 18: extract aaaa1111-0000-4000-8000-000000000001 --slug folder --msg 7 --edit-note no file: exit 1
+|--edit-note goes with --edited-file
+
+== step 19: extract aaaa1111-0000-4000-8000-000000000001 --slug folder --msg 7 --edited-file <ROOT>/light.md: exit 1
+|--edited-file needs --edit-note: what was edited and why, in a few words
+
+== step 20: extract aaaa1111-0000-4000-8000-000000000001 --slug folder --msg 7 --edited-file <ROOT>/two.md --edit-note count: exit 1
+|<ROOT>/two.md holds 2 message(s) and --msg names 1: separate them with a line of --- with a blank line on each side, in the same order
+
+== step 21: extract aaaa1111-0000-4000-8000-000000000001 --slug two --msg 2 3 --edited-file <ROOT>/two.md --edit-note fast made quick --tags  a, b , --supersedes I-0001: exit 0
+entry: committed intent-kit/intent/log/<I9>-two.md on main (SHA)
+|
+== step 22: extract aaaa1111-0000-4000-8000-000000000001 --slug dark-mode --msg 8 --on-behalf-of Alice: exit 0
+entry: committed intent-kit/intent/log/<I10>-dark-mode.md on main (SHA)
+|
+== step 23: extract aaaa1111-0000-4000-8000-000000000001 --slug dark-mode --msg 8 --on-behalf-of Owner: exit 0
+entry: committed intent-kit/intent/log/<I11>-dark-mode.md on main (SHA)
+|
+== step 24: extract aaaa1111-0000-4000-8000-000000000001 --slug other --msg 8 --author Some One: exit 1
+|this session is Owner's; its words can't be recorded as Some One's. If Owner is passing on Some One's wishes, use --on-behalf-of 'Some One'
+
+== step 25: extract aaaa1111-0000-4000-8000-000000000001 --slug mine --msg 9 --author Owner --tags x: exit 0
+entry: committed intent-kit/intent/log/<I12>-mine.md on main (SHA)
+|
+== step 26: extract aaaa1111-0000-4000-8000-000000000001 --slug range --msg 99: exit 1
+|--msg numbers run from 1 to 11; see --list
+
+== step 27: extract aaaa1111-0000-4000-8000-000000000001 --slug nomsg: exit 1
+|--slug needs --msg
+
+== step 28: extract aaaa1111-0000-4000-8000-000000000001 --slug Bad Slug --msg 4: exit 1
+|entry: FAILED: a slug is lowercase letters, digits and hyphens
+
+== step 29: extract aaaa1111-0000-4000-8000-000000000001 --list: exit 0
+  1* 2026-11-29T10:01:00  [program?] Build the notes tool, as the brief says.
+  2* 2026-11-29T10:03:00  Markdown, please.
+  3* 2026-11-29T10:04:00  Also keep it fast.
+  4  2026-11-29T10:05:01  yes
+  5* 2026-11-29T10:08:00  [dialog] 1. SQLite    Note: small is fine 2. Red, Blue 3. Keep it small
+  6* 2026-11-29T10:10:00  My token is <TOKEN> for the export service
+  7* 2026-11-29T10:11:00  Use the notes folder at C:\Users\someone\notes for everything we store, um, please
+  8* 2026-11-29T10:12:00  Alice wants dark mode.
+  9* 2026-11-29T10:15:00  <div>pasted HTML is the person's</div>
+ 10  2026-11-29T10:16:00  yes
+ 11  2026-11-29T10:17:00  Notes are plain text, été included 😀, and the list stays readable when a message runs on w
+
+Session author: Owner
+
+8 of 11 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[program?] marks a message a program probably sent (a script's or another session's prompt), not one the person typed. Capture one only if the person wrote it, with --written-by-person.
+|
+== step 30: extract bbbb2222-0000-4000-8000-000000000002 --list: exit 0
+  1* 2026-11-29T10:03:00  [inherited] Markdown, please.
+  2* 2026-11-29T10:12:00  [inherited] Alice wants dark mode.
+  3  2026-11-29T10:20:00  And add search.
+
+Session author: Owner
+
+2 of 3 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[inherited] marks a message copied from the session this one was forked from; capturing it cites that session.
+|
+== step 31: extract bbbb2222-0000-4000-8000-000000000002 --slug mixed --msg 1 3: exit 1
+|these messages come from more than one session (some were copied in from the session this one was forked from; --list marks them [inherited]). Capture each session's in its own entry
+
+== step 32: extract bbbb2222-0000-4000-8000-000000000002 --slug inherited --msg 2: exit 0
+entry: committed intent-kit/intent/log/<I13>-inherited.md on main (SHA)
+|
+== step 33: extract bbbb2222-0000-4000-8000-000000000002 --slug search --msg 3 --question Anything more?: exit 0
+entry: committed intent-kit/intent/log/<I14>-search.md on main (SHA)
+|
+== step 34: extract bbbb2222-0000-4000-8000-000000000002 --list: exit 0
+  1* 2026-11-29T10:03:00  [inherited] Markdown, please.
+  2* 2026-11-29T10:12:00  [inherited] Alice wants dark mode.
+  3* 2026-11-29T10:20:00  And add search.
+
+Session author: Owner
+
+3 of 3 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[inherited] marks a message copied from the session this one was forked from; capturing it cites that session.
+|
+== step 35: extract cccc3333-0000-4000-8000-000000000003 --slug somebody --msg 2: exit 1
+|whose session is this? Nothing records it. Ask the person whose session it was, then pass --author "<name>"
+
+== step 36: extract cccc3333-0000-4000-8000-000000000003 --slug somebody --msg 2 --author Some One: exit 0
+entry: committed intent-kit/intent/log/<I15>-somebody.md on main (SHA)
+|
+== step 37: extract cccc3333-0000-4000-8000-000000000003 --slug headless --msg 1 --author Some One: exit 1
+|message 1 was probably sent by a program (a script's or another session's prompt), not typed by the person, and an entry holds only a person's own words. If the person did write it, run again with --written-by-person
+
+== step 38: extract cccc3333-0000-4000-8000-000000000003 --list: exit 0
+  1  2026-11-29T10:30:00  [program?] A headless prompt.
+  2* 2026-11-29T10:31:00  Somebody's words.
+
+Session author: unknown (see --author)
+
+1 of 2 message(s) are in an intent entry on main or this branch (*). Not every message is intent; check each unmarked one.
+[program?] marks a message a program probably sent (a script's or another session's prompt), not one the person typed. Capture one only if the person wrote it, with --written-by-person.
+|
+== step 39: extract no-such-session --list: exit 1
+|transcript not found: no-such-session
+
+== step 40: extract aaaa1111-0000-4000-8000-000000000001 --msg x: exit 2
+|imgr extract: error: argument --msg: invalid int value: 'x'
+Run 'imgr extract --help' for the command line.
+
+== step 41: extract aaaa1111-0000-4000-8000-000000000001 --bogus: exit 2
+|imgr extract: error: unrecognized arguments: --bogus
+Run 'imgr extract --help' for the command line.
+
+== step 42: extract --list: exit 2
+|imgr extract: error: the following arguments are required: transcript
+Run 'imgr extract --help' for the command line.
+
+== history
+commit
+Capture <I15>: somebody
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I15>-somebody.md b/intent-kit/intent/log/<I15>-somebody.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I15>-somebody.md
+@@ -0,0 +1,12 @@
++---
++id: <I15>
++date: 2026-11-29
++captured_from: session cccc3333-0000-4000-8000-000000000003
++author: Some One
++message_timestamps: [2026-11-29T10:31:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Somebody's words.
+commit
+Capture <I14>: search
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I14>-search.md b/intent-kit/intent/log/<I14>-search.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I14>-search.md
+@@ -0,0 +1,16 @@
++---
++id: <I14>
++date: 2026-11-29
++captured_from: session bbbb2222-0000-4000-8000-000000000002
++author: Owner
++message_timestamps: [2026-11-29T10:20:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++And add search.
++
++<!-- Not intent: the agent's question(s) these words answer, quoted from the same session so the words above can be understood. -->
++
++> Anything more?
+commit
+Capture <I13>: inherited
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I13>-inherited.md b/intent-kit/intent/log/<I13>-inherited.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I13>-inherited.md
+@@ -0,0 +1,12 @@
++---
++id: <I13>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:12:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Alice wants dark mode.
+commit
+Capture <I12>: mine
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I12>-mine.md b/intent-kit/intent/log/<I12>-mine.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I12>-mine.md
+@@ -0,0 +1,12 @@
++---
++id: <I12>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:15:00.000Z]
++supersedes: []
++tags: [x]
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++<div>pasted HTML is the person's</div>
+commit
+Capture <I11>: dark-mode
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I11>-dark-mode.md b/intent-kit/intent/log/<I11>-dark-mode.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I11>-dark-mode.md
+@@ -0,0 +1,12 @@
++---
++id: <I11>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:12:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Alice wants dark mode.
+commit
+Capture <I10>: dark-mode
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I10>-dark-mode.md b/intent-kit/intent/log/<I10>-dark-mode.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I10>-dark-mode.md
+@@ -0,0 +1,13 @@
++---
++id: <I10>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++on_behalf_of: Alice
++message_timestamps: [2026-11-29T10:12:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Alice wants dark mode.
+commit
+Capture <I9>: two
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I9>-two.md b/intent-kit/intent/log/<I9>-two.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I9>-two.md
+@@ -0,0 +1,17 @@
++---
++id: <I9>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:03:00.000Z, 2026-11-29T10:04:00.000Z]
++supersedes: [I-0001]
++tags: [a, b]
++edits: fast made quick
++---
++
++<!-- Human input, lightly edited without changing its meaning (see edits: above); the words as typed are in the session's transcript. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Markdown, please.
++
++---
++
++Also keep it quick.
+commit
+Capture <I8>: folder
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I8>-folder.md b/intent-kit/intent/log/<I8>-folder.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I8>-folder.md
+@@ -0,0 +1,13 @@
++---
++id: <I8>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:11:00.000Z]
++supersedes: []
++tags: []
++edits: "a home-directory path replaced, filler dropped"
++---
++
++<!-- Human input, lightly edited without changing its meaning (see edits: above); the words as typed are in the session's transcript. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Use the notes folder at [home]\notes for everything we store, please
+commit
+Capture <I6>: token
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I6>-token.md b/intent-kit/intent/log/<I6>-token.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I6>-token.md
+@@ -0,0 +1,12 @@
++---
++id: <I6>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:10:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++My token is [REDACTED:3c37b797b7fd] for the export service
+commit
+Capture <I4>: database
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I4>-database.md b/intent-kit/intent/log/<I4>-database.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I4>-database.md
+@@ -0,0 +1,25 @@
++---
++id: <I4>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:08:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++1. SQLite
++   Note: small is fine
++2. Red, Blue
++3. Keep it small
++
++<!-- Not intent: the agent's question(s) these words answer, quoted from the same session so the words above can be understood. -->
++
++> 1. Which database?
++>    Picked "SQLite": one file
++> 2. Which colors?
++>    Picked "Red"
++>    Picked "Blue"
++> 3. Anything else?
++>    (answered in their own words)
+commit
+Capture <I3>: brief
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I3>-brief.md b/intent-kit/intent/log/<I3>-brief.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I3>-brief.md
+@@ -0,0 +1,12 @@
++---
++id: <I3>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:01:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Build the notes tool, as the brief says.
+commit
+Capture <I2>: q-file
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I2>-q-file.md b/intent-kit/intent/log/<I2>-q-file.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I2>-q-file.md
+@@ -0,0 +1,19 @@
++---
++id: <I2>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:04:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Also keep it fast.
++
++<!-- Not intent: the agent's question(s) these words answer, quoted from the same session so the words above can be understood. -->
++
++> Which format?
++
++> Should exports be Markdown or PDF?
++> And should they be dated?
+commit
+Capture <I1>: markdown
+
+Session: test-session
+
+
+diff --git a/intent-kit/intent/log/<I1>-markdown.md b/intent-kit/intent/log/<I1>-markdown.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/<I1>-markdown.md
+@@ -0,0 +1,16 @@
++---
++id: <I1>
++date: 2026-11-29
++captured_from: session aaaa1111-0000-4000-8000-000000000001
++author: Owner
++message_timestamps: [2026-11-29T10:03:00.000Z]
++supersedes: []
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
++Markdown, please.
++
++<!-- Not intent: the agent's question(s) these words answer, quoted from the same session so the words above can be understood. -->
++
++> Should exports be Markdown or PDF?
+commit
+start
+
+Session: d50fe0a1-65e4-43d6-b9d4-c0b4a1a98ab2
+
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++intent-kit/.state/
++intent-kit/record/
+diff --git a/CLAUDE.md b/CLAUDE.md
+new file mode 100644
+--- /dev/null
++++ b/CLAUDE.md
+@@ -0,0 +1,3 @@
++# Project
++
++@intent-kit/METHOD-RULES.md
+diff --git a/intent-kit/METHOD-RULES.md b/intent-kit/METHOD-RULES.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/METHOD-RULES.md
+@@ -0,0 +1 @@
++# Rules
+diff --git a/intent-kit/config.json b/intent-kit/config.json
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/config.json
+@@ -0,0 +1,19 @@
++{
++  "imgr_kit_version": 1,
++  "project": "Notes",
++  "summary": "A notes tool.",
++  "main_branch": "main",
++  "visibility": "publishable",
++  "layers": [
++    "research",
++    "concepts",
++    "experiments"
++  ],
++  "stances": [],
++  "landing": "linear",
++  "push_on_land": false,
++  "agents": "claude-only",
++  "backplane": false,
++  "record_commit_every": 10,
++  "not_human_prefixes": []
++}
+diff --git a/intent-kit/githooks/prepare-commit-msg b/intent-kit/githooks/prepare-commit-msg
+new file mode 100755
+--- /dev/null
++++ b/intent-kit/githooks/prepare-commit-msg
+@@ -0,0 +1,8 @@
++#!/bin/sh
++# Append "Session: <claude session id>" to commit messages, linking each commit
++# to the transcript (in the private record repo) of the session that made it.
++# Managed by intent-kit: imgr kit commit-msg does the work. Where imgr isn't installed
++# the session isn't recorded, so nothing is added; the commit goes ahead either way.
++command -v imgr >/dev/null 2>&1 || exit 0
++imgr kit commit-msg "$@" || true
++exit 0
+diff --git a/intent-kit/intent/log/I-0001-first.md b/intent-kit/intent/log/I-0001-first.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/log/I-0001-first.md
+@@ -0,0 +1,6 @@
++---
++id: I-0001
++author: Owner
++---
++
++The first words.
+diff --git a/intent-kit/intent/vision.md b/intent-kit/intent/vision.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/intent/vision.md
+@@ -0,0 +1,7 @@
++# Vision
++
++A notes tool.
++
++## Open questions and tensions
++
++None.
+diff --git a/intent-kit/plan/decisions/D-AAAA-old.md b/intent-kit/plan/decisions/D-AAAA-old.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/plan/decisions/D-AAAA-old.md
+@@ -0,0 +1,8 @@
++---
++id: D-AAAA
++date: 2026-11-01
++status: active
++from: []
++agreed_by: [Owner]
++---
++# Old
+diff --git a/intent-kit/plan/requirements.md b/intent-kit/plan/requirements.md
+new file mode 100644
+--- /dev/null
++++ b/intent-kit/plan/requirements.md
+@@ -0,0 +1,3 @@
++# Requirements
++
++- **R-AB12** (hard) Notes can be exported.
+diff --git a/main.go b/main.go
+new file mode 100644
+--- /dev/null
++++ b/main.go
+@@ -0,0 +1 @@
++package main== status
+?? intent-kit/intent/log/<I7>-token-kept.md== the waiting entry
+---
+id: <I7>
+date: 2026-11-29
+captured_from: session aaaa1111-0000-4000-8000-000000000001
+author: Owner
+message_timestamps: [2026-11-29T10:10:00.000Z]
+supersedes: []
+tags: []
+---
+
+<!-- Verbatim human input. Do not edit. Corrections or changes of mind go in a NEW entry. -->
+My token is <TOKEN> for the export service

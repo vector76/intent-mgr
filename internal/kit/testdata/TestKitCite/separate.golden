@@ -1,0 +1,99 @@
+== step 0: kit cite session.jsonl --msg 1 --keys visibility (in ""): exit 0
+kit: cited 1 message(s) for visibility in intent-kit/config.json (commit with imgr entry docs)
+|
+== step 1: kit cite session.jsonl --msg 1 2 --keys visibility, layers, (in ""): exit 0
+kit: cited 2 message(s) for visibility, layers in intent-kit/config.json (commit with imgr entry docs)
+|
+== step 2: kit cite session.jsonl --msg 2 2 --keys stances (in ""): exit 0
+kit: cited 2 message(s) for stances in intent-kit/config.json (commit with imgr entry docs)
+|
+== step 3: kit cite session.jsonl --msg 3 --keys layers (in ""): exit 1
+|kit: --msg numbers run from 1 to 2; see imgr extract --list
+
+== step 4: kit cite session.jsonl --msg 1 --keys sources,bogus,layers (in ""): exit 1
+|kit: not config settings: sources, bogus
+
+== step 5: kit cite no-such-session --msg 1 --keys layers (in ""): exit 1
+|transcript not found: no-such-session
+
+== step 6: kit cite session.jsonl --ms 1 --k=project (in ""): exit 0
+kit: cited 1 message(s) for project in intent-kit/config.json (commit with imgr entry docs)
+|
+== step 7: kit cite session.jsonl --msg x --keys layers (in ""): exit 2
+|imgr kit: error: argument --msg: invalid int value: 'x'
+Run 'imgr kit --help' for the command line.
+
+== left behind
+== <ROOT>
+code
+
+
+A	CLAUDE.md
+A	main.go
+* main <SHA> code
+?? session.jsonl
+core.hooksPath=no-hooks
+intent-kit.name=Owner
+== <ROOT>/intent-kit
+start
+Session: <SHA>-65e4-43d6-b9d4-<SHA>
+
+
+A	.gitignore
+A	METHOD-RULES.md
+A	PROJECT-RULES.md
+A	config.json
+A	githooks/prepare-commit-msg
+A	intent/log/I-0001-first.md
+A	intent/vision.md
+A	plan/decisions/D-AAAA-old.md
+A	plan/requirements.md
+* main <SHA> start
+ M config.json
+core.hooksPath=githooks
+intent-kit.name=Owner
+-- CLAUDE.md:
+# Project
+
+@intent-kit/METHOD-RULES.md
+
+-- .claude/settings.json: none
+-- .claude/settings.local.json: none
+-- intent-kit/config.json:
+{
+  "project": "\u00dcn\u00ef",
+  "layers": [
+    "research"
+  ],
+  "sources": {
+    "project": [
+      {
+        "session": "s-1",
+        "message": "2026-11-29T10:00:00Z"
+      }
+    ]
+  }
+}
+
+-- intent-kit/METHOD-RULES.md:
+# Rules
+
+-- intent-kit/intent/vision.md:
+# Vision
+
+A notes tool.
+
+## Open questions and tensions
+
+None.
+
+-- intent-kit/intent/log/I-0001-first.md:
+---
+id: I-0001
+author: Owner
+---
+
+The first words.
+
+-- home settings: 
+(none)

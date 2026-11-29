@@ -491,8 +491,7 @@ func gitState(t *testing.T, root string) string {
 func TestAuditThenCommitTurn(t *testing.T) {
 	for _, withFinding := range []bool{false, true} {
 		f := newCommitFixture(t)
-		os.MkdirAll(filepath.Join(f.root, "intent-kit", "tools"), 0o700)
-		os.WriteFile(filepath.Join(f.root, "intent-kit", "tools", "entry.py"), []byte(entryStub), 0o600)
+		writeKit(t, f.root, "entries")
 		h := f.h
 		it, w := f.item("proj", "a.txt")
 		r := f.end(it, w, "done", "Reviewed.")
@@ -557,8 +556,8 @@ func TestRealAuditor(t *testing.T) {
 	}
 	root := t.TempDir()
 	files := map[string]string{
-		"intent-kit/tools/entry.py":              "print('entry')\n",
-		"intent-kit/tools/capture_session.py":    "print('swept')\n",
+		"intent-kit/config.json":                 "{\"imgr_kit_version\": 1, \"stand_in\": [\"sweep\"]}\n", // the entries are real
+		"intent-kit/METHOD-RULES.md":             "# Rules\n",
 		"intent-kit/intent/log/I-AAAA-export.md": "---\nid: I-AAAA\nauthor: Owner\n---\n\n\"I want to export all my notes to a file, every one of them.\"\n",
 		"intent-kit/intent/log/I-BBBB-delete.md": "---\nid: I-BBBB\nauthor: Owner\n---\n\n\"I need to be able to delete a note by its number.\"\n",
 		"intent-kit/intent/vision.md":            "# Vision\n\nA small notes tool. Every note can be exported to a file (I-AAAA), and a note can be deleted by its number (I-BBBB).\n",

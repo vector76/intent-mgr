@@ -202,8 +202,7 @@ func TestCodeNoteResumed(t *testing.T) {
 // A project whose kit its repository tracks commits and audits as before: no note.
 func TestCodeNoteNotForTrackedKit(t *testing.T) {
 	f := newCommitFixture(t)
-	os.MkdirAll(filepath.Join(f.root, "intent-kit/tools"), 0o700)
-	writeFile(t, f.root, "intent-kit/tools/entry.py", entryStub)
+	writeKit(t, f.root, "entries")
 	runGit(t, f.root, "add", "--", "intent-kit")
 	runGit(t, f.root, "commit", "-q", "-m", "kit")
 	it, w := f.item("proj", "a.txt")

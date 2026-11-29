@@ -103,7 +103,7 @@ func TestRecordCommandsInRun(t *testing.T) {
 }
 
 // Text that isn't UTF-8 is read as Python's decode(errors="replace") reads it, so a scan
-// finds secrets at the same places and with the same text as record_secrets.py's.
+// finds secrets at the same places and with the same text as the Python kit's scan did.
 func TestDecodeReplace(t *testing.T) {
 	for in, want := range map[string]string{
 		"\xe2\x82A": "�A", "\xe2A": "�A", "\xed\xa0\x80": "���", "\xf0\x9f\x98": "�",

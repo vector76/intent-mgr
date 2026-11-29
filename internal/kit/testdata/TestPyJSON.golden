@@ -1,0 +1,199 @@
+== text 0: "{}"
+ok
+{}
+-- not ASCII:
+{}
+== text 1: "[]"
+ok
+[]
+-- not ASCII:
+[]
+== text 2: "{\"a\":1,}"
+err Illegal trailing comma before end of object: line 1 column 7 (char 6)
+== text 3: "[1,]"
+err Illegal trailing comma before end of array: line 1 column 3 (char 2)
+== text 4: ""
+err Expecting value: line 1 column 1 (char 0)
+== text 5: "  "
+err Expecting value: line 1 column 3 (char 2)
+== text 6: "{\"a\" 1}"
+err Expecting ':' delimiter: line 1 column 6 (char 5)
+== text 7: "[1 2]"
+err Expecting ',' delimiter: line 1 column 4 (char 3)
+== text 8: "\"abc"
+err Unterminated string starting at: line 1 column 1 (char 0)
+== text 9: "{\"a\":1} x"
+err Extra data: line 1 column 9 (char 8)
+== text 10: "\"\\q\""
+err Invalid \escape: line 1 column 2 (char 1)
+== text 11: "\"a\x01\""
+err Invalid control character at: line 1 column 3 (char 2)
+== text 12: "\ufeff{}"
+err Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)
+== text 13: "[1e400, -1e400, NaN, Infinity, -Infinity]"
+ok
+[
+  Infinity,
+  -Infinity,
+  NaN,
+  Infinity,
+  -Infinity
+]
+-- not ASCII:
+[
+  Infinity,
+  -Infinity,
+  NaN,
+  Infinity,
+  -Infinity
+]
+== text 14: "{\"a\":-0, \"b\":1E2, \"c\":1.5e-7, \"d\":1e16, \"e\": 12345678901234567890}"
+ok
+{
+  "a": 0,
+  "b": 100.0,
+  "c": 1.5e-07,
+  "d": 1e+16,
+  "e": 12345678901234567890
+}
+-- not ASCII:
+{
+  "a": 0,
+  "b": 100.0,
+  "c": 1.5e-07,
+  "d": 1e+16,
+  "e": 12345678901234567890
+}
+== text 15: "[0.1, 100.0, 1e-5, 0.0001, 123456789012345678.0, -0.0, 5e-324, 1.7976931348623157e308, 1.0e+2, 3.14159]"
+ok
+[
+  0.1,
+  100.0,
+  1e-05,
+  0.0001,
+  1.2345678901234568e+17,
+  -0.0,
+  5e-324,
+  1.7976931348623157e+308,
+  100.0,
+  3.14159
+]
+-- not ASCII:
+[
+  0.1,
+  100.0,
+  1e-05,
+  0.0001,
+  1.2345678901234568e+17,
+  -0.0,
+  5e-324,
+  1.7976931348623157e+308,
+  100.0,
+  3.14159
+]
+== text 16: "{\"a\": {\"b\": [], \"c\": {}}, \"a\": 2, \"z\": \"é\\u00e9\\ud83d\\ude00\\n\\t\\\"\\\\/\\u007f\"}"
+ok
+{
+  "a": 2,
+  "z": "\u00e9\u00e9\ud83d\ude00\n\t\"\\/\u007f"
+}
+-- not ASCII:
+{
+  "a": 2,
+  "z": "éé😀\n\t\"\\/<U+007F>"
+}
+== text 17: "\"\\u12\""
+err Invalid \uXXXX escape: line 1 column 3 (char 2)
+== text 18: "\"\\u12g4\""
+err Invalid \uXXXX escape: line 1 column 3 (char 2)
+== text 19: "\"\\ud83d\\uzzzz\""
+err Invalid \uXXXX escape: line 1 column 9 (char 8)
+== text 20: "{\"a\""
+err Expecting ':' delimiter: line 1 column 5 (char 4)
+== text 21: "{\"a\":"
+err Expecting value: line 1 column 6 (char 5)
+== text 22: "{\"a\":1"
+err Expecting ',' delimiter: line 1 column 7 (char 6)
+== text 23: "["
+err Expecting value: line 1 column 2 (char 1)
+== text 24: "{"
+err Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+== text 25: "{1:2}"
+err Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+== text 26: "{\n\"a\":\n tru}"
+err Expecting value: line 3 column 2 (char 8)
+== text 27: "01"
+err Extra data: line 1 column 2 (char 1)
+== text 28: "-"
+err Expecting value: line 1 column 1 (char 0)
+== text 29: "1."
+err Extra data: line 1 column 2 (char 1)
+== text 30: ".5"
+err Expecting value: line 1 column 1 (char 0)
+== text 31: "1e"
+err Extra data: line 1 column 2 (char 1)
+== text 32: "[1e5]"
+ok
+[
+  100000.0
+]
+-- not ASCII:
+[
+  100000.0
+]
+== text 33: "\"\\"
+err Unterminated string starting at: line 1 column 1 (char 0)
+== text 34: "\"\u2028\""
+ok
+"\u2028"
+-- not ASCII:
+" "
+== text 35: "{\"x\": [true, false, null, \"s\", 1, 2.5, {\"y\": []}]}"
+ok
+{
+  "x": [
+    true,
+    false,
+    null,
+    "s",
+    1,
+    2.5,
+    {
+      "y": []
+    }
+  ]
+}
+-- not ASCII:
+{
+  "x": [
+    true,
+    false,
+    null,
+    "s",
+    1,
+    2.5,
+    {
+      "y": []
+    }
+  ]
+}
+== text 36: "   [ 1 , 2 ]   "
+ok
+[
+  1,
+  2
+]
+-- not ASCII:
+[
+  1,
+  2
+]
+== text 37: "\t\r\n{\"a\":\r\n1}"
+ok
+{
+  "a": 1
+}
+-- not ASCII:
+{
+  "a": 1
+}

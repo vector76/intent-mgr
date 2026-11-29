@@ -21,7 +21,7 @@ func makeSeparate(t *testing.T, root string) {
 	os.WriteFile(exclude, append(old, []byte("\n/intent-kit/\n")...), 0o600)
 	kit := filepath.Join(root, "intent-kit")
 	os.MkdirAll(kit, 0o700)
-	os.WriteFile(filepath.Join(kit, ".gitignore"), []byte("__pycache__/\n/.state/\n/record/\n"), 0o600)
+	os.WriteFile(filepath.Join(kit, ".gitignore"), []byte("/.state/\n/record/\n"), 0o600)
 	runGit(t, kit, "init", "-q", "-b", "main")
 	runGit(t, kit, "config", "user.name", "Test")
 	runGit(t, kit, "config", "user.email", "test@example.invalid")
@@ -31,16 +31,19 @@ func makeSeparate(t *testing.T, root string) {
 	runGit(t, kit, "commit", "-q", "--allow-empty", "-m", "kit")
 }
 
-// separateFixture is a commit fixture whose project has a separate kit (stub tools).
+// separateFixture is a commit fixture whose project has a separate kit (its entries standing in).
 func separateFixture(t *testing.T) *commitFixture {
 	f := newCommitFixture(t)
-	for _, d := range []string{"intent-kit/tools", "intent-kit/plan/decisions", "intent-kit/intent/log"} {
+	for _, d := range []string{"intent-kit/plan/decisions", "intent-kit/intent/log"} {
 		os.MkdirAll(filepath.Join(f.root, d), 0o700)
 	}
-	writeFile(t, f.root, "intent-kit/tools/entry.py", entryStub)
+	writeKit(t, f.root, "entries")
 	writeFile(t, f.root, "intent-kit/plan/requirements.md", "# Requirements\n\n- **R-AB12** (hard) Notes can be exported.\n")
 	writeFile(t, f.root, "intent-kit/intent/vision.md", "# Vision\n\nA notes tool.\n")
 	makeSeparate(t, f.root)
+	// a code note is written in the background, and saves the hub's state when it is done:
+	// wait for it before the test's folders are removed
+	t.Cleanup(f.h.wg.Wait)
 	return f
 }
 
@@ -51,10 +54,7 @@ func audited(it *Item) *Item { it.Audit = "AU-0"; return it }
 func TestKitLayouts(t *testing.T) {
 	f := separateFixture(t)
 	tracked := newCommitFixture(t)
-	for _, d := range []string{"intent-kit/tools"} {
-		os.MkdirAll(filepath.Join(tracked.root, d), 0o700)
-	}
-	writeFile(t, tracked.root, "intent-kit/tools/entry.py", entryStub)
+	writeKit(t, tracked.root, "entries")
 	runGit(t, tracked.root, "add", "--", "intent-kit")
 	runGit(t, tracked.root, "commit", "-q", "-m", "kit")
 	none := newCommitFixture(t)
@@ -127,8 +127,7 @@ func TestSeparateKitBriefs(t *testing.T) {
 
 	// A tracked kit's brief is as before.
 	tr := newCommitFixture(t)
-	os.MkdirAll(filepath.Join(tr.root, "intent-kit/tools"), 0o700)
-	writeFile(t, tr.root, "intent-kit/tools/entry.py", entryStub)
+	writeKit(t, tr.root, "entries")
 	tit, tw := tr.item("proj", "a.txt")
 	tr.h.mu.Lock()
 	tb := Packet(tr.h.st.project("proj"), tit, tw.Name)
@@ -278,16 +277,8 @@ func TestSeparateKitRealTools(t *testing.T) {
 		t.Skip("git is needed")
 	}
 	src := filepath.Join("..", "..", "intent-kit")
-	tools, _ := filepath.Glob(filepath.Join(src, "tools", "*.py"))
-	if len(tools) == 0 {
-		t.Skip("this project's intent-kit tools aren't here")
-	}
 	root := makeProject(t, true)
-	for _, s := range tools {
-		data, _ := os.ReadFile(s)
-		os.WriteFile(filepath.Join(root, "intent-kit", "tools", filepath.Base(s)), data, 0o600)
-	}
-	cfg, _ := os.ReadFile(filepath.Join(src, "config.json"))
+	cfg, _ := os.ReadFile(filepath.Join(src, "config.json")) // this project's: the real kit code, nothing standing in
 	os.WriteFile(filepath.Join(root, "intent-kit", "config.json"), cfg, 0o600)
 	os.MkdirAll(filepath.Join(root, "intent-kit/intent/log"), 0o700)
 	os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0o600)

@@ -10,14 +10,13 @@ import (
 // W-G740's acceptance checks that need no Python: what imgr kit, land and sync do on their
 // own, with no hub (the fixture's environment has no IMGR_URL or IMGR_TOKEN).
 
-// A config that isn't valid JSON is reported by check (kit.py itself stops with a traceback
-// there, since its library reads the config first).
+// A config that isn't valid JSON is reported by check.
 func TestCheckReportsInvalidConfig(t *testing.T) {
 	for _, separate := range []bool{false, true} {
 		root, _, env := kitFixture(t, separate)
-		wfile(root, "intent-kit/config.json", "{\"kit_version\": \"1\",\n \"layers\": [}\n")
+		wfile(root, "intent-kit/config.json", "{\"imgr_kit_version\": 1,\n \"layers\": [}\n")
 		code, out := runGoTool(root, env, "kit", []string{"check"})
-		want := "kit: PROBLEM: intent-kit/config.json is not valid JSON: Expecting value: line 2 column 13 (char 33)\n|"
+		want := "kit: PROBLEM: intent-kit/config.json is not valid JSON: Expecting value: line 2 column 13 (char 36)\n|"
 		if code != 1 || out != want {
 			t.Errorf("separate=%v: %d %q, want 1 %q", separate, code, out, want)
 		}

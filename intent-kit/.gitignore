@@ -2,4 +2,5 @@
 /record/
 /.state/
 /out/
+# bytecode left by running the experiments' Python scripts
 __pycache__/

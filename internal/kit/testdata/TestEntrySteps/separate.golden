@@ -1,0 +1,500 @@
+== step 0: entry id R: exit 0
+<R1>
+|
+== step 1: entry intent --slug keep-simple --file <ROOT>/intent.md: exit 0
+entry: committed intent-kit/intent/log/<I2>-keep-simple.md on main (SHA)
+|
+== step 2: entry intent --slug and-fast --file <ROOT>/intent-author.md --no-commit: exit 0
+entry: wrote intent-kit/intent/log/<I3>-and-fast.md (<I3>), not committed: `imgr entry docs` commits it with the documents
+|
+== step 3: entry decision --slug pick-one --file <ROOT>/decision.md --no-commit: exit 0
+entry: wrote intent-kit/plan/decisions/<D4>-pick-one.md (<D4>), not committed: `imgr entry docs` commits it with the documents
+|
+== step 4: entry lesson --slug learned --file <ROOT>/lesson.md -m Lesson {ID}: learned: exit 0
+entry: committed intent-kit/plan/lessons/<L5>-learned.md on main (SHA)
+|
+== step 5: entry research --slug a-note --file <ROOT>/research.md: exit 0
+entry: committed intent-kit/research/<N6>-a-note.md on main (SHA)
+|
+== step 6: entry concept --slug a-concept --file <ROOT>/concept.md: exit 0
+entry: committed intent-kit/concepts/<C7>-a-concept.md on main (SHA)
+|
+== step 7: entry experiment --slug an-experiment --file <ROOT>/experiment.md: exit 0
+entry: committed intent-kit/experiments/<E8>-an-experiment/README.md on main (SHA)
+|
+== step 8: entry docs -m Vision and R-AB12: simple and fast: exit 0
+entry: committed <I3>, <D4> and the documents on main (SHA)
+|
+== step 9: entry intent --slug crlf --file <ROOT>/intent-crlf.md --no-commit: exit 0
+entry: wrote intent-kit/intent/log/<I9>-crlf.md (<I9>), not committed: `imgr entry docs` commits it with the documents
+|
+== step 10: entry docs --entries-only: exit 0
+entry: committed <I9> on main (SHA)
+|
+== step 11: entry docs --no-entries -m Vision: tidy: exit 0
+entry: committed the documents on main (SHA)
+|
+== step 12: entry docs -m nothing: exit 0
+entry: no document changes
+|
+== step 13: entry docs --entries-only: exit 0
+entry: no intent entries waiting
+|
+== step 14: entry lesson --slug leak --file <ROOT>/leak.md: exit 1
+|entry: FAILED: intent-kit/plan/lessons/<L10>-leak.md would hold 2 possible secret(s): GitHub token ghp_... (44 chars); password in a URL Pa55... (11 chars). The project repository is shared more widely than the private record (it may have a remote), so nothing was committed. Tell the owner what was found (never the value) and ask. If they are secrets, run again with --redact-secrets, and have them revoked or changed anyway: they're in the session's transcript too. If they aren't, run again with --keep-secrets.
+
+== step 15: entry lesson --slug leak --file <ROOT>/leak.md --redact-secrets: exit 0
+entry: redacted 2 possible secret(s) in intent-kit/plan/lessons/<L11>-leak.md
+entry: committed intent-kit/plan/lessons/<L11>-leak.md on main (SHA)
+|
+== step 16: entry intent --slug kept --file <ROOT>/leak-intent.md --keep-secrets: exit 0
+entry: committed intent-kit/intent/log/<I12>-kept.md on main (SHA)
+|
+== step 17: entry intent --slug kept-waiting --file <ROOT>/leak-intent.md --keep-secrets --no-commit: exit 0
+entry: wrote intent-kit/intent/log/<I13>-kept-waiting.md (<I13>), not committed: `imgr entry docs` commits it with the documents
+|
+== step 18: entry docs --entries-only: exit 1
+|entry: FAILED: the waiting intent entries hold 1 possible secret(s): assigned secret Q1w2... (14 chars). The project repository is shared more widely than the private record (it may have a remote), so nothing was committed. Tell the owner what was found (never the value) and ask. An intent entry is never edited. If the owner said to keep them when it was captured, or they aren't secrets, run again with --keep-secrets; if they are secrets, remove the uncommitted entry and capture it again with --redact-secrets (and have them revoked or changed).
+
+== step 19: entry docs --entries-only --keep-secrets: exit 0
+entry: committed <I13> on main (SHA)
+|
+== step 20: entry docs -m Vision: leak: exit 1
+|entry: FAILED: the documents would gain 1 possible secret(s): assigned secret Q1w2... (14 chars). The project repository is shared more widely than the private record (it may have a remote), so nothing was committed. Tell the owner what was found (never the value) and ask. If they are secrets, edit them out (and have them revoked or changed). If they aren't, run again with --keep-secrets.
+
+== step 21: entry docs -m Vision: kept --keep-secrets: exit 0
+entry: committed the documents on main (SHA)
+|
+== step 22: entry decision --slug x --file <ROOT>/no-agreed.md: exit 1
+|entry: FAILED: a decision says who agreed to it: add `agreed_by: [<name>, ...]` to the draft's front matter
+
+== step 23: entry decision --slug x --file <ROOT>/bad-replaces.md: exit 1
+|entry: FAILED: the draft replaces D-ZZZZ, and there is no such decision in intent-kit/plan/decisions/
+
+== step 24: entry lesson --slug Bad --file <ROOT>/lesson.md: exit 1
+|entry: FAILED: a slug is lowercase letters, digits and hyphens
+
+== step 25: entry lesson --slug x --file <ROOT>/no-id.md: exit 1
+|entry: FAILED: the draft has no {ID} placeholder
+
+== step 26: entry lesson --slug x --file <ROOT>/lesson.md --no-commit: exit 1
+|entry: FAILED: --no-commit is for intent entries and decisions
+
+== step 27: entry docs --redact-secrets: exit 1
+|entry: FAILED: --redact-secrets is for entries; edit a secret out of a document yourself
+
+== step 28: entry docs --no-entries --entry x: exit 1
+|entry: FAILED: --no-entries leaves the entries out; --entry and --entries-only put them in
+
+== step 29: entry research --slug x --file <ROOT>/research.md --entry x: exit 1
+|entry: FAILED: --entry, --entries-only and --no-entries are for docs
+
+== step 30: entry intent --slug named --file <ROOT>/intent.md --no-commit: exit 0
+entry: wrote intent-kit/intent/log/<I14>-named.md (<I14>), not committed: `imgr entry docs` commits it with the documents
+|
+== step 31: entry docs -m unused --entry intent-kit/intent/log/I-H4ND-by-hand.md: exit 0
+entry: committed I-H4ND on main (SHA)
+|
+== step 32: entry docs -m Vision: the rest: exit 0
+entry: committed <I14> and the documents on main (SHA)
+|
+== step 33: entry docs -m x --entry intent-kit/intent/log/I-B4DD-bad.md: exit 1
+|entry: FAILED: intent-kit/intent/log/I-B4DD-bad.md doesn't say author:
+
+== step 34: entry docs -m x --entry intent-kit/intent/log/I-B4DE-bad.md: exit 1
+|entry: FAILED: intent-kit/intent/log/I-B4DE-bad.md: its front matter's id: doesn't match its file name
+
+== step 35: entry docs --entry intent-kit/plan/requirements.md: exit 1
+|entry: FAILED: intent-kit/plan/requirements.md isn't an intent entry (intent-kit/intent/log/<I15>-slug.md) or a decision
+
+== history
+commit
+Add <I14>; Vision: the rest
+
+Session: test-session
+
+
+diff --git a/intent/log/<I14>-named.md b/intent/log/<I14>-named.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/<I14>-named.md
+@@ -0,0 +1,10 @@
++---
++id: <I14>
++author: Owner
++date: 2026-11-29
++captured_from: hub
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. -->
++Keep it simple.
+diff --git a/intent/vision.md b/intent/vision.md
+--- a/intent/vision.md
++++ b/intent/vision.md
+@@ -8,3 +8,4 @@ None.
+ - Simple and fast.
+ Tidy.
+ password: <PASSWORD>
++The rest.
+commit
+Add I-H4ND: by-hand
+
+Session: test-session
+
+
+diff --git a/intent/log/I-H4ND-by-hand.md b/intent/log/I-H4ND-by-hand.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/I-H4ND-by-hand.md
+@@ -0,0 +1,6 @@
++---
++id: I-H4ND
++author: Owner
++---
++
++By hand.
+commit
+Vision: kept
+
+Session: test-session
+
+
+diff --git a/intent/vision.md b/intent/vision.md
+--- a/intent/vision.md
++++ b/intent/vision.md
+@@ -7,3 +7,4 @@ A notes tool.
+ None.
+ - Simple and fast.
+ Tidy.
++password: <PASSWORD>
+commit
+Add <I13>: kept-waiting
+
+Session: test-session
+
+
+diff --git a/intent/log/<I13>-kept-waiting.md b/intent/log/<I13>-kept-waiting.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/<I13>-kept-waiting.md
+@@ -0,0 +1,6 @@
++---
++id: <I13>
++author: Owner
++---
++
++My token = <PASSWORD>
+commit
+Add <I12>: kept
+
+Session: test-session
+
+
+diff --git a/intent/log/<I12>-kept.md b/intent/log/<I12>-kept.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/<I12>-kept.md
+@@ -0,0 +1,6 @@
++---
++id: <I12>
++author: Owner
++---
++
++My token = <PASSWORD>
+commit
+Add <L11>: leak
+
+Session: test-session
+
+
+diff --git a/plan/lessons/<L11>-leak.md b/plan/lessons/<L11>-leak.md
+new file mode 100644
+--- /dev/null
++++ b/plan/lessons/<L11>-leak.md
+@@ -0,0 +1,5 @@
++---
++id: <L11>
++found_by: [Owner]
++---
++The key was [REDACTED:3c37b797b7fd] and https://me:[REDACTED:d2bd44e53180]@host.
+commit
+Vision: tidy
+
+Session: test-session
+
+
+diff --git a/intent/vision.md b/intent/vision.md
+--- a/intent/vision.md
++++ b/intent/vision.md
+@@ -6,3 +6,4 @@ A notes tool.
+ 
+ None.
+ - Simple and fast.
++Tidy.
+commit
+Add <I9>: crlf
+
+Session: test-session
+
+
+diff --git a/intent/log/<I9>-crlf.md b/intent/log/<I9>-crlf.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/<I9>-crlf.md
+@@ -0,0 +1,7 @@
++---
++id: <I9>
++author: Owner
++date: 2026-11-29
++---
++
++Windows line ends.
+commit
+Add <I3>, <D4>; Vision and R-AB12: simple and fast
+
+Session: test-session
+
+
+diff --git a/intent/log/<I3>-and-fast.md b/intent/log/<I3>-and-fast.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/<I3>-and-fast.md
+@@ -0,0 +1,7 @@
++---
++id: <I3>
++author: "Some One"
++date: 2026-11-29
++---
++
++And fast.
+diff --git a/intent/vision.md b/intent/vision.md
+--- a/intent/vision.md
++++ b/intent/vision.md
+@@ -5,3 +5,4 @@ A notes tool.
+ ## Open questions and tensions
+ 
+ None.
++- Simple and fast.
+diff --git a/plan/decisions/<D4>-pick-one.md b/plan/decisions/<D4>-pick-one.md
+new file mode 100644
+--- /dev/null
++++ b/plan/decisions/<D4>-pick-one.md
+@@ -0,0 +1,11 @@
++---
++id: <D4>
++date: 2026-11-29
++status: active
++from: [I-0001]
++agreed_by: [Owner]
++replaces: D-AAAA
++---
++# Pick one
++
++**Decision:** <D4> picks.
+diff --git a/plan/requirements.md b/plan/requirements.md
+--- a/plan/requirements.md
++++ b/plan/requirements.md
+@@ -1,3 +1,4 @@
+ # Requirements
+ 
+ - **R-AB12** (hard) Notes can be exported.
++- **R-CD34** (target) Fast.
+commit
+Add <E8>: an-experiment
+
+Session: test-session
+
+
+diff --git a/experiments/<E8>-an-experiment/README.md b/experiments/<E8>-an-experiment/README.md
+new file mode 100644
+--- /dev/null
++++ b/experiments/<E8>-an-experiment/README.md
+@@ -0,0 +1,4 @@
++---
++id: <E8>
++---
++# An experiment
+commit
+Add <C7>: a-concept
+
+Session: test-session
+
+
+diff --git a/concepts/<C7>-a-concept.md b/concepts/<C7>-a-concept.md
+new file mode 100644
+--- /dev/null
++++ b/concepts/<C7>-a-concept.md
+@@ -0,0 +1,4 @@
++---
++id: <C7>
++---
++# A concept
+commit
+Add <N6>: a-note
+
+Session: test-session
+
+
+diff --git a/research/<N6>-a-note.md b/research/<N6>-a-note.md
+new file mode 100644
+--- /dev/null
++++ b/research/<N6>-a-note.md
+@@ -0,0 +1,4 @@
++---
++id: <N6>
++---
++# A note on <N6>
+commit
+Lesson <L5>: learned
+
+Session: test-session
+
+
+diff --git a/plan/lessons/<L5>-learned.md b/plan/lessons/<L5>-learned.md
+new file mode 100644
+--- /dev/null
++++ b/plan/lessons/<L5>-learned.md
+@@ -0,0 +1,5 @@
++---
++id: <L5>
++found_by: [Owner]
++---
++# Learned
+commit
+Add <I2>: keep-simple
+
+Session: test-session
+
+
+diff --git a/intent/log/<I2>-keep-simple.md b/intent/log/<I2>-keep-simple.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/<I2>-keep-simple.md
+@@ -0,0 +1,10 @@
++---
++id: <I2>
++author: Owner
++date: 2026-11-29
++captured_from: hub
++tags: []
++---
++
++<!-- Verbatim human input. Do not edit. -->
++Keep it simple.
+commit
+start
+
+Session: d50fe0a1-65e4-43d6-b9d4-c0b4a1a98ab2
+
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++/.state/
++/record/
+diff --git a/METHOD-RULES.md b/METHOD-RULES.md
+new file mode 100644
+--- /dev/null
++++ b/METHOD-RULES.md
+@@ -0,0 +1 @@
++# Rules
+diff --git a/PROJECT-RULES.md b/PROJECT-RULES.md
+new file mode 100644
+--- /dev/null
++++ b/PROJECT-RULES.md
+@@ -0,0 +1 @@
++# Project rules
+diff --git a/config.json b/config.json
+new file mode 100644
+--- /dev/null
++++ b/config.json
+@@ -0,0 +1,19 @@
++{
++  "imgr_kit_version": 1,
++  "project": "Notes",
++  "summary": "A notes tool.",
++  "main_branch": "main",
++  "visibility": "publishable",
++  "layers": [
++    "research",
++    "concepts",
++    "experiments"
++  ],
++  "stances": [],
++  "landing": "linear",
++  "push_on_land": false,
++  "agents": "claude-only",
++  "backplane": false,
++  "record_commit_every": 10,
++  "not_human_prefixes": []
++}
+diff --git a/githooks/prepare-commit-msg b/githooks/prepare-commit-msg
+new file mode 100755
+--- /dev/null
++++ b/githooks/prepare-commit-msg
+@@ -0,0 +1,8 @@
++#!/bin/sh
++# Append "Session: <claude session id>" to commit messages, linking each commit
++# to the transcript (in the private record repo) of the session that made it.
++# Managed by intent-kit: imgr kit commit-msg does the work. Where imgr isn't installed
++# the session isn't recorded, so nothing is added; the commit goes ahead either way.
++command -v imgr >/dev/null 2>&1 || exit 0
++imgr kit commit-msg "$@" || true
++exit 0
+diff --git a/intent/log/I-0001-first.md b/intent/log/I-0001-first.md
+new file mode 100644
+--- /dev/null
++++ b/intent/log/I-0001-first.md
+@@ -0,0 +1,6 @@
++---
++id: I-0001
++author: Owner
++---
++
++The first words.
+diff --git a/intent/vision.md b/intent/vision.md
+new file mode 100644
+--- /dev/null
++++ b/intent/vision.md
+@@ -0,0 +1,7 @@
++# Vision
++
++A notes tool.
++
++## Open questions and tensions
++
++None.
+diff --git a/plan/decisions/D-AAAA-old.md b/plan/decisions/D-AAAA-old.md
+new file mode 100644
+--- /dev/null
++++ b/plan/decisions/D-AAAA-old.md
+@@ -0,0 +1,8 @@
++---
++id: D-AAAA
++date: 2026-11-01
++status: active
++from: []
++agreed_by: [Owner]
++---
++# Old
+diff --git a/plan/requirements.md b/plan/requirements.md
+new file mode 100644
+--- /dev/null
++++ b/plan/requirements.md
+@@ -0,0 +1,3 @@
++# Requirements
++
++- **R-AB12** (hard) Notes can be exported.== status
+?? intent/log/I-B4DD-bad.md
+?? intent/log/I-B4DE-bad.md== imgr kit check: exit 1
+kit: note: Claude Code deletes session transcripts after 30 days unless told otherwise, and the user's settings don't say. Sessions are meant to be kept for a long time, to learn from later, and a session Claude Code has deleted can't be resumed. The record keeps its own copy of each captured session either way. Tell the owner, and with their OK: imgr kit retention --set 9999
+kit: note: intent-kit/config.json has no "sources": cite the owner's messages that set its choices (imgr kit cite ...)
+kit: PROBLEM: intent-kit/record/ is not set up as its own git repository (in the main checkout: imgr kit record [--remote <private url>])
+kit: PROBLEM: .claude/settings.json or .claude/settings.local.json has no SessionStart hook running imgr capture-session
+kit: PROBLEM: .claude/settings.json or .claude/settings.local.json has no Stop hook running imgr capture-session
+kit: PROBLEM: .claude/settings.json or .claude/settings.local.json has no SessionEnd hook running imgr capture-session
+kit: PROBLEM: intent-kit/METHOD-RULES.md is stale or was edited by hand (imgr kit render)
+kit: PROBLEM: intent-kit/METHOD.md is missing (imgr init --method prints imgr's copy; in bash, imgr init --method > intent-kit/METHOD.md restores it)

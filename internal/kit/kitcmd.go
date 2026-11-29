@@ -65,7 +65,7 @@ branch onto main, then fast-forwards main to it: no merge commits. "merge" merge
 merge commit. Then, if "push_on_land" is on, main is pushed to every remote (--no-push
 skips that). Before it changes anything it checks that the branch has new commits, that its
 checkout has nothing uncommitted, and that the combined result uses no identifier twice;
-if one would be, it stops and changes nothing. It does what the kit's land.py does.
+if one would be, it stops and changes nothing. It does what the kit's land.py did.
 Land when the owner asks.
 `
 
@@ -78,7 +78,7 @@ A branch with no commits of its own is fast-forwarded to main; otherwise, by the
 landing policy, its commits are rebased onto main ("linear") or main is merged into it
 ("merge"). Uncommitted changes are stashed and restored around it. On a conflict nothing is
 changed and the conflicting files are listed. Afterwards it checks that no identifier is
-used twice. It does what the kit's sync.py does.
+used twice. It does what the kit's sync.py did.
 `
 
 // option is one option of a command line read as argparse reads it.

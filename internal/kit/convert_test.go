@@ -54,8 +54,9 @@ var recordFiles = map[string]string{
 }
 
 // pythonKitProject is a fixture set up as the Python kit set projects up: its capture hooks
-// and commit hook call Python, its rules and guides name the tools, its config names no imgr
-// version, and its record holds entries and a recorded session. Everything is committed.
+// and commit hook call Python, its rules and guides name the tools, its tools are in its
+// folder, its config names the Python kit's version and no imgr version, and its record holds
+// entries and a recorded session. Everything is committed.
 func pythonKitProject(t *testing.T, separate bool) (root string, env []string) {
 	t.Helper()
 	root, _, env = kitFixture(t, separate)
@@ -65,7 +66,7 @@ func pythonKitProject(t *testing.T, separate bool) (root string, env []string) {
 	if separate {
 		settings = ".claude/settings.local.json"
 	}
-	wfile(root, settings, hooksJSON(goodHook, "30"))
+	wfile(root, settings, hooksJSON(pythonHook, "30"))
 	wfile(root, "intent-kit/githooks/prepare-commit-msg", pythonCommitHook)
 	wfile(root, "intent-kit/METHOD.md", "# Method\n\nThe tools are in `intent-kit/tools/`.\n")
 	wfile(root, "intent-kit/METHOD-RULES.md", "# Rules\n\nCapture with `python intent-kit/tools/extract_human_messages.py`.\n")
@@ -75,12 +76,27 @@ func pythonKitProject(t *testing.T, separate bool) (root string, env []string) {
 	for rel, text := range recordFiles {
 		wfile(root, "intent-kit/"+rel, text)
 	}
+	// the Python kit's tools, as stand-ins (nothing runs them), and kitlib's helper module
+	for name := range pyTools {
+		wfile(root, "intent-kit/tools/"+name+".py", "# a stand-in for the Python kit's "+name+".py\n")
+	}
+	wfile(root, "intent-kit/tools/kitlib.py", "# a stand-in for the Python kit's kitlib.py\n")
+	// its config: the Python kit's version and Python command, and no imgr version
 	cfgPath := filepath.Join(root, "intent-kit", "config.json")
 	data, _ := os.ReadFile(cfgPath)
 	v, _ := pyLoads(data)
 	cfg := v.(*pyObj)
-	cfg.del(versionKey)
-	os.WriteFile(cfgPath, []byte(pyDumps(cfg, true)+"\n"), 0o600)
+	pyCfg := newObj()
+	pyCfg.set("kit_version", "1.4.1")
+	for _, key := range cfg.keys {
+		if key != versionKey {
+			pyCfg.set(key, cfg.m[key])
+		}
+		if key == "main_branch" {
+			pyCfg.set("python", "python")
+		}
+	}
+	os.WriteFile(cfgPath, []byte(pyDumps(pyCfg, true)+"\n"), 0o600)
 	if code, o := runGoRecordTool(root, env, "kit", []string{"record"}, ""); code != 0 {
 		t.Fatalf("record: %d %s", code, o)
 	}
