@@ -180,10 +180,13 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   no console windows either. The tray menu opens the UI signed in as the owner through a
   query parameter, with no token shown and nothing put on the clipboard (D-K0H0: a
   fresh sign-in key per click); gives no token for owner commands; and quits the hub,
-  warning first while runs are going. The icon shows whether workers are running and
-  when something waits for the owner, and a popup says when the owner is needed,
-  opening the item's page when clicked. Errors go to a log file and turn the icon to a
-  warning state. The hub is not started at sign-in. (I-JYAQ)
+  warning first while runs are going. Hovering the icon says how many workers run and
+  whether something waits for the owner, and a popup says when the owner is needed,
+  opening the item's page when clicked. Errors go to a log file. The hub is not started
+  at sign-in. (I-JYAQ) The icon is a square cut into three horizontal layers stacked
+  vertically with small gaps, like stacked flat boxes, in a medium-dark green, drawn so
+  each layer's colour can be set on its own; which colours show which status is not
+  settled yet, and until it is the icon stays plain green. (I-HSJ5)
   *Status: not built.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
