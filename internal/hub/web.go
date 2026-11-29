@@ -496,36 +496,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}
-	mkItem := func(it *Item) uiItem {
-		ui := uiItem{Item: *it, Unconfirmed: h.unconfirmed(it.ID), WaitsFor: h.waitViews(it), Reserved: h.reservedOf(it), IsEnded: it.Ended(),
-			CommitText: strings.TrimSpace(h.commitText(it))}
-		if it.Status == StWaiting {
-			ui.StartWait = h.startWaitText(it)
-		}
-		if it.waitsToStart() && len(it.Expected) > 0 {
-			ui.NotBlocking = notBlockingText
-		}
-		ui.QuotaWait = h.quotaWaitText(it)
-		ui.StopWait = h.stopWaitText(it)
-		ui.PrereqList, ui.Dependents, ui.PrereqEditable = h.prereqViews(it.Prereqs), h.dependentViews(it.ID), it.notStarted()
-		if it.Status == StWaiting {
-			ui.PrereqStuck, ui.StuckPrereqs = h.prereqStuckText(it), h.prereqsStuck(it)
-			ui.StartStuck = h.startStuckText(it)
-		}
-		if c := h.deadlockOf(it.ID); c != nil {
-			ui.Deadlock = h.cycleText(c)
-		}
-		for _, v := range ui.WaitsFor {
-			ui.NeedsOwner = ui.NeedsOwner || v.NeedsOwner
-		}
-		if pr := h.st.project(it.Project); pr != nil {
-			ui.ProjectName = pr.Name
-		}
-		if a := h.st.audit(it.Audit); a != nil && !a.ended() && !it.Ended() {
-			ui.AuditGoing = a.snapshot()
-		}
-		return ui
-	}
+	mkItem := h.uiItemOf
 	for _, r := range h.st.Reservations {
 		p.Reservations = append(p.Reservations, *r)
 	}
@@ -544,29 +515,9 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 	switch name {
 	case "home":
 		p.CommitBlocked = h.handCommitBlocked()
-		for _, q := range h.st.Questions {
-			if it := h.st.item(q.Item); q.Open() && it != nil && !it.Ended() {
-				p.Questions = append(p.Questions, uiQuestion{*q, it.Title})
-			}
-		}
+		h.fillInbox(p)
 		for i := len(h.st.Items) - 1; i >= 0; i-- {
 			it := h.st.Items[i]
-			switch it.Status {
-			case StHeld:
-				p.Held = append(p.Held, mkItem(it))
-			case StProposed:
-				p.Proposed = append(p.Proposed, mkItem(it))
-			case StWaiting:
-				// Only when what it waits for won't end without the owner (R-R7KW); an item
-				// waiting on work still on its way, or held back by the stop or the quota
-				// throttle, shows on the work list alone.
-				if ui := mkItem(it); (ui.PrereqStuck != "" || ui.StartStuck != "") && ui.Deadlock == "" && !ui.NeedsOwner {
-					p.Waiting = append(p.Waiting, ui)
-				}
-			}
-			if ui := mkItem(it); !it.Ended() && ui.NeedsOwner && ui.Deadlock == "" {
-				p.Blocked = append(p.Blocked, ui)
-			}
 			p.Items = append(p.Items, mkItem(it))
 			switch {
 			case it.ArchivedAt != "":
@@ -576,32 +527,6 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 			}
 		}
 		h.fillBoard(p)
-		for _, d := range h.st.Decisions {
-			if d.Status == "unconfirmed" {
-				t := ""
-				if it := h.st.item(d.Item); it != nil {
-					t = it.Title
-				}
-				p.Digest = append(p.Digest, uiDecision{*d, t})
-			}
-		}
-		for _, pr := range h.st.Projects {
-			g := uncommittedGroup{Project: pr.Name}
-			for _, it := range h.uncommitted(pr.ID) {
-				g.Items = append(g.Items, it.ID)
-			}
-			if t := h.commitTaskOf(pr.ID); t != nil {
-				g.Task = t.ID
-			}
-			if len(g.Items) > 0 || g.Task != "" {
-				p.Uncommitted = append(p.Uncommitted, g)
-				p.CommitCount += len(g.Items)
-				if g.Task != "" {
-					p.CommitCount++
-				}
-			}
-		}
-		p.BlockedCount = len(p.Deadlocks) + len(p.Blocked) + len(p.Waiting)
 	case "projects":
 		p.Title = "Projects"
 		p.CommitBlocked = h.handCommitBlocked()
@@ -813,4 +738,96 @@ func (h *Hub) uiRunLines(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(map[string]any{"lines": lines[from:], "next": len(lines), "ended": ended})
+}
+
+// uiItemOf is a work item as the pages show it. Callers hold h.mu.
+func (h *Hub) uiItemOf(it *Item) uiItem {
+	ui := uiItem{Item: *it, Unconfirmed: h.unconfirmed(it.ID), WaitsFor: h.waitViews(it), Reserved: h.reservedOf(it), IsEnded: it.Ended(),
+		CommitText: strings.TrimSpace(h.commitText(it))}
+	if it.Status == StWaiting {
+		ui.StartWait = h.startWaitText(it)
+	}
+	if it.waitsToStart() && len(it.Expected) > 0 {
+		ui.NotBlocking = notBlockingText
+	}
+	ui.QuotaWait = h.quotaWaitText(it)
+	ui.StopWait = h.stopWaitText(it)
+	ui.PrereqList, ui.Dependents, ui.PrereqEditable = h.prereqViews(it.Prereqs), h.dependentViews(it.ID), it.notStarted()
+	if it.Status == StWaiting {
+		ui.PrereqStuck, ui.StuckPrereqs = h.prereqStuckText(it), h.prereqsStuck(it)
+		ui.StartStuck = h.startStuckText(it)
+	}
+	if c := h.deadlockOf(it.ID); c != nil {
+		ui.Deadlock = h.cycleText(c)
+	}
+	for _, v := range ui.WaitsFor {
+		ui.NeedsOwner = ui.NeedsOwner || v.NeedsOwner
+	}
+	if pr := h.st.project(it.Project); pr != nil {
+		ui.ProjectName = pr.Name
+	}
+	if a := h.st.audit(it.Audit); a != nil && !a.ended() && !it.Ended() {
+		ui.AuditGoing = a.snapshot()
+	}
+	return ui
+}
+
+// fillInbox fills the inbox's sections on Inbox & work (R-ZYGD): Questions, Held items,
+// Proposals to approve, Decided for you, Blocked or waiting (p.Deadlocks, filled first, and
+// the items blocked or stuck waiting) and Waiting to be committed. The tray's top layer reads
+// the same sections (traylayers). Callers hold h.mu.
+func (h *Hub) fillInbox(p *page) {
+	for _, q := range h.st.Questions {
+		if it := h.st.item(q.Item); q.Open() && it != nil && !it.Ended() {
+			p.Questions = append(p.Questions, uiQuestion{*q, it.Title})
+		}
+	}
+	for i := len(h.st.Items) - 1; i >= 0; i-- {
+		it := h.st.Items[i]
+		switch it.Status {
+		case StHeld:
+			p.Held = append(p.Held, h.uiItemOf(it))
+		case StProposed:
+			p.Proposed = append(p.Proposed, h.uiItemOf(it))
+		case StWaiting:
+			// Only when what it waits for won't end without the owner (R-R7KW); an item
+			// waiting on work still on its way, or held back by the stop or the quota
+			// throttle, shows on the work list alone.
+			if ui := h.uiItemOf(it); (ui.PrereqStuck != "" || ui.StartStuck != "") && ui.Deadlock == "" && !ui.NeedsOwner {
+				p.Waiting = append(p.Waiting, ui)
+			}
+		}
+		if it.Ended() { // an ended item waits for nothing; skipping it keeps the tray's poll cheap
+			continue
+		}
+		if ui := h.uiItemOf(it); ui.NeedsOwner && ui.Deadlock == "" {
+			p.Blocked = append(p.Blocked, ui)
+		}
+	}
+	for _, d := range h.st.Decisions {
+		if d.Status == "unconfirmed" {
+			t := ""
+			if it := h.st.item(d.Item); it != nil {
+				t = it.Title
+			}
+			p.Digest = append(p.Digest, uiDecision{*d, t})
+		}
+	}
+	for _, pr := range h.st.Projects {
+		g := uncommittedGroup{Project: pr.Name}
+		for _, it := range h.uncommitted(pr.ID) {
+			g.Items = append(g.Items, it.ID)
+		}
+		if t := h.commitTaskOf(pr.ID); t != nil {
+			g.Task = t.ID
+		}
+		if len(g.Items) > 0 || g.Task != "" {
+			p.Uncommitted = append(p.Uncommitted, g)
+			p.CommitCount += len(g.Items)
+			if g.Task != "" {
+				p.CommitCount++
+			}
+		}
+	}
+	p.BlockedCount = len(p.Deadlocks) + len(p.Blocked) + len(p.Waiting)
 }

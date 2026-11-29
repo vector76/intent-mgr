@@ -249,9 +249,12 @@ type trayUI struct {
 	stop      func()
 	hwnd      uintptr
 	icon      uintptr
-	created   uint32 // TaskbarCreated: Explorer restarted, so the icon is added again
+	size      int        // the icon's size in pixels
+	shown     trayLayers // the layers icon is drawn with
+	created   uint32     // TaskbarCreated: Explorer restarted, so the icon is added again
 	mu        sync.Mutex
 	tip       string
+	layers    trayLayers // the layers the poller last read
 	popup     *trayPopup
 	popupPath string // what clicking the last popup opens
 	ended     bool
@@ -278,13 +281,22 @@ func (t *trayUI) addIcon() error {
 	return nil
 }
 
-// apply shows what the poller left: the hover text, and a popup if one is due.
+// apply shows what the poller left: the hover text, the icon's layers when they changed, and a
+// popup if one is due.
 func (t *trayUI) apply() {
 	t.mu.Lock()
-	tip, p := t.tip, t.popup
+	tip, p, layers := t.tip, t.popup, t.layers
 	t.popup = nil
 	t.mu.Unlock()
-	n := t.nid(nifTip | nifShowTip)
+	var old uintptr
+	if layers != t.shown {
+		if icon, err := trayIcon(t.size, layers); err != nil {
+			fmt.Fprintln(os.Stderr, time.Now().Format(time.RFC3339), "imgr tray: redrawing the icon:", err)
+		} else {
+			old, t.icon, t.shown = t.icon, icon, layers
+		}
+	}
+	n := t.nid(nifTip | nifShowTip | nifIcon)
 	copyUTF16(n.SzTip[:], tip)
 	if p != nil {
 		n.UFlags |= nifInfo
@@ -294,6 +306,9 @@ func (t *trayUI) apply() {
 		t.popupPath = p.Path
 	}
 	procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(n)))
+	if old != 0 { // the notification area has the new one now
+		procDestroyIcon.Call(old)
+	}
 }
 
 // open opens path in the default browser, signed in as the owner with a fresh one-time key
@@ -411,12 +426,13 @@ func runTray(h *Hub, stop func()) error {
 	if size < 16 {
 		size = 16
 	}
-	icon, err := trayIcon(int(size), plainTrayLayers())
+	v := h.trayView()
+	icon, err := trayIcon(int(size), v.Layers)
 	if err != nil {
 		return err
 	}
-	defer procDestroyIcon.Call(icon)
-	t := &trayUI{h: h, stop: stop, icon: icon, tip: trayTip(h.trayView())}
+	t := &trayUI{h: h, stop: stop, icon: icon, size: int(size), shown: v.Layers, layers: v.Layers, tip: trayTip(v)}
+	defer func() { procDestroyIcon.Call(t.icon) }()
 	trayActive = t
 	defer func() { trayActive = nil }()
 	inst, _, _ := procGetModuleHandleW.Call(0)
@@ -468,7 +484,7 @@ func runTray(h *Hub, stop func()) error {
 	return nil
 }
 
-// trayPoll is how often the tray reads the hub's state for its hover text and popups.
+// trayPoll is how often the tray reads the hub's state for its icon, hover text and popups.
 const trayPoll = 2 * time.Second
 
 // poll reads the hub's state every trayPoll and hands the window what changed.
@@ -477,14 +493,17 @@ func (t *trayUI) poll(quit <-chan struct{}) {
 	tick := time.NewTicker(trayPoll)
 	defer tick.Stop()
 	last := ""
+	t.mu.Lock()
+	lastLayers := t.layers
+	t.mu.Unlock()
 	for {
 		v := t.h.trayView()
 		tip := trayTip(v)
 		p, due := n.observe(v.Needs, time.Now())
-		if tip != last || due {
-			last = tip
+		if tip != last || v.Layers != lastLayers || due {
+			last, lastLayers = tip, v.Layers
 			t.mu.Lock()
-			t.tip = tip
+			t.tip, t.layers = tip, v.Layers
 			if due {
 				t.popup = &p
 			}

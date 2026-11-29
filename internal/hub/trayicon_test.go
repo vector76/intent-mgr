@@ -70,7 +70,7 @@ func TestTrayIconShape(t *testing.T) {
 	}
 	for i, c := range plainTrayLayers() {
 		if c != trayGreen {
-			t.Errorf("layer %d isn't green until the layers mean something: %v", i, c)
+			t.Errorf("layer %d of the plain icon isn't green: %v", i, c)
 		}
 	}
 }

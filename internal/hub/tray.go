@@ -149,6 +149,7 @@ type trayView struct {
 	Others  int         // other runs going: a steward's turn, an audit
 	Running []ActiveRun // every run going, for the quit warning
 	Needs   []trayNeed  // what waits for the owner
+	Layers  trayLayers  // the icon's three layers' colours (trayicon.go)
 }
 
 // trayView reads what the tray shows.
@@ -158,6 +159,7 @@ func (h *Hub) trayView() trayView {
 	var v trayView
 	a := h.activity(time.Now())
 	v.Running = a.Running
+	v.Layers = trayLayersFor(h.trayState(a))
 	for _, r := range a.Running {
 		if r.Kind == "worker" {
 			v.Workers = append(v.Workers, r)
@@ -194,6 +196,30 @@ func (h *Hub) trayView() trayView {
 	}
 	sort.SliceStable(v.Needs, func(i, j int) bool { return v.Needs[i].Item < v.Needs[j].Item })
 	return v
+}
+
+// trayState reads what the icon's layers show, from a (the hub's activity now) and the
+// inbox's sections as Inbox & work draws them. Callers hold h.mu.
+func (h *Hub) trayState(a Activity) trayState {
+	var s trayState
+	for _, r := range a.Running {
+		if r.Kind == "steward" {
+			s.Steward = true
+		} else {
+			s.Agents = true
+		}
+	}
+	// Ready items (and queued global audits) the stop or the throttle holds back would start
+	// now otherwise; with no run going, the bottom layer says so.
+	s.HeldBack = a.Stopped > 0 || a.Throttled > 0
+	p := &page{}
+	for _, c := range h.deadlocks() {
+		p.Deadlocks = append(p.Deadlocks, h.cycleText(c))
+	}
+	h.fillInbox(p)
+	s.InboxOwner = len(p.Questions) > 0 || len(p.Held) > 0 || len(p.Proposed) > 0 || p.BlockedCount > 0 || len(p.Uncommitted) > 0
+	s.InboxDecided = len(p.Digest) > 0
+	return s
 }
 
 // trayTip is the icon's hover text: how many workers run, and on which items, and whether
