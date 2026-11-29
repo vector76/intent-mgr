@@ -220,6 +220,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   Every page shows the guard's state as a padlock at the upper right, next to the robot:
   locked on green when the guard is on, unlocked on dark red when it is off, the same dark
   red in the light and dark themes. (I-R2F1, I-J843)
+  As first built, the guard blocked so many harmless commands that no work got done, and it
+  had to be switched off. It is to be made more permissive, tuned against the commands
+  that actually appear in the project's recorded sessions. Auto mode is the main filter;
+  as far as the owner knows it gets neither false positives nor false negatives, so the
+  guard is somewhat redundant, a backstop for the few things auto mode might miss.
+  (I-JP7D)
 - **Session retention is assumed to be machine-wide.** It is treated as a current bug in
   Claude Code and not tested further: retention is set at the user level and never at
   the project level, and that is this tool's posture. (I-XHX9, I-GH7J)

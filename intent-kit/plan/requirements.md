@@ -261,7 +261,12 @@ what workers send up, built without stopping for the owner's questions.
   binary, with no separate program, and is installed as a PreToolUse hook on the hub's
   workers. Its rules and code stay under DCG's licence, rider included. (I-DYV8, I-GH7J,
   I-EFZ4, I-5DAC, I-NDC3, I-9VVC)
-  *Status: built; about 190 of DCG's own block cases are let through (D-9H1N, provisional).*
+  The guard is tuned against the commands that appear in the project's recorded
+  sessions, so that commands real work uses aren't blocked; it is a backstop to auto
+  mode. (I-JP7D)
+  *Status: partly built: about 190 of DCG's own block cases are let through (D-9H1N,
+  provisional), and it blocks so many harmless commands that it has been switched off; it
+  isn't yet tuned against recorded sessions.*
 - **R-ANHM** (hard) The guard fails closed: a command it can't analyze, or an error of its
   own, blocks the command. (I-DYV8, I-5DAC)
   *Status: partly built: no run starts without the guard, but what Claude Code does when the hook times out or can't start isn't verified.*
