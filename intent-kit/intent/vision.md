@@ -252,7 +252,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   holds for any future model too. (I-ZBMS) The hub confirms auto mode on every turn and
   every resume, looks for blocks itself because a block doesn't show up as an error, and
   never answers a blocked worker with "try again" on its own: only the owner's actual
-  answer goes back. (I-H7N9, from E-E79Q)
+  answer goes back. (I-H7N9, from E-E79Q) A rare auto-mode refusal shouldn't stall a
+  queue of work, so each work item gets one automatic continue in its life: the same
+  "the block stands, carry on" the owner's Continue sends, used only for an auto-mode
+  refusal and shown in the item's history and the digest; a second refusal goes to the
+  owner as before. (I-AGV7)
   A finished item shouldn't be held by its own worker's cleanup, such as killing
   processes by name, which auto mode rightly refuses because it could end the owner's
   own programs, the hub included. (I-SC6M) The fix has to work for any project's work,

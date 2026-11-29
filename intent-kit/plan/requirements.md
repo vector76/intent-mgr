@@ -40,8 +40,21 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   *Status: built by W-91NV (audit AU-10): every event that reports a permission mode is
   checked, and a run that uses a tool before reporting one is stopped.*
 - **R-SP1X** (hard) A refused tool call is a block, not an error: the hub records it and
-  holds the item for the owner, and never retries on its own. (I-H7N9; E-E79Q)
+  holds the item for the owner, and never answers a blocked worker with "try again" or
+  anything that repeats the refused instruction. The one exception is R-QVRA's single
+  automatic continue. (I-H7N9, I-AGV7; E-E79Q)
   *Status: built.*
+- **R-QVRA** (target) Each work item has one automatic continue for its whole life,
+  across its worker's turns and resumes, review, audit and commit. When a run is held
+  only because Claude's auto mode refused a tool call, and the allowance is unused, the
+  hub uses it: it sends the worker the same words the owner's Continue sends (the block
+  stands; don't run it again or get around it; report blocked if the work can't go on
+  without it), records nothing as intent, and the item goes on. Blocks by a deny rule, a
+  hook or the command guard, questions to the owner and holds for any other reason are
+  never continued automatically. Once the allowance is used, the next refusal holds the
+  item for the owner as before. The item's history and the owner's digest say it was
+  continued automatically, which call was refused and the reason given. (I-AGV7; E-E79Q)
+  *Status: not built.*
 - **R-8KPS** (target) Whatever a worker's run starts (servers, test builds, apps, for
   any project) is ended by the hub when the run ends, and nothing outside the run is.
   Workers are told so: they leave cleanup to the hub, or stop only processes they started
