@@ -147,8 +147,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   scrolling back up a long chat. (I-QHX4)
   The steward chat and the rest of the UI sit side by side, because the owner keeps
   needing the inbox while talking to the steward: the steward is always visible on the
-  left, and the right side switches between Inbox & work, Decided for you, and Projects
-  & settings. The two halves start about evenly split, the owner can drag the divider to
+  left, and the right side switches between Inbox & work and Projects & settings. The
+  two halves start about evenly split, the owner can drag the divider to
   change the split, and each half scrolls on its own. (I-G0WG, I-KYDV) When the window is
   too narrow for both, tabs switch between the steward and the others. (I-KYDV)
   Inbox & work is the main dashboard, where the owner sees what is running: every run
@@ -180,6 +180,15 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   through the steward. (I-VEWZ)
   The inbox can show a question shortened at first, but the owner can always expand it
   to the full text, with Markdown rendered, to answer it. (I-GEZ7)
+  The inbox is split into collapsible sections by kind: questions, held items, proposals
+  to approve, decisions made on the owner's behalf (Decided for you, which is part of the
+  inbox rather than a tab of its own), items blocked or waiting, and done work waiting to
+  be committed. Each section's header shows how many items it holds, also while
+  collapsed, and an empty section isn't drawn at all, since most sections are empty most
+  of the time. The owner collapses what they don't want to deal with yet; the browser
+  remembers it, and a collapsed section stays collapsed when new items arrive. Letting a
+  proposal depend on another item, so one that can't be approved yet sits apart, may come
+  later; for now collapsing is enough. (I-N4R2, I-MDVN)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)

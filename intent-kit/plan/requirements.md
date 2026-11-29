@@ -203,12 +203,20 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   going. (I-AVA3)
   *Status: built (audit AU-1).*
 - **R-3B5K** (target) The UI shows the steward chat on the left, always visible, and on
-  the right a panel that switches between Inbox & work, Decided for you, and Projects &
-  settings. The halves start about evenly split, scroll independently, and the owner can
+  the right a panel that switches between Inbox & work and Projects & settings. The
+  halves start about evenly split, scroll independently, and the owner can
   drag the divider between them to change the split. When the window is too narrow for
-  both, tabs switch between the steward and the others. (I-G0WG, I-KYDV)
-  *Status: built by W-8EW3 (audit AU-4); the chosen split is remembered
-  per browser.*
+  both, tabs switch between the steward and the others. (I-G0WG, I-KYDV, I-N4R2)
+  *Status: built by W-8EW3 (audit AU-4), with Decided for you still a tab of its own;
+  the chosen split is remembered per browser.*
+- **R-ZYGD** (target) The inbox on Inbox & work is split into collapsible sections, in
+  this order: Questions, Held items, Proposals to approve, Decided for you, Blocked or
+  waiting, Waiting to be committed. Decided for you, the decisions made on the owner's
+  behalf, is one of these sections, not a tab. Each section's header shows the number of
+  items in it, collapsed or not. A section with no items isn't drawn. Each starts open;
+  what the owner collapses is remembered per browser, and a collapsed section stays
+  collapsed when new items arrive in it. (I-N4R2, I-MDVN)
+  *Status: not built.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
