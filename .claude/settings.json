@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/intent-kit/tools/capture_session.py\""
+            "command": "if command -v imgr >/dev/null 2>&1; then cd \"$CLAUDE_PROJECT_DIR\" && imgr capture-session || printf '%s\\n' '{\"systemMessage\":\"intent-kit: imgr capture-session failed, so this session may not be recorded. imgr may be older than the kit files of this project: update it, then run imgr kit check.\"}'; else printf '%s\\n' '{\"systemMessage\":\"intent-kit: imgr (Intent Manager) is not installed here, so this session is not being recorded and the record is not being kept. imgr is the preferred way to work in this project.\",\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"intent-kit: imgr (Intent Manager) is not installed here, so this session is not being recorded and the record is not being kept. imgr is the preferred way to work in this project. Tell the person so. Without imgr, attempt no command on the record and change nothing in the kit folder; reading it (the vision, the requirements) is fine.\"}}'; fi"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/intent-kit/tools/capture_session.py\""
+            "command": "if command -v imgr >/dev/null 2>&1; then cd \"$CLAUDE_PROJECT_DIR\" && imgr capture-session || true; fi"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/intent-kit/tools/capture_session.py\"",
+            "command": "if command -v imgr >/dev/null 2>&1; then cd \"$CLAUDE_PROJECT_DIR\" && imgr capture-session || true; fi",
             "timeout": 30
           }
         ]

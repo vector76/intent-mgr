@@ -2,7 +2,7 @@
 
 What is known outside this project: science, prior work, parts, costs and prices. One
 note per topic: `N-K7QM-short-name.md`, created with
-`python intent-kit/tools/entry.py research --slug short-name --file draft.md`. Unlike intent, a
+`imgr entry research --slug short-name --file draft.md`. Unlike intent, a
 note can be corrected when it's wrong (git keeps the history).
 
 Rules:

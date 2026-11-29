@@ -18,7 +18,8 @@ const KitHelp = `imgr kit: keep this project's intent-kit setup honest. It works
 
   imgr kit check       verify the setup; exit 1 if anything is wrong (also: imgr kit)
   imgr kit render      regenerate METHOD-RULES.md from the kit's config.json, make sure
-                       CLAUDE.md imports it, and fix the capture hooks' command
+                       CLAUDE.md imports it, and have the capture hooks and the commit
+                       hook run imgr (doing nothing where it isn't installed)
   imgr kit cite SESSION --msg N [N ...] --keys visibility,layers
                        record which of the owner's messages set those choices
                        (numbered as imgr extract --list numbers them)
@@ -37,8 +38,11 @@ const KitHelp = `imgr kit: keep this project's intent-kit setup honest. It works
                        set record/ up as its own git repo (on a fresh clone too), and connect
                        it to a private remote: an empty one gets the record pushed to it, one
                        that already holds the record is checked out
+  imgr kit commit-msg MSGFILE [SOURCE [SHA]]
+                       the commit hook's work (git's prepare-commit-msg): add the
+                       Session: line of the session making the commit
 
-It does what the kit's kit.py does, with the same changes and messages, in either layout
+It does what the kit's kit.py did, in either layout
 (the kit tracked by the project's repository, or a repository of its own). The kit is
 found from the current folder. See also imgr land, imgr sync, imgr capture-session and
 imgr record-secrets.
@@ -188,7 +192,7 @@ func KitWrites(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "check", "help", "--help", "-h":
+	case "check", "help", "--help", "-h", "commit-msg": // commit-msg: the commit hook, in any commit
 		return false
 	case "retention", "whoami":
 		return has("set")
@@ -277,6 +281,16 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 	}
 	if cmd == "help" || cmd == "--help" || cmd == "-h" {
 		fmt.Fprint(stdout, KitHelp)
+		return 0
+	}
+	if cmd == "commit-msg" {
+		// the commit hook's work: it never stops a commit (R-BY45)
+		k, _, err := openKit(dir, env)
+		if err != nil {
+			fmt.Fprintln(stderr, "imgr kit commit-msg: no Session: line added: "+err.Error())
+			return 0
+		}
+		k.CommitMsg(dir, args, stderr)
 		return 0
 	}
 	var specs []option

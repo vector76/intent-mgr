@@ -111,7 +111,7 @@ func (k *Kit) AddEntry(out io.Writer, kind, slug string, render func(string) str
 		return "", err
 	}
 	if !commit {
-		fmt.Fprintf(out, "%s: wrote %s (%s), not committed: `entry.py docs` commits it with the documents\n", tool, k.shown(rel), eid)
+		fmt.Fprintf(out, "%s: wrote %s (%s), not committed: `imgr entry docs` commits it with the documents\n", tool, k.shown(rel), eid)
 		return rel, nil
 	}
 	if subject == "" {
@@ -496,8 +496,8 @@ func (k *Kit) withAttribution(kind, draft string) (string, error) {
 		}
 		name := k.myName()
 		if name == "" {
-			return "", failf("an intent entry names its author, and this clone hasn't been told who works in it: ask "+
-				"them what to call them, run %s/kit.py whoami --set \"<name>\", or add author: to the draft", k.toolsRel())
+			return "", failf("an intent entry names its author, and this clone hasn't been told who works in it: ask " +
+				"them what to call them, run imgr kit whoami --set \"<name>\", or add author: to the draft")
 		}
 		if fm == "" {
 			return "", failf("an intent entry needs front matter (--- ... ---) with its author:")

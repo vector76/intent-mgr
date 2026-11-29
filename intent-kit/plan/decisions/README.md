@@ -1,7 +1,7 @@
 # Decisions
 
 One file per decision: `D-K7QM-short-name.md`, created with
-`python intent-kit/tools/entry.py decision --slug short-name --file draft.md` (the draft uses
+`imgr entry decision --slug short-name --file draft.md` (the draft uses
 `{ID}` for the identifier, which the tool draws). A decision is replaced by a new one (`replaces: D-0003`) rather
 than edited into something else. Template:
 

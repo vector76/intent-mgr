@@ -166,20 +166,28 @@ func compareKitSteps(t *testing.T, separate bool, steps []kstep) {
 		}
 		pc, po := runPyTool(t, py, filepath.Join(pRoot, s.dir), tools, pEnv, s.tool, s.args)
 		gc, gout := runGoTool(filepath.Join(gRoot, s.dir), gEnv, s.tool, s.args)
-		if pc != gc {
+		isCheck := s.tool == "kit" && len(s.args) > 0 && s.args[0] == "check"
+		if pc != gc && !isCheck {
 			t.Errorf("step %d %s %v: exit %d from Python, %d from Go\npy: %s\ngo: %s", i, s.tool, s.args, pc, gc, po, gout)
 			continue
 		}
 		if pc == 2 && strings.Contains(po, "usage:") {
 			continue // a wrong command line: argparse's wording isn't kept
 		}
-		pn, gn := normTool(po, pRoot, pHome), normTool(gout, gRoot, gHome)
+		pn, gn := normTool(asImgr(po), pRoot, pHome), normTool(gout, gRoot, gHome)
+		if isCheck {
+			pc, pn = checkComparable(pc, pn)
+			gc, gn = checkComparable(gc, gn)
+			if pc != gc {
+				t.Errorf("step %d %s %v: exit %d from Python, %d from Go, past what differs by design\npy: %s\ngo: %s", i, s.tool, s.args, pc, gc, pn, gn)
+			}
+		}
 		t.Logf("step %d %s %v: %d %s", i, s.tool, s.args, pc, pn)
 		if pn != gn {
 			t.Errorf("step %d %s %v:\nPython: %q\nGo:     %q", i, s.tool, s.args, pn, gn)
 		}
 	}
-	if ps, gs := kitState(t, pRoot, pHome, separate, pEnv), kitState(t, gRoot, gHome, separate, gEnv); ps != gs {
+	if ps, gs := asImgr(kitState(t, pRoot, pHome, separate, pEnv)), kitState(t, gRoot, gHome, separate, gEnv); ps != gs {
 		if d := os.Getenv("KIT_PARITY_DUMP"); d != "" {
 			os.WriteFile(filepath.Join(d, "py.txt"), []byte(ps), 0o600)
 			os.WriteFile(filepath.Join(d, "go.txt"), []byte(gs), 0o600)
@@ -351,32 +359,6 @@ func TestKitCheckParity(t *testing.T) {
 	})
 }
 
-func TestKitRenderParity(t *testing.T) {
-	bothLayouts(t, func(separate bool) []kstep {
-		hookSettings := ".claude/settings.json"
-		if separate {
-			hookSettings = ".claude/settings.local.json"
-		}
-		render := func(before ...func(root, home string)) kstep {
-			return kstep{tool: "kit", args: []string{"render"}, before: seq(before...)}
-		}
-		return []kstep{
-			render(put(hookSettings, hooksJSON("python old.py capture_session.py", "5"))),
-			render(),
-			{tool: "kit", args: []string{"check"}},
-			render(put("CLAUDE.md", "# Project\n\nKeep it short.\n\n<!-- intent-kit:begin -->\nold rules\n<!-- intent-kit:end -->\n\nAfter.\n"),
-				put(hookSettings, `{"hooks": {"SessionEnd": [{"hooks": [{"command": "py capture_session.py", "timeout": 60}]}]}, "é": "ü"}`)),
-			render(del("CLAUDE.md"), put("intent-kit/METHOD-RULES.md", "edited by hand\n")),
-			render(func(root, home string) {
-				cfg, _ := os.ReadFile(filepath.Join(root, "intent-kit", "config.json"))
-				s := strings.Replace(string(cfg), `"python": "python"`, `"python": "py -3"`, 1)
-				s = strings.Replace(s, `"landing": "linear"`, `"landing": "merge", "backplane": true, "agents": "any"`, 1)
-				wfile(root, "intent-kit/config.json", s)
-			}),
-		}
-	})
-}
-
 func TestKitRetentionParity(t *testing.T) {
 	bothLayouts(t, func(separate bool) []kstep {
 		ret := func(args []string, before ...func(root, home string)) kstep {
@@ -531,54 +513,6 @@ func TestLandSyncParity(t *testing.T) {
 	})
 }
 
-// The rendered rules are byte-identical to kit.py's render_rules for the same config, in both
-// layouts, over every setting the rules depend on.
-func TestRenderRulesMatchesKitPy(t *testing.T) {
-	py := findPython()
-	if py == "" {
-		t.Skip("python is needed to compare with kit.py")
-	}
-	configs := []string{
-		`{}`,
-		`{"layers": ["research", "concepts", "experiments"], "visibility": "publishable", "push_on_land": false}`,
-		`{"layers": ["experiments"], "stances": ["wide-search", "forward-plausibility"], "landing": "merge"}`,
-		`{"layers": ["research"], "agents": "any", "backplane": true, "python": "py -3", "record_commit_every": 5}`,
-		`{"layers": ["concepts", "research", "research"], "record_commit_every": 10.0, "python": "", "push_on_land": 0}`,
-		`{"layers": "research experiments", "stances": "wide-search", "visibility": "x", "landing": "other", "agents": null}`,
-		`{"python": "C:/Program Files/Python/python.exe", "record_commit_every": "twenty", "backplane": [1]}`,
-	}
-	for _, separate := range []bool{false, true} {
-		root, env := fixture(t, separate)
-		home := filepath.Join(root, "intent-kit")
-		k, err := Open(home, env)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tools := filepath.Join(home, "tools")
-		for i, c := range configs {
-			script := "import json, sys\nsys.path.insert(0, sys.argv[1])\nimport kit, kitlib\n" +
-				"cfg = {**kitlib.DEFAULTS, **json.loads(sys.argv[2])}\nsys.stdout.buffer.write(kit.render_rules(cfg).encode('utf-8'))\n"
-			cmd := exec.Command(py, "-I", "-c", script, tools, c)
-			cmd.Dir, cmd.Env = root, env
-			want, err := cmd.Output()
-			if err != nil {
-				t.Fatalf("config %d: python: %v", i, err)
-			}
-			v, err := pyLoads([]byte(c))
-			if err != nil {
-				t.Fatal(err)
-			}
-			cfg := configDefaults()
-			for _, key := range v.(*pyObj).keys {
-				cfg.set(key, v.(*pyObj).m[key])
-			}
-			if got := k.RenderRules(cfg); got != string(want) {
-				t.Errorf("separate=%v config %d %s: the rules differ\n--- kit.py:\n%s\n--- Go:\n%s", separate, i, c, want, got)
-			}
-		}
-	}
-}
-
 // pyLoads accepts and rejects what json.loads does, with its message, and pyDumps writes
 // what json.dumps(indent=2) writes.
 func TestPyJSONMatchesPython(t *testing.T) {
@@ -693,4 +627,24 @@ func TestLandMergeParity(t *testing.T) {
 func readStr(root, rel string) string {
 	data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	return string(data)
+}
+
+// divergedRe are the problems imgr kit check reports differently from kit.py by design since
+// the switch to imgr (R-BY45): the hooks (imgr's, not Python's), the commit hook, the Python
+// command and tools (no longer needed) and the version of the kit files (R-NWN9).
+var divergedRe = regexp.MustCompile(`(?m)^kit: PROBLEM: .*(hook running|hooks don't run|isn't the kit's commit hook|` +
+	`the Python command in|is Python \d|/tools/\w+\.py is missing|kit files are imgr's|kit files are an older imgr's).*\n`)
+
+// checkComparable is check's output without the problems that differ by design, and the exit
+// code it would have without them.
+func checkComparable(code int, out string) (int, string) {
+	out = divergedRe.ReplaceAllString(out, "")
+	out = strings.Replace(out, "kit: check passed\n", "", 1)
+	if code == 0 || code == 1 {
+		code = 0
+		if strings.Contains(out, "kit: PROBLEM: ") {
+			code = 1
+		}
+	}
+	return code, out
 }

@@ -301,7 +301,7 @@ func TestRecordParityWithPython(t *testing.T) {
 				script := map[string]string{"kit": "kit.py", "capture": "capture_session.py", "secrets": "record_secrets.py"}[s.tool]
 				pc, po := runPyStdin(t, py, pyRoot, pyEnv, script, sub(pyRoot, s.args), in(pyRoot, pyHome))
 				gc, gout := runGoRecordTool(goRoot, goEnv, s.tool, sub(goRoot, s.args), in(goRoot, goHome))
-				po, gout = normRecord(po, pyRoot, pyHome), normRecord(gout, goRoot, goHome)
+				po, gout = normRecord(asImgr(po), pyRoot, pyHome), normRecord(gout, goRoot, goHome)
 				t.Logf("step %d %s %v: %d %s", i, s.tool, s.args, pc, po)
 				if strings.Contains(po, "Find secrets that have reached the private record") {
 					// a wrong command line: record_secrets.py prints its docstring, imgr its own help
@@ -319,7 +319,7 @@ func TestRecordParityWithPython(t *testing.T) {
 					}
 				}
 			}
-			ps := normRecord(recordState(t, pyRoot, pyHome, separate, env), pyRoot, pyHome)
+			ps := normRecord(asImgr(recordState(t, pyRoot, pyHome, separate, env)), pyRoot, pyHome)
 			raw := recordState(t, goRoot, goHome, separate, env)
 			gs := normRecord(raw, goRoot, goHome)
 			if ps != gs {

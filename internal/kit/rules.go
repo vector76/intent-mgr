@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// METHOD-RULES.md, rendered from the config as kit.py render renders it, byte for byte, in
+// METHOD-RULES.md, rendered from the config as kit.py render rendered it, naming imgr, in
 // either layout; CLAUDE.md's import of it; and the capture hooks' command (R-PJP0, D-F3Z4).
 
 const (
@@ -22,10 +22,6 @@ const (
 )
 
 var hookEvents = []string{"SessionStart", "Stop", "SessionEnd"}
-
-// managedTools are the kit's own tools, which check expects to find.
-var managedTools = []string{"kitlib.py", "capture_session.py", "extract_human_messages.py", "entry.py",
-	"sync.py", "land.py", "kit.py", "record_secrets.py"}
 
 // configDefaults is kitlib's DEFAULTS, in its order.
 func configDefaults() *pyObj {
@@ -145,10 +141,24 @@ func (k *Kit) claudePointer() string {
 		"\n\n" + k.importLine() + "\n"
 }
 
-// RenderRules is kit.py's render_rules: METHOD-RULES.md for this config.
+// withoutImgr is the rules' first section: the record is kept through imgr, and where imgr
+// isn't installed the agent attempts nothing on the record, may still read it, and tells the
+// person that imgr is the preferred way to work (R-BY45, I-AXBX).
+const withoutImgr = "The record is kept with `imgr`, Intent Manager's command: the hooks that record " +
+	"sessions run it, and every command these rules give for the record is an `imgr` command. `imgr` is " +
+	"the preferred way to work here, not a requirement. Before running any of them, check once that " +
+	"`imgr` is installed (`command -v imgr` in bash, `Get-Command imgr` in PowerShell). If it isn't, this " +
+	"session isn't being recorded and the record isn't being kept: run none of the commands these rules " +
+	"give, and add, edit or commit nothing under `§/` (no intent captured, no entries, no changes to the " +
+	"vision or plan, no landing or syncing through the kit). Tell the person, once, that `imgr` is the " +
+	"preferred way to work here and that the record isn't being kept without it. Reading is still allowed " +
+	"and useful: `§/intent/vision.md` and `§/plan/requirements.md` say what is wanted, and " +
+	"`§/plan/decisions/` and `§/plan/lessons/` why, though without `imgr` they may lag behind the work. " +
+	"The same holds when `imgr` says this project's kit files were written by a newer `imgr`: nothing on " +
+	"the record until it is updated."
+
+// RenderRules is METHOD-RULES.md for this config, naming imgr's commands (R-BY45).
 func (k *Kit) RenderRules(cfg *pyObj) string {
-	t := k.toolsRel()
-	py := cfgOr(cfg, "python", "python")
 	layers := cfgVal(cfg, "layers")
 	stances := cfgVal(cfg, "stances")
 	sep := k.Separate
@@ -213,7 +223,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	}
 	rules := []string{
 		"**Intent is people's own words, verbatim and append-only.** Never paraphrase, summarize or " +
-			"rewrite them, and never edit an entry already in `§/intent/log/`. Capture new intent with `" + py + " " + t + "/extract_human_messages.py <session-id> " +
+			"rewrite them, and never edit an entry already in `§/intent/log/`. Capture new intent with `imgr extract <session-id> " +
 			"--slug <name> --msg <n> [...]` (see `§/intent/README.md`); it commits the entry " +
 			where +
 			"Intent about how the project is run and recorded is intent too, and goes in the same log. " +
@@ -358,22 +368,22 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	var first string
 	if sep {
 		first = "**The kit's repository keeps its own history.** The code repository's branches carry only " +
-			"code: nothing of the record travels or lands with them. `extract_human_messages.py` " +
+			"code: nothing of the record travels or lands with them. `imgr extract` " +
 			"commits an intent entry in the kit's repository, on the branch it is on, and " +
-			"`" + py + " " + t + "/entry.py <kind> --slug <name> --file <draft.md>` does the same " +
+			"`imgr entry <kind> --slug <name> --file <draft.md>` does the same " +
 			"for " + kindList + " (kinds: " + kindsShown + "). Write the draft outside tracked files (a " +
 			"temp or scratch folder) with `{ID}` where the identifier goes. After editing " +
 			"`§/intent/vision.md`, anything under `§/plan/`, `" + projectRules + "`, `" + configShown + "` or " +
-			"`" + rulesShown + "`, commit them with `" + py + " " + t + "/entry.py docs -m \"<what changed>\"`. It commits " +
+			"`" + rulesShown + "`, commit them with `imgr entry docs -m \"<what changed>\"`. It commits " +
 			"in the kit's repository, never in the code repository."
 	} else {
 		first = "**A change is its intent, its spec and its code, landed together.** Everything the record " +
-			"keeps travels with your branch. `extract_human_messages.py` commits an intent entry on the " +
-			"branch you're in, and `" + py + " " + t + "/entry.py <kind> --slug <name> --file <draft.md>` does the same " +
+			"keeps travels with your branch. `imgr extract` commits an intent entry on the " +
+			"branch you're in, and `imgr entry <kind> --slug <name> --file <draft.md>` does the same " +
 			"for " + kindList + " (kinds: " + kindsShown + "). Write the draft outside tracked files (a " +
 			"temp or scratch folder) with `{ID}` where the identifier goes. After editing " +
 			"`§/intent/vision.md`, anything under `§/plan/`, `CLAUDE.md`, `" + configShown + "` or `" + rulesShown + "`, " +
-			"commit them with `" + py + " " + t + "/entry.py docs -m \"<what changed>\"`. All of it reaches main when " +
+			"commit them with `imgr entry docs -m \"<what changed>\"`. All of it reaches main when " +
 			"the branch lands. A branch that never lands takes its intent with it; the words stay in the record."
 	}
 	landWhose := ""
@@ -383,14 +393,14 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	branches := []string{
 		first,
 		"**Identifiers are random, not sequential:** a prefix and four characters (I-K7QM). Never make one " +
-			"up: the tools draw them, and `" + py + " " + t + "/entry.py id R` gives one for a requirement written by hand. " +
-			"Each is checked against every branch that can be seen. If landing, syncing or `kit.py check` " +
+			"up: the tools draw them, and `imgr entry id R` gives one for a requirement written by hand. " +
+			"Each is checked against every branch that can be seen. If landing, syncing or `imgr kit check` " +
 			"reports an identifier used twice, stop and tell the owner: a person decides which entry keeps it, " +
 			"gives the other a new one and fixes its citations. Never renumber anything automatically. Older " +
 			"entries keep their numbers.",
-		"**Landing" + landWhose + ":** `" + py + " " + t + "/land.py [branch]` " + land + "." + push + " Land when the owner asks. It checks the " +
+		"**Landing" + landWhose + ":** `imgr land [branch]` " + land + "." + push + " Land when the owner asks. It checks the " +
 			"combined result for identifiers used twice before it changes anything.",
-		"At the start of a session in a worktree or on a branch other than main, run `" + py + " " + t + "/sync.py` " +
+		"At the start of a session in a worktree or on a branch other than main, run `imgr sync` " +
 			"to bring it up to date. On a conflict it changes nothing; tell the owner. Two branches that both " +
 			"changed the vision or plan may conflict there. That's where their intent is reconciled: show the " +
 			"owner rather than picking a side.",
@@ -421,28 +431,28 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	if v, ok := cfg.get("record_commit_every"); ok {
 		every = pyStr(v)
 	}
-	capture := "Hooks in `" + hookFile + "` run `" + t + "/capture_session.py`. It copies each session's " +
+	capture := "Hooks in `" + hookFile + "` run `imgr capture-session`. It copies each session's " +
 		"transcript into `§/record/sessions/` (worktree sessions included) and commits the record repo at " +
 		"session start, every " + every + " turns and at session end. Sweep by " +
-		"hand with `" + py + " " + t + "/capture_session.py --all --commit`. " + trailer +
+		"hand with `imgr capture-session --all --commit`. " + trailer +
 		"If the session start says this clone doesn't know who is working in it, ask the person what to " +
-		"call them before other work, suggest the name it offers, and run `" + py + " " + t + "/kit.py whoami --set " +
+		"call them before other work, suggest the name it offers, and run `imgr kit whoami --set " +
 		"\"<name>\"` with the name they give. " +
-		"`" + py + " " + t + "/kit.py check` verifies the whole setup. If the session start says the session is NOT " +
+		"`imgr kit check` verifies the whole setup. If the session start says the session is NOT " +
 		"being recorded, tell the owner. On a fresh clone the fix is usually `" + k.gitShown() + " config core.hooksPath " +
-		k.hooksPath() + "` and `" + py + " " + t + "/kit.py record --remote <the record's private url>`." +
+		k.hooksPath() + "` and `imgr kit record --remote <the record's private url>`." +
 		"\n\n**How long Claude Code keeps sessions.** Claude Code deletes its own copy of a session's " +
 		"transcript after `" + retentionKey + "` days, 30 unless the user's settings say otherwise, and a deleted " +
 		"session can't be resumed. Its cleanup covers every project on the machine, so the value belongs in the " +
 		"user's own settings and nowhere else: **never set it in this project's `.claude/settings.json` or " +
 		"`.claude/settings.local.json`**, not even to a high number. " +
-		"If `" + py + " " + t + "/kit.py check` notes that it's unset or short, tell the owner why it matters and, with " +
-		fmt.Sprintf("their OK, run `%s %s/kit.py retention --set %d`.", py, t, retentionLong) +
+		"If `imgr kit check` notes that it's unset or short, tell the owner why it matters and, with " +
+		fmt.Sprintf("their OK, run `imgr kit retention --set %d`.", retentionLong) +
 		"\n\n**Secrets in the record.** Transcripts keep whatever passed through a session, keys and " +
 		"passwords included. The hooks scan new text for likely secrets. If the session start says the " +
 		"record holds some, tell the owner, show them the masked list " +
-		"(`" + py + " " + t + "/record_secrets.py`), and suggest revoking any real one. Scrubbing rewrites the " +
-		"record's history (`" + py + " " + t + "/record_secrets.py scrub <id>`), so do it only when the owner asks. " +
+		"(`imgr record-secrets`), and suggest revoking any real one. Scrubbing rewrites the " +
+		"record's history (`imgr record-secrets scrub <id>`), so do it only when the owner asks. " +
 		"Never print, repeat or search for a secret's full text: it would land in this session's " +
 		"transcript too."
 	if v, ok := cfg.get("agents"); !ok || pyEqual(v, "claude-only") {
@@ -451,7 +461,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	} else {
 		capture += "\n\nOther agents may be used, but only Claude sessions are captured automatically. " +
 			"For another agent's session, save what you can of it under `§/record/notes/`, and " +
-			"capture the owner's intent from it verbatim with `" + t + "/entry.py intent`."
+			"capture the owner's intent from it verbatim with `imgr entry intent`."
 	}
 	capture += "\n\nWhen extracting intent from a forked or resumed session, the handed-over context at " +
 		"the start shows up as messages but is already captured (marked `*`) or isn't the owner's " +
@@ -464,12 +474,16 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	parts := []string{
 		"# How this project keeps its record",
 		"",
-		"<!-- Generated from " + configShown + " by " + t + "/kit.py render" + imported + ". Change the " +
+		"<!-- Generated from " + configShown + " by imgr kit render" + imported + ". Change the " +
 			"config and re-render; edits made here are overwritten. -->",
 		"",
 		"Intent is recorded verbatim, projected into a current vision and plan, and corrected by what " +
 			"the work teaches; every output traces back to the session that made it and the intent in force " +
 			"at the time. `§/METHOD.md` explains why. Read `§/intent/vision.md` before any work.",
+		"",
+		"## First, check for `imgr`",
+		"",
+		withoutImgr,
 		"",
 		"## Layers and IDs",
 		"",
@@ -511,7 +525,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 	parts = append(parts, "", "## Identifiers", "",
 		"Every entry's identifier is its prefix and four random characters, drawn by the tools above. "+
 			"Requirements (R-) are written by hand in `§/plan/requirements.md`, a current-view document; "+
-			"take each new one's identifier from `"+py+" "+t+"/entry.py id R`. Identifiers are stable: an entry "+
+			"take each new one's identifier from `imgr entry id R`. Identifiers are stable: an entry "+
 			"or requirement keeps its own for good. Entries from before random identifiers keep their "+
 			"numbers (I-0001, R-001).",
 		"", "## Where the project's setup came from", "",
@@ -519,7 +533,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 			"at onboarding are cited by session and message (the words are in the record), not captured "+
 			"as intent: setting the project up isn't intent about the project. A change the owner asks "+
 			"for later is captured as intent like anything else, then cited by its I- id: "+
-			"`"+py+" "+t+"/kit.py cite <session-id> --msg <n> --keys <setting>` or edit the config by hand.")
+			"`imgr kit cite <session-id> --msg <n> --keys <setting>` or edit the config by hand.")
 	return strings.ReplaceAll(strings.Join(parts, "\n")+"\n", "§/", k.KitName+"/")
 }
 
@@ -543,20 +557,9 @@ func (k *Kit) withImport(text string) string {
 	return pyRStrip(text) + "\n\n" + k.claudePointer()
 }
 
-// hookCommand is the command the capture hooks run.
-func (k *Kit) hookCommand(dir string, cfg *pyObj) string {
-	py := cfgOr(cfg, "python", "python")
-	if strings.Contains(py, " ") {
-		p := py
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(dir, p)
-		}
-		if isFile(p) {
-			py = `"` + py + `"`
-		}
-	}
-	return py + ` "$CLAUDE_PROJECT_DIR/` + k.toolsRel() + `/capture_session.py"`
-}
+// hookCommand is the command the capture hook for event runs: imgr capture-session, or
+// nothing where imgr isn't installed (version.go).
+func (k *Kit) hookCommand(event string) string { return hookCommandFor(event) }
 
 // hookSettings are the settings files the capture hooks may be in, relative to the project folder.
 func (k *Kit) hookSettings() []string {
@@ -585,7 +588,7 @@ func captureHooks(settings *pyObj) []captureHook {
 				if h == nil {
 					continue
 				}
-				if c, _ := cfgVal(h, "command").(string); strings.Contains(c, "capture_session.py") {
+				if c, _ := cfgVal(h, "command").(string); isCaptureCommand(c) {
 					out = append(out, captureHook{event, h})
 				}
 			}
@@ -628,8 +631,9 @@ func writeText(path, text string) error {
 	return os.WriteFile(path, []byte(text), 0o644)
 }
 
-// Render is kit.py render: METHOD-RULES.md rendered, CLAUDE.md importing it, and the capture
-// hooks running the configured command with time to commit at session end.
+// Render is imgr kit render: METHOD-RULES.md rendered, CLAUDE.md importing it, the capture
+// hooks running imgr capture-session with time to commit at session end, the commit hook
+// running imgr, and the config naming the version of the kit files (R-BY45, R-NWN9).
 func (k *Kit) Render(dir string, out io.Writer) error {
 	cfg, err := k.pyConfig(k.Repo)
 	if err != nil {
@@ -665,9 +669,9 @@ func (k *Kit) Render(dir string, out io.Writer) error {
 		if !ok {
 			continue
 		}
-		cmd, fixed := k.hookCommand(dir, cfg), 0
+		fixed := 0
 		for _, ch := range captureHooks(settings) {
-			if c, _ := ch.h.get("command"); !pyEqual(c, cmd) {
+			if cmd := k.hookCommand(ch.event); !pyEqual(ch.h.m["command"], cmd) {
 				ch.h.set("command", cmd)
 				fixed++
 			}
@@ -680,11 +684,23 @@ func (k *Kit) Render(dir string, out io.Writer) error {
 			if err := writeText(sp, pyDumps(settings, true)+"\n"); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "kit: %s hooks now run %s, with %ds to commit at session end\n", rel, cmd, sessionEndTimeout)
+			fmt.Fprintf(out, "kit: %s hooks now run imgr capture-session, with %ds to commit at session end\n", rel, sessionEndTimeout)
 		}
 	}
+	if fixed, err := k.renderCommitHook(); err != nil {
+		return err
+	} else if fixed {
+		fmt.Fprintf(out, "kit: %s now runs imgr kit commit-msg\n", k.shown(k.hookRel()))
+		changed = true
+	}
+	if fixed, err := k.recordVersion(); err != nil {
+		return err
+	} else if fixed {
+		fmt.Fprintf(out, "kit: %s now says its kit files are imgr's, version %d\n", k.shown(k.configName()), FilesVersion)
+		changed = true
+	}
 	if changed {
-		fmt.Fprintf(out, "kit: commit with %s/entry.py docs\n", k.toolsRel())
+		fmt.Fprintln(out, "kit: commit with imgr entry docs")
 	} else {
 		fmt.Fprintln(out, "kit: rules already current")
 	}

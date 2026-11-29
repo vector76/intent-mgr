@@ -37,7 +37,7 @@ sessions left; Stop copies the transcript and commits the record every Nth turn
 ("record_commit_every" in the kit's config); SessionEnd copies and commits. Each copied
 session gets a note of whose it is (<date>_<id>.author): the person this clone is set up
 for (imgr kit whoami). If record/ isn't safely ignored, nothing is copied.
-It does what the kit's capture_session.py does, with the same record and messages.
+It does what the kit's capture_session.py did, with the same record.
 `
 
 // CaptureMain is imgr capture-session, run from the current folder.
@@ -61,6 +61,19 @@ func CaptureRun(dir string, env []string, args []string, stdin io.Reader, stdout
 		}
 	}
 	k, _, err := openKit(dir, env)
+	if errors.Is(err, ErrNewerKit) {
+		// R-NWN9: nothing recorded; at session start the agent is told, to tell the person
+		data, _ := io.ReadAll(stdin)
+		var hook struct {
+			Event string `json:"hook_event_name"`
+		}
+		if json.Unmarshal(data, &hook) == nil && hook.Event == "SessionStart" {
+			fmt.Fprintf(stdout, "intent-kit WARNING: this session is NOT being recorded: %v. Tell the owner.\n", err)
+		} else {
+			fmt.Fprintf(stderr, "capture_session: %v\n", err)
+		}
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "capture_session: %v\n", err)
 		return 0
@@ -93,7 +106,7 @@ func (k *Kit) capture(dir string, args []string, stdin io.Reader, stdout, stderr
 	problem := k.recordProblem(true)
 	if hasArg(args, "--all") {
 		if problem != "" {
-			return 1, &failure{msg: fmt.Sprintf("capture_session: FAILED: %s; nothing copied. Run python %s/kit.py check.", problem, k.toolsRel()), whole: true}
+			return 1, &failure{msg: fmt.Sprintf("capture_session: FAILED: %s; nothing copied. Run imgr kit check.", problem), whole: true}
 		}
 		n := k.syncAll()
 		fmt.Fprintf(stdout, "capture_session: synced %d session(s) into %s\n", n, k.sessionsDir())
@@ -141,8 +154,8 @@ func (k *Kit) capture(dir string, args []string, stdin io.Reader, stdout, stderr
 		}
 		if problem != "" {
 			// a SessionStart hook's stdout is added to the agent's context: say it there
-			fmt.Fprintf(stdout, "intent-kit WARNING: this session is NOT being recorded: %s. Tell the owner and run `python %s/kit.py check`.\n",
-				problem, k.toolsRel())
+			fmt.Fprintf(stdout, "intent-kit WARNING: this session is NOT being recorded: %s. Tell the owner and run `imgr kit check`.\n",
+				problem)
 			return 0, nil
 		}
 		if isFile(transcript) {
@@ -156,8 +169,8 @@ func (k *Kit) capture(dir string, args []string, stdin io.Reader, stdout, stderr
 			}
 			fmt.Fprintf(stdout, "intent-kit: this clone doesn't know who is working in it, so this session and the intent "+
 				"captured from it can't be attributed. Before other work, ask the person \"What shall I call "+
-				"you?\"%s, then run `python %s/kit.py whoami --set \"<name>\"`. Use the name they give, "+
-				"not a guess.\n", ask, k.toolsRel())
+				"you?\"%s, then run `imgr kit whoami --set \"<name>\"`. Use the name they give, "+
+				"not a guess.\n", ask)
 		}
 		// SessionEnd doesn't always fire (apps get closed), so commit whatever earlier
 		// sessions left behind each time a new one starts
@@ -196,7 +209,7 @@ func (k *Kit) capture(dir string, args []string, stdin io.Reader, stdout, stderr
 		}
 		if n := len(k.scanSecrets(false)); n > 0 { // a Stop hook's systemMessage is shown to the owner
 			msg := fmt.Sprintf("intent-kit: %d possible secret(s) just reached the private record. "+
-				"`python %s/record_secrets.py` lists them, masked; ask the agent to scrub or ignore them.", n, k.toolsRel())
+				"`imgr record-secrets` lists them, masked; ask the agent to scrub or ignore them.", n)
 			fmt.Fprintf(stdout, "{\"systemMessage\": %s}\n", pyJSONStr(msg, true))
 		}
 	}
@@ -576,8 +589,8 @@ func (k *Kit) Whoami(name string, set bool, out io.Writer) (int, error) {
 	if guess != "" {
 		suggest = " (suggest " + pyRepr(guess) + ")"
 	}
-	fmt.Fprintf(out, "kit: this clone doesn't know who works in it. Ask them what to call them%s, then: python %s/kit.py whoami --set \"<name>\"\n",
-		suggest, k.toolsRel())
+	fmt.Fprintf(out, "kit: this clone doesn't know who works in it. Ask them what to call them%s, then: imgr kit whoami --set \"<name>\"\n",
+		suggest)
 	return 1, nil
 }
 
@@ -585,7 +598,7 @@ func (k *Kit) Whoami(name string, set bool, out io.Writer) (int, error) {
 
 const recordReadme = "# Record (private)\n\n" +
 	"The raw session transcripts of {project}, copied here by the project's\n" +
-	"`capture_session.py` hooks, and candid notes (`notes/`). This is its own git repository,\n" +
+	"`imgr capture-session` hooks, and candid notes (`notes/`). This is its own git repository,\n" +
 	"deliberately kept out of the project repository: transcripts hold system prompts, file\n" +
 	"contents, tool output and personal details.\n\n" +
 	"Never publish it. It may have a private remote of its own, for backup or so that\n" +

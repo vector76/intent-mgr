@@ -3,7 +3,7 @@
 Work that answers an open question or checks a requirement. This is how reality feeds
 back into intent: a build, a bench test, a calculation, a model or a simulation. One
 folder per experiment, `E-K7QM-short-name/README.md` plus any code, data and figures.
-Start one with `python intent-kit/tools/entry.py experiment --slug short-name --file draft.md`:
+Start one with `imgr entry experiment --slug short-name --file draft.md`:
 that commits its README on your branch with a new identifier, and the work carries on
 there. Template:
 

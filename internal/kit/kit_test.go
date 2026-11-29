@@ -260,7 +260,7 @@ func TestIDsAvoidUsedOnes(t *testing.T) {
 	code, out, _ = goEntry(root, env, "duplicates")
 	want1 := "entry: PROBLEM: D-AAAA is used more than once in this checkout (intent-kit/plan/decisions/D-AAAA-again.md, " +
 		"intent-kit/plan/decisions/D-AAAA-old.md). Tell the owner: a person decides which keeps it, gives the other a new " +
-		"identifier (python intent-kit/tools/entry.py id D) and fixes the citations of the one that changed\n"
+		"identifier (imgr entry id D) and fixes the citations of the one that changed\n"
 	if code != 1 || !strings.Contains(out, want1) || !strings.Contains(out, "R-AB12 is used more than once in this checkout "+
 		"(intent-kit/plan/requirements.md, intent-kit/plan/requirements.md)") {
 		t.Errorf("duplicates: %d %q", code, out)

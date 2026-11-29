@@ -236,7 +236,7 @@ func TestExtractParityWithPython(t *testing.T) {
 				if pcode == 2 {
 					continue // a wrong command line: argparse's wording isn't kept
 				}
-				po, ge := pn.norm(pout+"|"+perr), gn.norm(gout+"|"+gerr)
+				po, ge := pn.norm(asImgr(pout+"|"+perr)), gn.norm(gout+"|"+gerr)
 				t.Logf("step %d %v: %d %s", i, args, pcode, po)
 				if po != ge {
 					t.Errorf("step %d %v:\nPython: %q\nGo:     %q", i, args, po, ge)

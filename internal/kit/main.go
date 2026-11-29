@@ -36,7 +36,7 @@ Options:
   --redact-secrets   the owner says: replace what looks like a secret with [REDACTED:<hash>]
   --keep-secrets     the owner says: what looks like a secret isn't one, or may be committed
 
-It does what the kit's entry.py does, with the same files, commits and messages: the kit is
+It does what the kit's entry.py did, with the same files and commits: the kit is
 found from the current folder (intent-kit/ in it or above it, or the kit folder itself),
 in either layout, the kit tracked by the project's repository or a repository of its own.
 Exit code 0 means done, 1 that it refused (the reason is printed), 2 a wrong command line.

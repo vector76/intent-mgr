@@ -36,7 +36,7 @@ them when the owner asks. It works locally: no hub is needed.
 A finding is shown by its ID, kind, a masked preview and the files it's in, never in full.
 Scrubbing rewrites the record's history, so do it only when the owner asks; it can't undo a
 leak, so a real secret should be revoked or changed as well. It does what the kit's
-record_secrets.py does, with the same record and messages.
+record_secrets.py did, with the same record.
 `
 
 // SecretsMain is imgr record-secrets, run from the current folder.
@@ -81,7 +81,7 @@ func SecretsRun(dir string, env []string, args []string, stdout, stderr io.Write
 		return 1
 	}
 	if !isDir(filepath.Join(k.recordDir(), ".git")) {
-		fmt.Fprintf(stderr, "record_secrets: %s isn't set up (python %s/kit.py record)\n", k.recordDir(), k.toolsRel())
+		fmt.Fprintf(stderr, "record_secrets: %s isn't set up (imgr kit record)\n", k.recordDir())
 		return 1
 	}
 	var ids []string
@@ -344,8 +344,8 @@ func (k *Kit) secretsReminder() string {
 		return ""
 	}
 	return fmt.Sprintf("intent-kit: the private record holds %d possible secret(s) that haven't been dealt with. "+
-		"Tell the owner. `python %s/record_secrets.py` lists them, masked. Scrub or ignore them only "+
-		"when the owner asks, and suggest revoking any real one.", n, k.toolsRel())
+		"Tell the owner. `imgr record-secrets` lists them, masked. Scrub or ignore them only "+
+		"when the owner asks, and suggest revoking any real one.", n)
 }
 
 func findingWhere(f *pyObj) []string {

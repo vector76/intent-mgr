@@ -1,12 +1,10 @@
 package kit
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -21,7 +19,7 @@ import (
 // (R-PJP0, D-F3Z4). It works locally, with no hub.
 
 // removedTools are tools the kit no longer has, and what replaced them.
-var removedTools = []struct{ name, by string }{{"to_main.py", "entry.py"}}
+var removedTools = []struct{ name, by string }{{"to_main.py", "imgr entry"}}
 
 var entryPartRe = regexp.MustCompile(`^[A-Z]-[0-9A-Z]{3,4}-`)
 
@@ -41,7 +39,7 @@ func (k *Kit) recordProblem(needRepo bool) string {
 	}
 	if needRepo && !exists(filepath.Join(k.recordDir(), ".git")) {
 		return fmt.Sprintf("%s/ is not set up as its own git repository (in the main checkout: "+
-			"python %s/kit.py record [--remote <private url>])", k.shown(rec), k.toolsRel())
+			"imgr kit record [--remote <private url>])", k.shown(rec))
 	}
 	return ""
 }
@@ -96,38 +94,8 @@ func (k *Kit) transcriptProblem(latest int) string {
 	}
 	return fmt.Sprintf("none of this project's latest Claude Code transcripts (%d checked) yields a typed "+
 		"message with its time and session, so intent can't be extracted. Claude Code may have changed its transcript "+
-		"format (it isn't documented): compare one with %s/extract_human_messages.py, and look "+
-		"for a kit upgrade", len(files), k.toolsRel())
-}
-
-// pythonVersion is the (major, minor) version a Python command runs, or ok false.
-func (k *Kit) pythonVersion(dir, cmd string) (major, minor int, ok bool) {
-	argv := strings.Fields(cmd)
-	p := cmd
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(dir, p)
-	}
-	if isFile(p) {
-		argv = []string{p}
-	}
-	if len(argv) == 0 {
-		return 0, 0, false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	c := exec.CommandContext(ctx, argv[0], append(argv[1:], "-c", "import sys; print(*sys.version_info[:2])")...)
-	c.Env, c.Dir = k.env, dir
-	out, err := c.Output()
-	if err != nil {
-		return 0, 0, false
-	}
-	f := strings.Fields(string(out))
-	if len(f) < 2 {
-		return 0, 0, false
-	}
-	a, e1 := strconv.Atoi(f[0])
-	b, e2 := strconv.Atoi(f[1])
-	return a, b, e1 == nil && e2 == nil
+		"format (it isn't documented): compare one with what imgr extract reads, and look "+
+		"for an imgr update", len(files))
 }
 
 // removedToolMentions are the files in the kit folder, and CLAUDE.md, that still name a tool
@@ -330,7 +298,7 @@ func pyG(f float64) string {
 func (k *Kit) retentionNote() string {
 	path := k.userSettingsPath()
 	days, set, unreadable := retentionIn(path)
-	how := fmt.Sprintf("python %s/kit.py retention --set %d", k.toolsRel(), retentionLong)
+	how := fmt.Sprintf("imgr kit retention --set %d", retentionLong)
 	switch {
 	case unreadable:
 		return path + " isn't valid JSON, so how long Claude Code keeps sessions can't be read"
@@ -390,7 +358,6 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := k.toolsRel()
 	git := k.gitShown()
 	hooks := k.hooksPath()
 
@@ -399,35 +366,32 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 	} else if k.recordAttributesMissing() {
 		problems = append(problems, fmt.Sprintf("%s/ has no .gitattributes telling git to merge transcript-dirs.txt by "+
 			"keeping both sides, so pulling another machine's record can conflict "+
-			"(python %s/kit.py record adds it)", k.shown(k.kp("record")), t))
+			"(imgr kit record adds it)", k.shown(k.kp("record"))))
 	}
 	if p := k.transcriptProblem(5); p != "" {
 		problems = append(problems, p)
 	}
-	py := cfgOr(cfg, "python", "python")
-	if major, minor, ok := k.pythonVersion(dir, py); !ok {
-		problems = append(problems, fmt.Sprintf("%s, the Python command in %s, doesn't run here, so the hooks "+
-			"record nothing. Set \"python\" to one that does (python3, python, py -3 or a "+
-			"full path) and run python %s/kit.py render", pyRepr(py), k.shown(k.configName()), t))
-	} else if major < 3 || major == 3 && minor < 10 {
-		problems = append(problems, fmt.Sprintf("%s is Python %d.%d; the tools need 3.10 or later", pyRepr(py), major, minor))
+	if v, ok := cfg.get(versionKey); !ok {
+		problems = append(problems, fmt.Sprintf("%s doesn't say its kit files are imgr's (%q), so they may still be "+
+			"the Python kit's (imgr kit render)", k.shown(k.configName()), versionKey))
+	} else if f, isNum := pyNumber(v); isNum && f < FilesVersion {
+		problems = append(problems, fmt.Sprintf("%s says its kit files are an older imgr's (%q: %v; this imgr "+
+			"writes %d) (imgr kit render)", k.shown(k.configName()), versionKey, pyStr(v), FilesVersion))
 	}
 	if pyStrip(k.git(k.Repo, nil, "config", "core.hooksPath").stdout) != hooks {
 		problems = append(problems, fmt.Sprintf("core.hooksPath is not %s, so commits get no Session: trailer "+
 			"(%s config core.hooksPath %s)", hooks, git, hooks))
 	}
-	if !isFile(k.abs(k.hookRel())) {
-		problems = append(problems, k.shown(k.hookRel())+" is missing")
+	if data, err := os.ReadFile(k.abs(k.hookRel())); err != nil {
+		problems = append(problems, k.shown(k.hookRel())+" is missing (imgr kit render)")
+	} else if universal(data) != CommitHook {
+		problems = append(problems, k.shown(k.hookRel())+" isn't the kit's commit hook, which has imgr add the "+
+			"Session: line and does nothing where imgr isn't installed (imgr kit render)")
 	}
 	if mode := strings.Fields(k.git(k.Repo, nil, "ls-files", "-s", "--", k.hookRel()).stdout); len(mode) > 0 && mode[0] != "100755" {
 		problems = append(problems, fmt.Sprintf("%s is tracked as not executable, so git on macOS and Linux "+
 			"skips it and commits there get no Session: trailer "+
 			"(%s update-index --chmod=+x %s, then commit)", k.shown(k.hookRel()), git, k.hookRel()))
-	}
-	for _, name := range managedTools {
-		if !isFile(k.abs(k.kp("tools") + "/" + name)) {
-			problems = append(problems, fmt.Sprintf("%s/%s is missing", t, name))
-		}
 	}
 	var found []captureHook
 	for _, rel := range k.hookSettings() {
@@ -448,20 +412,20 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 			has = has || f.event == event
 		}
 		if !has {
-			problems = append(problems, fmt.Sprintf("%s has no %s hook running capture_session.py", where, event))
+			problems = append(problems, fmt.Sprintf("%s has no %s hook running imgr capture-session", where, event))
 		}
 	}
-	cmd := k.hookCommand(dir, cfg)
 	for _, f := range found {
-		if c, _ := f.h.get("command"); !pyEqual(c, cmd) {
-			problems = append(problems, fmt.Sprintf("%s hooks don't run %s (python %s/kit.py render)", where, cmd, t))
+		if c, _ := f.h.get("command"); !pyEqual(c, k.hookCommand(f.event)) {
+			problems = append(problems, fmt.Sprintf("%s hooks don't run imgr capture-session as the kit does, "+
+				"doing nothing where imgr isn't installed (imgr kit render)", where))
 			break
 		}
 	}
 	for _, f := range found {
 		if f.event == "SessionEnd" && hookTimeoutShort(f.h) {
 			problems = append(problems, fmt.Sprintf("the SessionEnd hook has Claude Code's default 1.5 s, too little to commit the record "+
-				"(python %s/kit.py render sets %d s)", t, sessionEndTimeout))
+				"(imgr kit render sets %d s)", sessionEndTimeout))
 			break
 		}
 	}
@@ -470,12 +434,12 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 		text = universal(data)
 	}
 	if !k.Separate && k.withImport(text) != text {
-		problems = append(problems, fmt.Sprintf("CLAUDE.md doesn't import %s (python %s/kit.py render)", k.shown(k.rulesName()), t))
+		problems = append(problems, fmt.Sprintf("CLAUDE.md doesn't import %s (imgr kit render)", k.shown(k.rulesName())))
 	}
 	if data, err := os.ReadFile(k.abs(k.rulesName())); err != nil {
-		problems = append(problems, fmt.Sprintf("%s is missing (python %s/kit.py render)", k.shown(k.rulesName()), t))
+		problems = append(problems, fmt.Sprintf("%s is missing (imgr kit render)", k.shown(k.rulesName())))
 	} else if universal(data) != k.RenderRules(cfg) {
-		problems = append(problems, fmt.Sprintf("%s is stale or was edited by hand (python %s/kit.py render)", k.shown(k.rulesName()), t))
+		problems = append(problems, fmt.Sprintf("%s is stale or was edited by hand (imgr kit render)", k.shown(k.rulesName())))
 	}
 	if !isFile(k.abs(k.kp("METHOD.md"))) {
 		problems = append(problems, k.shown(k.kp("METHOD.md"))+" is missing (the kit's bootstrap.py upgrade restores it)")
@@ -494,7 +458,7 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 		problems = append(problems, fmt.Sprintf("%s sets %s. Claude Code's cleanup covers every project on the machine, "+
 			"with the value of whichever session runs it, so this doesn't protect the project and a "+
 			"low value in any project deletes the old sessions of all of them. Take it out, and set it "+
-			"in the user's settings only (python %s/kit.py retention)", rel, retentionKey, t))
+			"in the user's settings only (imgr kit retention)", rel, retentionKey))
 	}
 	vision := k.kp("intent/vision.md")
 	if data, err := os.ReadFile(k.abs(vision)); err != nil {
@@ -519,7 +483,7 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 	}
 	if k.myName() == "" {
 		notes = append(notes, fmt.Sprintf("this clone doesn't know who works in it, so sessions and intent can't be attributed "+
-			"(python %s/kit.py whoami)", t))
+			"(imgr kit whoami)"))
 	}
 	if hasMain {
 		if n := len(k.unattributedEntries()); n > 0 {
@@ -528,7 +492,7 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 				says = "y names"
 			}
 			notes = append(notes, fmt.Sprintf("%d intent entr%s no author. If one person "+
-				"said them all and agrees, python %s/kit.py attribute \"<name>\" names them", n, says, t))
+				"said them all and agrees, imgr kit attribute \"<name>\" names them", n, says))
 		}
 	}
 	if p := k.retentionNote(); p != "" {
@@ -536,12 +500,12 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 	}
 	if !pyTruthy(cfgVal(cfg, "sources")) {
 		notes = append(notes, fmt.Sprintf("%s has no \"sources\": cite the owner's messages that set its choices "+
-			"(python %s/kit.py cite ...)", k.shown(k.configName()), t))
+			"(imgr kit cite ...)", k.shown(k.configName())))
 	}
 	if isDir(filepath.Join(k.recordDir(), ".git")) {
 		if n := k.openSecretFindings(); n > 0 {
 			notes = append(notes, fmt.Sprintf("the record holds %d possible secret(s) not yet dealt with "+
-				"(python %s/record_secrets.py; tell the owner)", n, t))
+				"(imgr record-secrets; tell the owner)", n))
 		}
 	}
 	for _, n := range notes {

@@ -276,8 +276,8 @@ func (k *Kit) DuplicateIDs(ref, dir string) ([]string, map[string][]string) {
 // DuplicateProblem is how the kit reports an identifier used twice.
 func (k *Kit) DuplicateProblem(eid string, where []string, place string) string {
 	return fmt.Sprintf("%s is used more than once in %s (%s). Tell the owner: a person decides "+
-		"which keeps it, gives the other a new identifier (python %s/entry.py id %s) and "+
-		"fixes the citations of the one that changed", eid, place, strings.Join(where, ", "), k.toolsRel(), eid[:1])
+		"which keeps it, gives the other a new identifier (imgr entry id %s) and "+
+		"fixes the citations of the one that changed", eid, place, strings.Join(where, ", "), eid[:1])
 }
 
 // DuplicateProblems are the identifiers used twice in this checkout and, from a branch other

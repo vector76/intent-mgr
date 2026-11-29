@@ -18,9 +18,15 @@ import (
 // Record-keeping in the project's intent-kit: the owner's words as intent entries, and
 // workers' transcripts swept into the private record.
 
+// hasKit says whether the project has an intent-kit: its config, or (a kit set up by the
+// Python tools) its entry.py. The kit's commands are imgr's either way (R-BY45).
 func hasKit(root string) bool {
-	_, err := os.Stat(filepath.Join(root, "intent-kit", "tools", "entry.py"))
-	return err == nil
+	for _, p := range []string{filepath.Join("intent-kit", "config.json"), filepath.Join("intent-kit", "tools", "entry.py")} {
+		if _, err := os.Stat(filepath.Join(root, p)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // separateKit says whether the project's intent-kit is a repository of its own inside the

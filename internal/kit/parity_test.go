@@ -195,7 +195,7 @@ func TestParityWithEntryPy(t *testing.T) {
 				if pcode == 2 {
 					continue // a wrong command line: argparse's wording isn't kept
 				}
-				po, ge := pn.norm(universal([]byte(pout.String()))+"|"+universal([]byte(perr.String()))), gn.norm(gout+"|"+gerr)
+				po, ge := pn.norm(asImgr(universal([]byte(pout.String()))+"|"+universal([]byte(perr.String())))), gn.norm(gout+"|"+gerr)
 				t.Logf("step %d %v: %d %s", i, s.args, pcode, po)
 				if po != ge {
 					t.Errorf("step %d %v:\nentry.py: %q\nGo:       %q", i, s.args, po, ge)
@@ -301,4 +301,27 @@ func TestSecretsParityWithPython(t *testing.T) {
 			t.Errorf("text %d: Go %s, Python %s", i, g, w)
 		}
 	}
+}
+
+// asImgr is what a Python tool prints with the tools it names given as imgr's commands, which
+// imgr names since the switch to imgr (R-BY45): the rest is compared as it was.
+func asImgr(s string) string {
+	tools := `[\w./-]*tools/`
+	for _, r := range [][2]string{
+		{`python ` + tools + `kit\.py `, "imgr kit "},
+		{`python ` + tools + `record_secrets\.py`, "imgr record-secrets"},
+		{`python ` + tools + `entry\.py `, "imgr entry "},
+		{tools + `entry\.py docs`, "imgr entry docs"},
+		{"`entry[.]py docs`", "`imgr entry docs`"},
+		{tools + `kit\.py whoami`, "imgr kit whoami"},
+		{`\(` + tools + `sync\.py\)`, "(imgr sync)"},
+		{`see extract_human_messages\.py --list`, "see imgr extract --list"},
+		{`compare one with ` + tools + `extract_human_messages\.py, and look for a kit upgrade`,
+			"compare one with what imgr extract reads, and look for an imgr update"},
+		{"`capture_session[.]py` hooks", "`imgr capture-session` hooks"},
+		{`\(replaced by entry\.py\)`, "(replaced by imgr entry)"},
+	} {
+		s = regexp.MustCompile(r[0]).ReplaceAllLiteralString(s, r[1])
+	}
+	return s
 }

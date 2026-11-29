@@ -152,6 +152,9 @@ func Open(home string, env []string) (*Kit, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkVersion(k.shown(k.configName()), cfg.Raw); err != nil {
+		return nil, err // R-NWN9: written by a newer imgr; change nothing
+	}
 	k.Cfg = cfg
 	return k, nil
 }

@@ -12,11 +12,12 @@ in the same log, unmarked, and the vision and `CLAUDE.md` each take what they ne
 
 ## Adding an entry
 
-Extract it from the session transcript; never retype or paraphrase it:
+Extract it from the session transcript with `imgr`; never retype or paraphrase it. Where
+`imgr` isn't installed nothing is captured: see `intent-kit/METHOD-RULES.md`.
 
 ```
-python intent-kit/tools/extract_human_messages.py <session-id> --list
-python intent-kit/tools/extract_human_messages.py <session-id> --slug short-name --msg 4 5 --tags cost-model
+imgr extract <session-id> --list
+imgr extract <session-id> --slug short-name --msg 4 5 --tags cost-model
 ```
 
 `--list` marks with `*` each message that's already in an entry, on main or on your
@@ -32,7 +33,7 @@ Some messages only make sense next to the question they answer ("1: yes, 2: no")
 those, add the questions the words depend on:
 
 ```
-python intent-kit/tools/extract_human_messages.py <session-id> --slug short-name --msg 9 \
+imgr extract <session-id> --slug short-name --msg 9 \
     --question "Keep a separate attribution file, or add an author: line to each entry?"
 ```
 
@@ -82,7 +83,7 @@ tell whether an edit changes the meaning, don't make it. Write the edited words 
 outside tracked files and pass it, with a few words on what was edited:
 
 ```
-python intent-kit/tools/extract_human_messages.py <session-id> --slug short-name --msg 4 \
+imgr extract <session-id> --slug short-name --msg 4 \
     --edited-file <file> --edit-note "home-directory path replaced with [projects]"
 ```
 
@@ -98,7 +99,7 @@ come out, that's a history rewrite for the owner to decide on, not an edit.
 
 Each entry's `author:` is the person who typed the words, taken from the session they
 came from: a session is one person's. Each clone is told once who works in it
-(`python intent-kit/tools/kit.py whoami --set "<name>"`). That's for knowing whom to talk to
+(`imgr kit whoami --set "<name>"`). That's for knowing whom to talk to
 when intent conflicts, not proof of identity.
 
 - **Words are never recorded as someone else's.** When someone passes on another
@@ -111,15 +112,15 @@ when intent conflicts, not proof of identity.
 
 If something is too candid even for this repo, put it in the private record
 (`intent-kit/record/notes/`) and give it an entry with a one-line neutral summary and the record
-path (`python intent-kit/tools/entry.py intent --slug ... --file draft.md`), so the trace
+path (`imgr entry intent --slug ... --file draft.md`), so the trace
 stays intact.
 
 After adding entries, update `vision.md` (and `intent-kit/plan/requirements.md`, if affected) so it
-shows the new current view, and commit it with `python intent-kit/tools/entry.py docs -m "..."`.
+shows the new current view, and commit it with `imgr entry docs -m "..."`.
 
 To land an entry and the documents updated from it in one commit, capture with `--no-commit`
-(either tool): the entry is written and checked, and its identifier drawn and reported, but
-it isn't committed. The next `entry.py docs -m "..."` commits it with the documents, naming
+(`imgr extract` or `imgr entry intent`): the entry is written and checked, and its identifier drawn and reported, but
+it isn't committed. The next `imgr entry docs -m "..."` commits it with the documents, naming
 it first (`Add I-K7QM; Vision and R-...: ...`). `--entry PATH` limits that to the entries
 named, `--entries-only` commits waiting entries without the documents, and `--no-entries`
 commits the documents alone. Don't leave an entry

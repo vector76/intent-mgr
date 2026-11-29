@@ -1,5 +1,6 @@
 {
   "kit_version": "1.4.1",
+  "imgr_kit_version": 1,
   "project": "Intent Manager",
   "summary": "A personal tool that drives the Claude Code CLI through an intent-first method (intent, spec, plan, work, code), with every output traceable to the owner's words.",
   "main_branch": "main",

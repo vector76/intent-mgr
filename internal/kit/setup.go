@@ -34,7 +34,7 @@ func (k *Kit) Retention(days int, set bool, out io.Writer) (int, error) {
 				"machine, so the value belongs in the user's settings only\n", rel, retentionKey)
 		}
 		if !isSet || now < retentionShort {
-			fmt.Fprintf(out, "kit: %s With the owner's OK: python %s/kit.py retention --set %d\n", retentionWhy, k.toolsRel(), retentionLong)
+			fmt.Fprintf(out, "kit: %s With the owner's OK: imgr kit retention --set %d\n", retentionWhy, retentionLong)
 		}
 		return 0, nil
 	}
@@ -97,7 +97,7 @@ func (k *Kit) Cite(dir, session string, msgs []int, keys []string, out io.Writer
 	found := k.humanMessages(t)
 	for _, n := range msgs {
 		if n < 1 || n > len(found) {
-			return &failure{msg: fmt.Sprintf("kit: --msg numbers run from 1 to %d; see extract_human_messages.py --list", len(found)), whole: true}
+			return &failure{msg: fmt.Sprintf("kit: --msg numbers run from 1 to %d; see imgr extract --list", len(found)), whole: true}
 		}
 	}
 	var unknown []string
@@ -160,8 +160,8 @@ func (k *Kit) Cite(dir, session string, msgs []int, keys []string, out io.Writer
 	if err := writeText(cfgPath, pyDumps(data, true)+"\n"); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "kit: cited %d message(s) for %s in %s (commit with %s/entry.py docs)\n",
-		len(refs), strings.Join(keys, ", "), k.shown(k.configName()), k.toolsRel())
+	fmt.Fprintf(out, "kit: cited %d message(s) for %s in %s (commit with imgr entry docs)\n",
+		len(refs), strings.Join(keys, ", "), k.shown(k.configName()))
 	return nil
 }
 
@@ -295,7 +295,7 @@ func withoutKitHooks(settings *pyObj) *pyObj {
 				if h != nil {
 					c, _ = cfgVal(h, "command").(string)
 				}
-				if !strings.Contains(c, "capture_session.py") {
+				if !isCaptureCommand(c) {
 					mine = append(mine, x)
 				}
 			}

@@ -59,7 +59,7 @@ Options:
   --redact-secrets     the owner says: replace what looks like a secret with [REDACTED:<hash>]
   --keep-secrets       the owner says: what looks like a secret isn't one, or may be committed
 
-It does what the kit's extract_human_messages.py does, with the same list, entry, commit and
+It does what the kit's extract_human_messages.py did, with the same list, entry, commit and
 messages. Words that hold a likely secret commit nothing: the kind is named, never the value.
 A bare session id is looked up in Claude's transcript folders for this project, then in the
 private record. Exit code 0 means done, 1 that it refused (the reason is printed), 2 a wrong
@@ -434,8 +434,8 @@ func (k *Kit) captureMessages(out io.Writer, dir string, a extractArgs, t *trans
 	}
 	if author == "" {
 		if k.isLocalTranscript(t.path) {
-			return exit("whose session is this? Nothing records it: this clone hasn't been told who works in it. Ask them "+
-				"what to call them, then run python %s/kit.py whoami --set \"<name>\"", k.toolsRel())
+			return exit("whose session is this? Nothing records it: this clone hasn't been told who works in it. Ask them " +
+				"what to call them, then run imgr kit whoami --set \"<name>\"")
 		}
 		return exit("whose session is this? Nothing records it. Ask the person whose session it was, then pass --author \"<name>\"")
 	}

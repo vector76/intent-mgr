@@ -1,7 +1,7 @@
 # Lessons
 
 Short postmortems, one per mistake: `L-K7QM-short-name.md`, created with
-`python intent-kit/tools/entry.py lesson --slug short-name --file draft.md`. Agents read these
+`imgr entry lesson --slug short-name --file draft.md`. Agents read these
 before related work. Append-only. Template:
 
 ```

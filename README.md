@@ -132,8 +132,7 @@ imgr entry duplicates                    # identifiers used more than once, here
 
 It writes and commits what `entry.py` does on the same input, refusals and the secret guard
 included (`go test ./internal/kit -run Parity` compares the two). The hub's capture, decide and
-commit-docs call the same code, so they need no Python. The kit's Python tools stay and keep
-working, and its hooks and rules still use them for now. Inside a run the hub started, `imgr
+commit-docs call the same code, so they need no Python. Inside a run the hub started, `imgr
 entry` only draws identifiers and checks for duplicates; the record is written through the hub.
 
 Capturing intent from a plain Claude Code session is built in too. `imgr extract` takes the
@@ -192,10 +191,23 @@ imgr record-secrets scrub ID [ID ...] [--sources]   # rewrites the record's hist
 They copy the same files into the record, note the same author, make the same record commits,
 find the same secrets and leave the same scan state and history after a scrub as the Python
 tools (`go test ./internal/kit -run TestRecord` compares them on the same transcripts, in both
-layouts). The hub's record sweep after each run calls the same code, so it needs no Python. Its
-messages still name the Python tools, as theirs do, until the hooks and rules switch to `imgr`.
+layouts). The hub's record sweep after each run calls the same code, so it needs no Python.
 Inside a run the hub started, `capture-session` runs (the kit's hooks run in the hub's runs
 too) and `record-secrets` only lists and scans: ignoring or scrubbing a finding is the owner's.
+
+A kit project runs on `imgr`, not Python (R-BY45). Claude Code's session hooks run `imgr
+capture-session`, the commit hook (`intent-kit/githooks/prepare-commit-msg`) runs `imgr kit
+commit-msg` to add the `Session:` line, and the rendered rules name only `imgr` commands.
+`imgr kit render` switches a project's rules and hooks over; `imgr kit check` reports any
+left on Python. Where `imgr` isn't installed nothing breaks: the hooks do nothing, a commit
+goes ahead without a `Session:` line, the session start shows the person that `imgr` is the
+preferred way to work and that the session isn't being recorded, and the rules have the agent
+check for `imgr` first and, finding none, run nothing on the record while still reading the
+vision and requirements. `imgr kit render` also records in the kit's `config.json` the
+version of the kit files it wrote (`"imgr_kit_version"`); an `imgr` that finds a higher one
+there says the files were written by a newer `imgr` and changes nothing in the record
+(R-NWN9). `go test ./internal/kit -run 'TestSwitched|TestHooksWith|TestNewerKit|TestRenderedRules'`
+checks this in both layouts, with no Python on the PATH.
 
 ## Tests
 

@@ -273,7 +273,7 @@ func (k *Kit) land(o LandOptions, out, errOut io.Writer) error {
 					ls = ls[1:]
 				}
 				return &landFail{msg: fmt.Sprintf("%s conflicts with %s in:\n  %s\nNothing was changed. "+
-					"Sync the branch (%s/sync.py), resolve, and land again.", branch, target, strings.Join(ls, "\n  "), k.toolsRel())}
+					"Sync the branch (imgr sync), resolve, and land again.", branch, target, strings.Join(ls, "\n  "))}
 			}
 			tree := strings.Fields(r.stdout)
 			if len(tree) == 0 {
