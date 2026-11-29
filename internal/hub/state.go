@@ -100,6 +100,11 @@ type Item struct {
 	Sessions                   []string `json:",omitempty"`
 	ReviewStatus, ReviewReport string   `json:",omitempty"`
 	CommitReport               string   `json:",omitempty"`
+	// With a separate intent-kit, the note of its code commit in the kit's repository
+	// (codenote.go, R-9JK7): CodeBranch is the code repository's branch the commit was made
+	// on; CodeNote is "pending" until the note is committed, then what became of it.
+	CodeBranch string `json:",omitempty"`
+	CodeNote   string `json:",omitempty"`
 	// A commit task (commit.go, R-8HK1): the done items it commits together. CommitTask marks
 	// one, since a task started by hand may have no done items to commit, only changes nobody
 	// committed; CommitFiles are the uncommitted files it was started for.

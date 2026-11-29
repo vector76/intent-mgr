@@ -122,6 +122,13 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/audit/report", Positional: "[SUMMARY]", TextField: "summary",
 		Notes: "Report once, after your last finding, then end your turn. A run that ends without it counts as failed."},
 
+	{Name: "code", Role: "owner,steward,auditor", Summary: "Show a work item's code commit, found through its note in a separate intent-kit, with its changes.",
+		Method: "GET", Path: "/v1/code/{id}", Positional: "[ITEM]", IDParam: true, NoIDPath: "/v1/code",
+		Notes: "With a separate intent-kit, the code repository carries no references to the record, so the kit notes\n" +
+			"each finished item's code commit and branch in intent-kit/code/ITEM.md. This shows that commit's message,\n" +
+			"the files it changes and its diff, read from the code repository. Without ITEM, it lists the notes.\n" +
+			"A project whose kit its repository tracks has no notes: an item's code is the commit that names it."},
+
 	// --- for the steward ---------------------------------------------------------------
 	{Name: "capture", Role: "steward", Summary: "Record the owner's chat messages as one intent entry, from their exact words.",
 		Method: "POST", Path: "/v1/capture", Positional: "MESSAGE...", ListField: "messages", ListRequired: true,

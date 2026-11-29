@@ -92,6 +92,10 @@ def render_rules(cfg: dict) -> str:
     if "experiments" in layers:
         rows.append(("Experiments (builds, tests, calculations, models)", "`§/experiments/`", "E-K7QM",
                      "the record of a question and its answer"))
+    if SEPARATE:
+        # The code repository can't point to the record, so the record points to the code (R-9JK7).
+        rows.append(("Code (each finished work item's commit in the code repository, and its branch)", "`§/code/`",
+                     "work item (W-K7QM)", "one note per item, written by Intent Manager"))
     rows.append(("Raw sessions, candid notes", "`§/record/` (separate private git repo)", "session id",
                  "append-only"))
     table = "| Layer | Where | IDs | Mutability |\n|---|---|---|---|\n" + "\n".join(

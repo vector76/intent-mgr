@@ -200,6 +200,7 @@ func (h *Hub) Start() (*http.Server, error) {
 		for _, n := range names {
 			h.commitWaitingEntries(n)
 		}
+		h.resumeCodeNotes() // code notes the hub stopped before committing (codenote.go, R-9JK7)
 	}()
 	return srv, nil
 }

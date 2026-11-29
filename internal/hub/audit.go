@@ -244,6 +244,12 @@ func (h *Hub) auditPacket(p *Project, a *Audit, it *Item) string {
 			"no requirement, intent, decision or work item identifiers in code, comments, tests, docs or commit messages. " +
 			"Find the code a requirement is about by what it does, not by a citation, and don't report a missing citation in the code as a finding; " +
 			"a reference to the record that did get into the code is one.\n\n")
+		// The record points to the code instead (R-9JK7).
+		b.WriteString("**Find a committed work item's code through its code note.** The link runs from the record to the code: " +
+			"when a work item's code is committed, the hub notes the item, its code commit's hash and the branch it was made on in `" + codeDir + "/W-XXXX.md`. " +
+			"`imgr code W-XXXX` shows that commit's message, the files it changes and its diff, read from the code repository; " +
+			"`imgr code` lists the notes. Use them to find the code of a requirement whose status line names the work items that built it, " +
+			"not commit messages, which name no items here.\n\n")
 	}
 	if it != nil {
 		b.WriteString(itemAuditScope(p, it, h.itemFiles(it)))
@@ -289,6 +295,11 @@ func itemAuditScope(p *Project, it *Item, files []string) string {
 	}
 	if rep := strings.TrimSpace(it.Report); rep != "" {
 		fmt.Fprintf(&b, "### What its worker reported after its review\n\n%s\n\n", rep)
+	}
+	if len(it.Prereqs) > 0 && separateKit(p.Path) {
+		// Its prerequisites' code is committed: found through their code notes (R-9JK7).
+		fmt.Fprintf(&b, "### Work it came after\n\n%s, committed before it started. Their code is found through their code notes: `imgr code ID`.\n\n",
+			strings.Join(it.Prereqs, ", "))
 	}
 	b.WriteString("### The files it touched\n\n")
 	if len(files) == 0 {

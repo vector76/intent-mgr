@@ -113,8 +113,12 @@ committed in the kit's repository, while the code repository stays code-only: it
 plain messages with no work item, intent, requirement or decision identifiers and no Session line
 (the hub finds a worker's commit by the hash in its report), workers are told to keep such
 references out of code, comments, tests and docs, and the hub sets no commit hook and writes
-nothing there (no `CLAUDE.local.md`, no edit to `CLAUDE.md`). A project with no kit keeps answers
-in the hub only.
+nothing there (no `CLAUDE.local.md`, no edit to `CLAUDE.md`). The link runs from the record to
+the code instead: when a work item's code is committed, the hub writes a note in
+`intent-kit/code/W-XXXX.md` giving the item, the requirements it cites, its code commit's hash and
+branch, and commits it in the kit's repository. Audits find an item's code through those notes
+(`imgr code W-XXXX` shows the commit's changes; `imgr code` lists the notes). A project with no
+kit keeps answers in the hub only.
 
 ## Tests
 

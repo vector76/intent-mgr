@@ -522,6 +522,7 @@ func (h *Hub) finishCommit(r *Run, it *Item, outcome string) {
 	h.endItem(it, StDone)
 	if it.Commit != "" {
 		h.st.log(it.ID, r.ID+" done; committed "+shortHashes(it.Commit)+"; its files are released")
+		h.noteCodeLater(it) // with a separate kit, the kit notes the commit (R-9JK7)
 	} else {
 		h.st.log(it.ID, r.ID+" done; "+it.CommitNote)
 	}
@@ -959,6 +960,7 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 			it.Commit, it.Uncommitted = c.Hash, false
 			it.CommitNote = "committed together with others by commit task " + t.ID
 			h.st.log(id, "committed "+c.short()+" by commit task "+t.ID)
+			h.noteCodeLater(it) // with a separate kit, the kit notes the commit (R-9JK7)
 		}
 	}
 	r.Outcome, r.Detail = "done, committed "+c.short(), oneLine(t.Report, 200)
@@ -987,6 +989,9 @@ func (h *Hub) commitText(it *Item) string {
 	}
 	if it.CommitNote != "" {
 		fmt.Fprintf(&b, "Commit note: %s\n", it.CommitNote)
+	}
+	if it.CodeNote != "" {
+		fmt.Fprintf(&b, "Code note in the kit (branch %s): %s\n", orNone(it.CodeBranch), it.CodeNote)
 	}
 	if it.isCommitTask() {
 		fmt.Fprintf(&b, "Commit task for: %s\n", orNone(strings.Join(it.CommitFor, ", ")))
