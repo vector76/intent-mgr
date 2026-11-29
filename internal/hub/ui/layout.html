@@ -84,6 +84,32 @@ th { color:var(--muted); font-weight:500; font-size:13px; }
 .st.held, .st.failed, .st.blocked { background:var(--warnbg); color:var(--warn); }
 .st.done { background:var(--okbg); color:var(--ok); }
 .st.running { background:var(--runbg); color:var(--run); }
+/* A work item's progress line (R-SP29, progress.go): the steps as dots on a line, each label above
+   its dot; passed steps green with a tick, the current one larger, the steps ahead hollow. A pause
+   hangs off the current dot as a short branch with its reason: amber and dashed when it goes on by
+   itself, red when it needs the owner; an item that ended short of done ends at a red dot. */
+.progress { margin:4px 0 16px; }
+.progress .psteps { list-style:none; display:flex; margin:0; padding:0; }
+.progress .ps { flex:1 1 0; min-width:0; position:relative; text-align:center; font-size:12.5px; line-height:1.3; color:var(--muted); padding:0 2px 26px; }
+.progress .ps .pnote { display:block; font-size:11.5px; }
+.progress .ps::before { content:""; position:absolute; bottom:9px; left:-50%; width:100%; height:3px; background:var(--line); }
+.progress .ps:first-child::before { display:none; }
+.progress .ps.passed::before, .progress .ps.current::before, .progress .ps.ended::before { background:var(--ok); }
+.progress .dot { position:absolute; z-index:1; bottom:3px; left:50%; width:15px; height:15px; margin-left:-7.5px; border-radius:50%; background:var(--card); border:2px solid var(--line); }
+.progress .ps.passed .dot { background:var(--ok); border-color:var(--ok); }
+.progress .ps.passed .dot::after { content:""; position:absolute; left:3px; top:0; width:4px; height:8px; border:solid var(--card); border-width:0 2px 2px 0; transform:rotate(45deg); }
+.progress .ps.current { color:var(--fg); font-weight:600; }
+.progress .ps.current .dot { width:19px; height:19px; bottom:1px; margin-left:-9.5px; background:var(--accent); border-color:var(--accent); box-shadow:0 0 0 4px var(--infobg); }
+.progress.p-self .ps.current .dot { background:var(--warn); border-color:var(--warn); box-shadow:0 0 0 4px var(--warnbg); }
+.progress.p-owner .ps.current .dot { background:var(--err); border-color:var(--err); box-shadow:0 0 0 4px var(--errbg); }
+.progress .ps.ended { color:var(--fg); font-weight:600; }
+.progress .ps.ended .dot { background:var(--err); border-color:var(--err); }
+.progress .pause { --pc:var(--warn); --ps:dashed; position:relative; padding:14px 0 0 22px; font-size:13px; color:var(--muted); }
+.progress .pause.owner, .progress .pause.ended { --pc:var(--err); --ps:solid; }
+.progress .pause::before { content:""; position:absolute; left:-1px; top:-1px; width:16px; height:23px; border:0 var(--ps) var(--pc); border-left-width:2px; border-bottom-width:2px; }
+.progress .pause.right { padding:14px 22px 0 0; text-align:right; }
+.progress .pause.right::before { left:auto; right:-1px; border-left-width:0; border-right-width:2px; }
+.progress .pause b { color:var(--pc); }
 .flash { padding:8px 12px; border-radius:6px; margin:8px 0; white-space:pre-wrap; }
 .flash.ok { background:var(--okbg); color:var(--ok); }
 .flash.err { background:var(--errbg); color:var(--err); }

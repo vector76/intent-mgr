@@ -135,6 +135,7 @@ type page struct {
 	BlockedCount    int          // the inbox's Blocked or waiting section: deadlocks, blocked and stuck waiting items
 	CommitCount     int          // the inbox's Waiting to be committed section: done items and commit tasks listed
 	Item            *uiItem
+	Progress        *Progress // the item page's progress line (progress.go, R-SP29); nil on every other page
 	ItemQuestions   []Question
 	ItemDecisions   []Decision
 	ItemNotes       []Note
@@ -631,6 +632,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		}
 		ui := mkItem(it)
 		p.Item, p.Title = &ui, it.ID+": "+it.Title
+		p.Progress = h.progressOf(&ui)
 		for _, q := range h.st.Questions {
 			if q.Item == it.ID {
 				p.ItemQuestions = append(p.ItemQuestions, *q)
