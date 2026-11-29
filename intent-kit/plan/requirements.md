@@ -335,5 +335,8 @@ what workers send up, built without stopping for the owner's questions.
   side. The pace shown beside each window's used share is the green zone's allowed pace
   (`allowed_pace` in the dashboard's report), not the linear expected pace. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
   I-7EDS, I-YF83, I-HZW0, I-8P4A, I-G4X0, I-N2VA, I-3MAM)
-  *Status: partly built: the hover text is in lines (W-NTSD), but it shows the expected
-  pace, not the allowed pace.*
+  *Status: built by W-XVV5 (audit AU-6), not yet committed. The hover shows each window's
+  used share beside its allowed pace, falling back to the expected pace (labelled so) for
+  a dashboard that doesn't report one, and while throttled the dashboard's time to slack
+  release. Only the session and weekly windows are shown; the dashboard's fable_weekly
+  window isn't read.*
