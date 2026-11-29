@@ -219,8 +219,8 @@ func TestArchiveChangesNothingElse(t *testing.T) {
 	mustHave(t, "item page", rec.Body.String(), "All built.", "Chose JSON.", "run-1", "reported done",
 		`<span class="st archived">archived</span>`, "/ui/items/W-DONE/unarchive")
 	rec = httptest.NewRecorder()
-	h.uiPage("digest")(rec, httptest.NewRequest("GET", "/digest", nil))
-	mustHave(t, "digest page", rec.Body.String(), "Chose JSON.")
+	h.uiPage("home")(rec, httptest.NewRequest("GET", "/", nil))
+	mustHave(t, "inbox's Decided for you", rec.Body.String(), `id="sec-decided"`, "Chose JSON.")
 }
 
 func mustJSON(t *testing.T, v any) string {

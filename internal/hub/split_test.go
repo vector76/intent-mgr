@@ -59,7 +59,7 @@ func TestSplitLayout(t *testing.T) {
 	// page's own content there.
 	for path, want := range map[string]string{
 		"/":            "<h1>Inbox</h1>",
-		"/digest":      "Decided on your behalf",
+		"/digest":      "<h1>Inbox</h1>", // Decided for you is a section of the inbox now (R-ZYGD)
 		"/projects":    "Add a project",
 		"/items/" + id: id + ":",
 		"/chat/notes":  "<h1>Inbox</h1>",
@@ -74,8 +74,11 @@ func TestSplitLayout(t *testing.T) {
 		if !strings.Contains(left, `id="chatform"`) || !strings.Contains(left, `id="chatview"`) || !strings.Contains(left, "Steward of ") {
 			t.Errorf("%s: no steward chat on the left:\n%s", path, left)
 		}
-		if !strings.Contains(right, `<nav class="tabs" id="tabs"`) || !strings.Contains(right, `href="/digest"`) || !strings.Contains(right, `href="/projects"`) {
+		if !strings.Contains(right, `<nav class="tabs" id="tabs"`) || !strings.Contains(right, `href="/"`) || !strings.Contains(right, `href="/projects"`) {
 			t.Errorf("%s: no tabs over the right half", path)
+		}
+		if strings.Contains(right, "Decided for you</a>") || strings.Contains(right, `href="/digest"`) {
+			t.Errorf("%s: Decided for you is still a tab", path)
 		}
 		if !strings.Contains(right, want) {
 			t.Errorf("%s: the right half lacks %q", path, want)
@@ -95,7 +98,7 @@ func TestSplitLayout(t *testing.T) {
 		}
 	}
 	// The tab of the page shown is marked; on /chat/... it is Inbox & work.
-	for path, on := range map[string]string{"/": `href="/" class="on"`, "/digest": `href="/digest" class="on"`, "/projects": `href="/projects" class="on"`, "/chat/notes": `href="/" class="on"`} {
+	for path, on := range map[string]string{"/": `href="/" class="on"`, "/digest": `href="/" class="on"`, "/projects": `href="/projects" class="on"`, "/chat/notes": `href="/" class="on"`} {
 		if _, page := th.pageWith(path, nil); !strings.Contains(rightOf(t, page), on) {
 			t.Errorf("%s: the tab isn't marked (%s)", path, on)
 		}

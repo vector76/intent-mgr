@@ -73,7 +73,7 @@
 {{if .ItemDecisions}}<h2>Decisions made on your behalf</h2>
 {{range .ItemDecisions}}<div class="card" data-part="d-{{.ID}}"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="md">{{md .Text}}</div>
 {{if .OwnerText}}<div class="text"><b>You said instead</b> ({{.IntentID}}): {{.OwnerText}}</div>{{end}}
-{{if eq .Status "unconfirmed"}}<a href="/digest">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
+{{if eq .Status "unconfirmed"}}<a href="/#sec-decided">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
 
 {{if .ItemNotes}}<h2>Notes</h2>{{range .ItemNotes}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><div class="md">{{md .Text}}</div></div>{{end}}{{end}}
 {{if .ItemFollowups}}<h2>Proposed follow-ups</h2>{{range .ItemFollowups}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}{{if .Status}} · {{.Status}}{{end}}</div><b>{{.Title}}</b><div class="md">{{md .Body}}</div></div>{{end}}{{end}}

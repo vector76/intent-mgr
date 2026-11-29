@@ -26,7 +26,7 @@
   if (s > 0 && s < 100) document.documentElement.style.setProperty("--split", s + "%");
   // Which half a narrow window shows (R-3B5K): "left" (the steward) or "right" (the other pages),
   // kept for this browser tab with the address it was chosen at (sessionStorage "imgr-pane" =
-  // "left /digest", say), so a reload shows the same half. At any other address (a tab opened from
+  // "left /projects", say), so a reload shows the same half. At any other address (a tab opened from
   // this one, which may inherit its sessionStorage, or one not chosen yet), it is the steward on
   // Inbox & work and on a chat's address, and the page the address names otherwise.
   var p = null, l = location.pathname, here = l + location.search;
@@ -98,6 +98,10 @@ th { color:var(--muted); font-weight:500; font-size:13px; }
 .log .k-refused, .log .k-error { color:var(--err); }
 .flash.notice { background:var(--card); border:1px solid var(--accent); color:var(--fg); }
 details summary { cursor:pointer; color:var(--muted); }
+/* The inbox's sections (R-ZYGD): each header is its summary, with the count, and folds the section. */
+details.sec { margin:6px 0 18px; }
+details.sec > summary { color:var(--fg); }
+details.sec > summary > h2 { display:inline; font-size:16px; margin:0; }
 /* A long text shortened at first, with "Show all" to expand it in place (R-8T7F, expand.go). */
 .expand { margin:6px 0; }
 .expand > .md { margin:0 0 4px; }
@@ -231,7 +235,6 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 
 {{define "tabs"}}<a href="/chat" class="tab-steward" data-pane="left">Steward</a>
 <a href="/" class="{{if eq .Active "home"}}on{{end}}">Inbox &amp; work</a>
-<a href="/digest" class="{{if eq .Active "digest"}}on{{end}}">Decided for you{{if .DigestCount}} ({{.DigestCount}}){{end}}</a>
 <a href="/projects" class="{{if or (eq .Active "projects") (eq .Active "storage")}}on{{end}}">Projects &amp; settings</a>{{end}}
 
 {{define "bottom"}}
@@ -464,6 +467,43 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 })();
 </script>
 <script>
+// The inbox's sections (R-ZYGD): each starts open, and the ones the owner collapses are kept in
+// this browser (localStorage "imgr-inbox-closed" = their names, space-separated), so they stay
+// collapsed across reloads, live updates (morph leaves a details' open alone, and this puts it
+// back in step after each refresh) and new items arriving; only the count in the header changes.
+// Only the owner's own click on a header changes what is kept.
+(function () {
+  var KEY = "imgr-inbox-closed";
+  function closed() {
+    var v = "";
+    try { v = localStorage.getItem(KEY) || ""; } catch (e) {}
+    var m = {};
+    v.split(" ").forEach(function (k) { if (k) m[k] = true; });
+    return m;
+  }
+  function sync() {
+    var c = closed(), ss = document.querySelectorAll("details.sec[data-sec]");
+    for (var i = 0; i < ss.length; i++) {
+      var want = !c[ss[i].getAttribute("data-sec")];
+      if (ss[i].open !== want) ss[i].open = want;
+    }
+  }
+  document.addEventListener("click", function (e) {
+    var s = e.target && e.target.closest ? e.target.closest("details.sec[data-sec] > summary") : null;
+    if (!s || e.defaultPrevented) return;
+    var d = s.parentNode, k = d.getAttribute("data-sec"), c = closed();
+    if (d.open) c[k] = true; else delete c[k]; // the click is about to fold or unfold it
+    try {
+      var v = Object.keys(c).join(" ");
+      if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY);
+    } catch (x) {}
+  });
+  window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) sync(); });
+  window.imgrSyncSections = sync;
+  sync();
+})();
+</script>
+<script>
 // The two halves (R-3B5K). The address names the right half's page: following a link to one of
 // those pages, from either half or the header, or sending one of its forms, fetches that page and
 // swaps in only its right half (#tabs and #main), with the address pushed so reload and the back
@@ -508,6 +548,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   function sync() {
     if (window.imgrSyncArchived) window.imgrSyncArchived();
     if (window.imgrSyncExpanded) window.imgrSyncExpanded();
+    if (window.imgrSyncSections) window.imgrSyncSections();
   }
 
   // The left half.

@@ -147,8 +147,8 @@ async function timings(tab, n = 7) {
   for (let i = 0; i < n; i++) {
     loads.push(await tab.go(BASE + "/projects"));
     const t0 = performance.now();
-    await tab.eval(`document.querySelector('#tabs a[href="/digest"]').click()`);
-    if (await tab.until(`document.querySelector("#main h1") && document.querySelector("#main h1").textContent.indexOf("Decided") === 0`, 5000) < 0) clicks.push(5000);
+    await tab.eval(`document.querySelector('#tabs a[href="/"]').click()`);
+    if (await tab.until(`document.querySelector("#main h1") && document.querySelector("#main h1").textContent.indexOf("Inbox") === 0`, 5000) < 0) clicks.push(5000);
     else clicks.push(performance.now() - t0);
   }
   return {load: median(loads), click: median(clicks)};

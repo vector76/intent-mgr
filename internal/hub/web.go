@@ -123,7 +123,9 @@ type page struct {
 	EndedUnarchived int                // ended items and global audits not yet archived: what "Archive all ended" would take (R-QQZ1)
 	ArchivedCount   int                // archived items and global audits, listed only when "Show archived" is ticked
 	Projects        []Project
-	Digest          []uiDecision
+	Digest          []uiDecision // decisions made on the owner's behalf: the inbox's Decided for you (R-ZYGD)
+	BlockedCount    int          // the inbox's Blocked or waiting section: deadlocks, blocked and waiting items
+	CommitCount     int          // the inbox's Waiting to be committed section: done items and commit tasks listed
 	Item            *uiItem
 	ItemQuestions   []Question
 	ItemDecisions   []Decision
@@ -146,7 +148,6 @@ type page struct {
 	StewardModel    string
 	StewardOn       bool
 	DefaultModel    string
-	DigestCount     int
 	ServeModel      string
 	MaxWorkers      int // worker runs at once now (R-Y3DA)
 	ServeMaxWorkers int // the limit imgr serve was given
@@ -174,7 +175,8 @@ type page struct {
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", h.uiPage("home"))
-	mux.HandleFunc("GET /digest", h.uiPage("digest"))
+	// Decided for you is a section of the inbox now (R-ZYGD); an old /digest link shows the inbox.
+	mux.HandleFunc("GET /digest", h.uiPage("home"))
 	mux.HandleFunc("GET /projects", h.uiPage("projects"))
 	mux.HandleFunc("GET /storage", h.uiPage("storage"))
 	mux.HandleFunc("GET /chat", h.uiPage("chat"))
@@ -406,7 +408,7 @@ func formText(r *http.Request, k string) string {
 }
 
 // The page is in two halves (R-3B5K): the steward chat on the left, always there, and on the
-// right the page the address names (Inbox & work, Decided for you, Projects & settings, a work
+// right the page the address names (Inbox & work, Projects & settings, a work
 // item or a run). Every page carries both, so a reload or a bookmark brings back the same right
 // panel; the page's script swaps only the right half when the owner follows a link in it, and
 // only the left half when the owner moves between chats (layout.html).
@@ -497,11 +499,6 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		}
 		return ui
 	}
-	for _, d := range h.st.Decisions {
-		if d.Status == "unconfirmed" {
-			p.DigestCount++
-		}
-	}
 	for _, r := range h.st.Reservations {
 		p.Reservations = append(p.Reservations, *r)
 	}
@@ -555,7 +552,11 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		h.fillBoard(p)
 		for _, d := range h.st.Decisions {
 			if d.Status == "unconfirmed" {
-				p.Digest = append(p.Digest, uiDecision{D: *d})
+				t := ""
+				if it := h.st.item(d.Item); it != nil {
+					t = it.Title
+				}
+				p.Digest = append(p.Digest, uiDecision{*d, t})
 			}
 		}
 		for _, pr := range h.st.Projects {
@@ -568,19 +569,13 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 			}
 			if len(g.Items) > 0 || g.Task != "" {
 				p.Uncommitted = append(p.Uncommitted, g)
-			}
-		}
-	case "digest":
-		p.Title = "Decided on your behalf"
-		for _, d := range h.st.Decisions {
-			if d.Status == "unconfirmed" {
-				t := ""
-				if it := h.st.item(d.Item); it != nil {
-					t = it.Title
+				p.CommitCount += len(g.Items)
+				if g.Task != "" {
+					p.CommitCount++
 				}
-				p.Digest = append(p.Digest, uiDecision{*d, t})
 			}
 		}
+		p.BlockedCount = len(p.Deadlocks) + len(p.Blocked) + len(p.Waiting) + len(p.StopWaiting) + len(p.QuotaWaiting)
 	case "projects":
 		p.Title = "Projects"
 		p.CommitBlocked = h.handCommitBlocked()

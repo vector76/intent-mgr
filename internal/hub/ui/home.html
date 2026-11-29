@@ -1,7 +1,12 @@
 {{template "top" .}}
 <h1>Inbox</h1>
-{{if not (or .Questions .Held .Proposed .Blocked .Deadlocks .Waiting .StopWaiting .QuotaWaiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
+{{/* The inbox, in collapsible sections by kind (R-ZYGD): a section with nothing in it isn't drawn.
+     Each starts open; what the owner collapses is kept in this browser (layout.html, imgr-inbox-closed). */}}
+{{if not (or .Questions .Held .Proposed .Digest .Blocked .Deadlocks .Waiting .StopWaiting .QuotaWaiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
 
+{{if .Questions}}
+<details class="sec" id="sec-questions" data-sec="questions" open>
+<summary><h2>Questions ({{len .Questions}})</h2></summary>
 {{range .Questions}}
 <div class="card ask" data-part="q-{{.Q.ID}}">
   <div class="meta">{{.Q.ID}} from {{.Q.Worker}} on <a href="/items/{{.Q.Item}}">{{.Q.Item}}</a> ({{.Title}}), {{when .Q.AskedAt}}</div>
@@ -16,7 +21,12 @@
   </form>
 </div>
 {{end}}
+</details>
+{{end}}
 
+{{if .Held}}
+<details class="sec" id="sec-held" data-sec="held" open>
+<summary><h2>Held items ({{len .Held}})</h2></summary>
 {{range .Held}}
 <div class="card held" data-part="held-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is held</div>
@@ -35,7 +45,50 @@
   </form>
 </div>
 {{end}}
+</details>
+{{end}}
 
+{{if .Proposed}}
+<details class="sec" id="sec-proposed" data-sec="proposed" open>
+<summary><h2>Proposals to approve ({{len .Proposed}})</h2></summary>
+{{range .Proposed}}
+<div class="card" data-part="proposed-{{.ID}}">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
+  <pre>{{.Checks}}</pre>
+  <form method="post" action="/ui/items/{{.ID}}/approve" class="row">
+    <input type="hidden" name="back" value="/"><button class="primary">Approve the checks</button>
+  </form>
+</div>
+{{end}}
+</details>
+{{end}}
+
+{{if .Digest}}
+<details class="sec" id="sec-decided" data-sec="decided" open>
+<summary><h2>Decided for you ({{len .Digest}})</h2></summary>
+<p class="meta">Small choices workers made without asking. Confirm them, or overturn one by saying what you want instead; your words are recorded as intent and the worker is told when it next resumes.</p>
+{{range .Digest}}
+<div class="card" data-part="d-{{.D.ID}}">
+  <div class="meta">{{.D.ID}} by {{.D.Worker}} on <a href="/items/{{.D.Item}}">{{.D.Item}}</a>{{if .Title}} ({{.Title}}){{end}}, {{when .D.At}}</div>
+  <div class="md">{{md .D.Text}}</div>
+  <form method="post" action="/ui/decisions/{{.D.ID}}/confirm" class="row">
+    <input type="hidden" name="back" value="/"><button class="primary">Confirm</button>
+  </form>
+  <details><summary>Overturn</summary>
+  <form method="post" action="/ui/decisions/{{.D.ID}}/overturn">
+    <input type="hidden" name="back" value="/">
+    <textarea name="text" placeholder="What you want instead"></textarea>
+    <div class="row"><button>Overturn {{.D.ID}}</button></div>
+  </form>
+  </details>
+</div>
+{{end}}
+</details>
+{{end}}
+
+{{if .BlockedCount}}
+<details class="sec" id="sec-blocked" data-sec="blocked" open>
+<summary><h2>Blocked or waiting ({{.BlockedCount}})</h2></summary>
 {{range .Deadlocks}}
 <div class="card held">
   <div class="meta">Deadlock</div>
@@ -71,17 +124,12 @@
   <div class="text">It waits because {{.QuotaWait}}. It starts on its own once the usage dashboard allows slack release.</div>
 </div>
 {{end}}
-
-{{range .Proposed}}
-<div class="card" data-part="proposed-{{.ID}}">
-  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
-  <pre>{{.Checks}}</pre>
-  <form method="post" action="/ui/items/{{.ID}}/approve" class="row">
-    <input type="hidden" name="back" value="/"><button class="primary">Approve the checks</button>
-  </form>
-</div>
+</details>
 {{end}}
 
+{{if .Uncommitted}}
+<details class="sec" id="sec-commit" data-sec="commit" open>
+<summary><h2>Waiting to be committed ({{.CommitCount}})</h2></summary>
 {{range .Uncommitted}}
 <div class="card" data-part="uncommitted-{{.Project}}">
   {{if .Task}}<div class="meta">Project {{.Project}}: commit task <a href="/items/{{.Task}}">{{.Task}}</a> is committing done work items together.</div>
@@ -95,8 +143,8 @@
   </form>{{end}}
 </div>
 {{end}}
-
-{{if .Digest}}<p><a href="/digest">{{len .Digest}} decision(s) made on your behalf</a> wait to be confirmed.</p>{{end}}
+</details>
+{{end}}
 
 <h2>Work items</h2>
 {{if .Board}}
