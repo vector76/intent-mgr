@@ -145,9 +145,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   tab may be fine; if too many tabs would degrade the UI, a warning to close some is
   better than poor behaviour with no visible reason. (I-5JSM) An update must never
   move focus or do anything else that could turn the owner's typing into an
-  unintended action, such as submitting a form. The owner leans toward a held-open web
-  socket with targeted, single-page-style updates instead of refreshing the page, and
-  expects the number of connections not to be a problem in practice. (I-4R2J)
+  unintended action, such as submitting a form. Updates are targeted, single-page style,
+  instead of refreshing the page, and the owner expects the number of connections not to
+  be a problem in practice (I-4R2J). They arrive over server-sent events, one stream per
+  browser (I-8S19).
   An indicator in the UI, perhaps a robot icon at the upper right, shows whether any
   Claude run is going on, and so whether the hub is safe to stop and restart. (I-HCAP)
   A stop button at the upper right, perhaps 🛑, is a toggle: while it is on, runs already

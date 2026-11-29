@@ -130,8 +130,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-SK68** (target) UI pages update live while the owner is typing: an update shows
   without waiting for the owner to finish, and leaves the text being typed, the cursor
   and attached images as they were. If the number of open tabs would degrade the UI,
-  the UI warns the owner to close some rather than degrading silently. (I-5JSM)
-  *Status: partly built (audit AU-1): the chat half keeps updating while the owner types and keeps its draft and images, but the right half waits while text is typed in it, showing "Updated. Show it", and showing the update loses what was typed there.*
+  the UI warns the owner to close some rather than degrading silently. An update changes
+  only the part of the page it is about, never replaces or moves a form the owner is
+  using, and never moves focus or submits anything. Updates arrive over server-sent
+  events, one stream per browser shared by its tabs (D-GQQK). (I-5JSM, I-4R2J, I-8S19)
+  *Status: partly built (audit AU-1): the chat half keeps updating while the owner types and keeps its draft and images, but the right half waits while text is typed in it, showing "Updated. Show it", and showing the update loses what was typed there. Updates come from polling every two seconds, not a shared server-sent-event stream.*
 - **R-G1CD** (hard) The owner's authority reaches the browser through a link the hub
   prints when it starts; opening it sets a cookie, and no password or token is typed.
   The hub writes the owner's token to no file, so an agent on the machine can't read it
