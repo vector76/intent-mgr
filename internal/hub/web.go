@@ -303,7 +303,8 @@ const ownerCookie = "imgr_owner"
 
 // ownerRefusal is what a form without the owner's cookie is told.
 const ownerRefusal = "only the owner can do that: open the hub through the link 'imgr serve' printed when it started " +
-	"(it gives this browser the owner's cookie; the link changes each time the hub starts)"
+	"(it gives this browser the owner's cookie; the link changes each time the hub starts), " +
+	"or, in tray mode, through the tray's Open Intent Manager"
 
 // uiOwner checks that a form comes from the owner's browser: the UI's forms run in the hub
 // without the API's token check, and an agent on this machine can post them too (R-T91M,
@@ -320,7 +321,8 @@ func (h *Hub) isOwnerToken(tok string) bool {
 	return tok != "" && h.ownerToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(h.ownerToken)) == 1
 }
 
-// ownerLink takes the startup link's key: a GET with ?key= the owner's token sets the
+// ownerLink takes the startup link's key: a GET with ?key= the owner's token (or a one-time
+// sign-in key from the tray, signin.go) sets the
 // owner's cookie, HttpOnly and SameSite=Strict, and redirects to the same page without the
 // key, so it leaves the address bar and the history. A wrong or old key sets nothing.
 func (h *Hub) ownerLink(next http.Handler) http.Handler {
@@ -332,11 +334,13 @@ func (h *Hub) ownerLink(next http.Handler) http.Handler {
 		}
 		key := q.Get("key")
 		q.Del("key")
-		if h.isOwnerToken(key) {
-			http.SetCookie(w, &http.Cookie{Name: ownerCookie, Value: key, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		// The key is the owner's token (the startup link) or a one-time sign-in key from the
+		// tray (signin.go, D-T2VB); either way the cookie carries the owner's token.
+		if h.isOwnerToken(key) || h.takeSignInKey(key) {
+			http.SetCookie(w, &http.Cookie{Name: ownerCookie, Value: h.ownerToken, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		} else {
-			q.Set("err", "that link isn't from this start of the hub, so it gives no owner authority: "+
-				"use the link 'imgr serve' printed when it last started")
+			q.Set("err", "that link isn't from this start of the hub, or was already used, so it gives no owner authority: "+
+				"use the link 'imgr serve' printed when it last started, or the tray's Open Intent Manager")
 		}
 		to := r.URL.Path
 		if !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.Contains(to, `\`) {

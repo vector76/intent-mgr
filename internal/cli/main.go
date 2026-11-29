@@ -139,6 +139,7 @@ func TopHelp(role string) string {
 	}
 	if role == "owner" {
 		fmt.Fprintf(&b, "  %-17s %s\n", "serve", "Run the hub (imgr serve --help for its options).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "tray", "Run the hub in the Windows notification area, with no console (imgr tray --help).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "entry", "Add entries to the project's intent-kit and commit its documents, locally: no hub needed (imgr entry --help).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "kit", "Check, render and tend the project's intent-kit setup, locally: no hub needed (imgr kit --help).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "capture-session", "Copy session transcripts into the private record, locally: no hub needed (imgr capture-session --help).")

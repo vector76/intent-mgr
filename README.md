@@ -86,6 +86,36 @@ owner commands take the token from `--token TOKEN` or `IMGR_OWNER_TOKEN`, copied
 startup output; workers and the steward get their own tokens from the hub. Put `bin/` on the
 PATH: workers get the hub's own binary on theirs.
 
+### Tray mode (Windows)
+
+`imgr tray` runs the same hub, with the same options as `imgr serve`, as an icon in the
+notification area, with no window or console (R-53W3). Build the tray build with
+`-H=windowsgui`, which starts with no console, and start it from a shortcut or Explorer:
+
+```
+go build -ldflags=-H=windowsgui -o bin/imgr-tray.exe ./cmd/imgr
+bin/imgr-tray.exe tray                   # a shortcut's target; nothing adds it to start at sign-in
+```
+
+The console build's `imgr tray` works too, but leaves its terminal waiting until the hub quits.
+`imgr serve` in a console stays as it is.
+
+- **Open Intent Manager** opens the UI in the default browser, signed in as the owner. Each
+  click makes a new sign-in key that works once and expires within seconds (D-T2VB); the
+  owner's token is not in the URL, not shown and not put on the clipboard. Tray mode prints no
+  token for owner commands: the owner works in the browser.
+- **Status** shows what `imgr status` says, and what waits for the owner.
+- **Quit** stops the hub; while runs are going it first says which, and can be cancelled.
+- Hovering the icon says how many workers run, on which items, and whether something waits for
+  the owner. A popup says when an item is held or parked or a question arrives; clicking it
+  opens that item's page (Inbox & work when several came together), signed in the same way.
+- The icon is a square of three green layers; each layer's colour can be set on its own, for
+  the status they are to show once that is settled (I-HSJ5).
+- The programs the hub starts (claude for workers and the steward, git, and whatever a run
+  starts) open no console windows: the hub holds a console with no window, which they share.
+- The hub's output and errors go to `hub.log` in the data folder (moved to `hub.log.1` past
+  5 MB when the hub starts); an error that stops it from starting is shown in a popup.
+
 ```
 imgr add-project PATH --name NAME
 imgr chat --project NAME "what you want"     # the steward proposes work items; only it creates them

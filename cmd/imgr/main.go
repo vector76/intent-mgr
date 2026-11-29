@@ -18,6 +18,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		os.Exit(hub.ServeMain(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "tray" {
+		// the hub in the Windows notification area, with no console (R-53W3)
+		os.Exit(hub.TrayMain(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "entry" {
 		// local: the kit's entries and document commits, with no hub (R-PJP0)
 		if cli.AsWorker() && !cli.EntryAllowedInRun(os.Args[2:]) {
