@@ -287,15 +287,17 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/items/{id}/stop", Positional: "ITEM", IDParam: true,
 		Notes: "An item that is still proposed (its checks not yet approved) is dropped instead: it ends as\n" +
 			"dropped, and no worker ever starts for it."},
-	{Name: "archive", Role: "owner", Summary: "Archive ended work items, so the lists leave them out.",
-		Method: "POST", Path: "/v1/archive", Positional: "[ITEM...]", ListField: "items",
-		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped, failed or dropped)"}},
+	{Name: "archive", Role: "owner", Summary: "Archive ended work items or global audits, so the lists leave them out.",
+		Method: "POST", Path: "/v1/archive", Positional: "[ITEM|AUDIT...]", ListField: "items",
+		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped, failed or dropped) and every ended global audit"}},
 		Notes: "Only an item that has ended can be archived. Nothing else about it changes: its report, history,\n" +
 			"runs and decisions stay, and 'imgr show ITEM' still shows it. 'imgr items --archived' lists archived\n" +
 			"items; 'imgr unarchive ITEM' lists one again. Archived items are still deleted from the hub when the\n" +
-			"retention time after they ended has passed (imgr settings --retain-days)."},
-	{Name: "unarchive", Role: "owner", Summary: "Unarchive a work item, so the lists show it again.",
-		Method: "POST", Path: "/v1/items/{id}/unarchive", Positional: "ITEM", IDParam: true},
+			"retention time after they ended has passed (imgr settings --retain-days).\n" +
+			"A global audit (AU-n) that has ended is archived the same way, shown on Inbox & work only with\n" +
+			"\"Show archived\", and listed again with 'imgr unarchive AU-n'. An item's own audit goes with its item."},
+	{Name: "unarchive", Role: "owner", Summary: "Unarchive a work item or global audit, so the lists show it again.",
+		Method: "POST", Path: "/v1/items/{id}/unarchive", Positional: "ITEM|AUDIT", IDParam: true},
 	{Name: "status", Role: "owner,steward", Summary: "Show whether any Claude run is going on, which, and whether the hub is safe to restart.",
 		Method: "GET", Path: "/v1/status",
 		Notes: "Counts every live claude process the hub started: workers' runs and the steward's turns.\n" +

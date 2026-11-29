@@ -237,20 +237,20 @@ var Routes = []Route{
 	{"POST", "/v1/items/{id}/model", "Change the model a work item's runs use, from the next run on.", "owner",
 		[]Field{f("model", "string", "the model; 'default' for the hub's", true)},
 		func(h *Hub, c *call) (string, error) { return h.SetItemModel(c.id, c.str("model")) }},
-	{"POST", "/v1/archive", "Archive ended work items, so the lists leave them out; nothing else about them changes.", "owner",
-		[]Field{f("items", "array", "the ended work items to archive", false),
-			f("all_ended", "boolean", "archive every ended work item instead", false)},
+	{"POST", "/v1/archive", "Archive ended work items or global audits (AU-n), so the lists leave them out; nothing else about them changes.", "owner",
+		[]Field{f("items", "array", "the ended work items or global audits to archive", false),
+			f("all_ended", "boolean", "archive every ended work item and global audit instead", false)},
 		func(h *Hub, c *call) (string, error) {
 			items := c.list("items")
 			switch {
 			case c.flag("all_ended") && len(items) > 0:
-				return "", refuse(400, "name work items or ask for all ended ones, not both")
+				return "", refuse(400, "name work items or global audits, or ask for all ended ones, not both")
 			case c.flag("all_ended"):
 				return h.ArchiveAllEnded()
 			}
 			return h.Archive(items)
 		}},
-	{"POST", "/v1/items/{id}/unarchive", "Unarchive a work item, so the lists show it again.", "owner", nil,
+	{"POST", "/v1/items/{id}/unarchive", "Unarchive a work item or global audit (AU-n), so the lists show it again.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.Unarchive(c.id) }},
 	{"POST", "/v1/items/{id}/stop", "Stop a work item for good.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.StopItem(c.id) }},

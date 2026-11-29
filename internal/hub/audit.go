@@ -103,7 +103,7 @@ func (h *Hub) auditDue(it *Item) bool {
 // Callers hold h.mu.
 func (h *Hub) sendAudit(r *Run, it *Item, w *Worker) {
 	r.Outcome, r.Detail = "done, audit next", oneLine(it.Report, 200)
-	a := &Audit{ID: h.st.next("AU"), Project: it.Project, Item: it.ID, State: AuQueued}
+	a := &Audit{ID: h.st.next("AU"), Project: it.Project, Item: it.ID, State: AuQueued, CreatedAt: now()}
 	h.st.Audits = append(h.st.Audits, a)
 	it.Audit, it.AuditDue = a.ID, true
 	it.Status = StReady
@@ -117,7 +117,7 @@ func (h *Hub) launchItemAudit(it *Item) error {
 	a := h.st.audit(it.Audit)
 	if a == nil {
 		// Its record is gone (it can't be, short of a hand-edited state): audit afresh.
-		a = &Audit{ID: h.st.next("AU"), Project: it.Project, Item: it.ID, State: AuQueued}
+		a = &Audit{ID: h.st.next("AU"), Project: it.Project, Item: it.ID, State: AuQueued, CreatedAt: now()}
 		h.st.Audits = append(h.st.Audits, a)
 		it.Audit = a.ID
 	}
@@ -173,7 +173,7 @@ func (h *Hub) StartAudit(project string) (string, error) {
 	if a := h.globalAuditOf(p.ID); a != nil {
 		return "", refuse(409, "audit %s of %s is still %s (%s); wait for it to end", a.ID, p.Name, a.State, a.Run)
 	}
-	a := &Audit{ID: h.st.next("AU"), Project: p.ID, State: AuQueued}
+	a := &Audit{ID: h.st.next("AU"), Project: p.ID, State: AuQueued, CreatedAt: now()}
 	h.st.Audits = append(h.st.Audits, a)
 	if h.stopped() { // it waits, queued, until the owner turns the stop off (stop.go, R-99RZ)
 		h.st.log("", fmt.Sprintf("the owner asked for global audit %s of project %s; it waits: %s", a.ID, p.Name, stopWaitReason))

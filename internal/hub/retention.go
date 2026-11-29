@@ -170,6 +170,7 @@ func onOff(b bool) string {
 // with everything the hub kept about them: workers, runs and their logs, questions,
 // decisions, notes, follow-ups and history. Items with unconfirmed decisions are kept, and
 // so are done items still waiting to be committed (commit.go): the commit task needs them.
+// It returns how many items and global audits it deleted.
 func (h *Hub) purgeEnded(at time.Time) int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -184,13 +185,40 @@ func (h *Hub) purgeEnded(at time.Time) int {
 		}
 		keep = append(keep, it)
 	}
-	if len(gone) == 0 {
+	// Ended global audits go on the same schedule (R-HGS2), with their runs and logs. The
+	// follow-ups their findings raised stay: they are the steward's now, not the audit's.
+	n := len(gone)
+	h.st.Audits = filter(h.st.Audits, func(a *Audit) bool {
+		ended, err := time.Parse(time.RFC3339, a.EndedAt)
+		if a.Item != "" || !a.ended() || err != nil || !ended.Before(cutoff) {
+			return true
+		}
+		h.dropGlobalAuditRuns(a)
+		n++
+		return false
+	})
+	if n == 0 {
 		return 0
 	}
-	h.st.Items = keep
-	h.dropItems(gone)
+	if len(gone) > 0 {
+		h.st.Items = keep
+		h.dropItems(gone)
+	}
 	h.changed()
-	return len(gone)
+	return n
+}
+
+// dropGlobalAuditRuns deletes a global audit's runs and their logs. Callers hold h.mu.
+func (h *Hub) dropGlobalAuditRuns(a *Audit) {
+	h.st.Runs = filter(h.st.Runs, func(r *Run) bool {
+		if r.Kind == "audit" && r.Item == "" && r.Worker == a.ID && h.procs[r.ID] == nil {
+			if r.Log != "" {
+				_ = os.Remove(dataPath(h.cfg.Dir, "runs", r.Log))
+			}
+			return false
+		}
+		return true
+	})
 }
 
 // dropItems deletes everything the hub keeps about the items in gone, which are already out

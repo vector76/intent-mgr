@@ -252,7 +252,15 @@ type Audit struct {
 	Findings                                        []*AuditFinding `json:",omitempty"`
 	// FixReport is what the item's worker reported after its fix turn.
 	FixReport string `json:",omitempty"`
+	// CreatedAt is when it was asked for, so Inbox & work lists it among the work items
+	// (R-HGS2); ArchivedAt is when the owner archived an ended global audit (archive.go),
+	// empty when it isn't archived. An item's audit is listed and archived with its item.
+	CreatedAt  string `json:",omitempty"`
+	ArchivedAt string `json:",omitempty"`
 }
+
+// ended says whether the audit's run is over, however it ended.
+func (a *Audit) ended() bool { return a.State != AuQueued && a.State != AuRunning }
 
 // AuditFinding is one finding: about the item (fixed in the item, before its commit) or about
 // the project (a follow-up for the steward, Followup).

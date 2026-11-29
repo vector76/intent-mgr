@@ -46,8 +46,40 @@ type uiQuestion struct {
 	Title string
 }
 
+// boardRow is one row of Inbox & work's list: a work item, or a global audit (R-HGS2). Every
+// run the hub starts shows in it but the stewards' turns: a worker's runs, its review, commit
+// and fix turns and its item's audit on the item's row, a commit task as an item of its own,
+// and a global audit on a row of its own.
+type boardRow struct {
+	Item  *uiItem
+	Audit *uiAudit
+}
+
+// uiAudit is a global audit on Inbox & work.
+type uiAudit struct {
+	*Audit                 // a snapshot (Audit.snapshot)
+	ProjectName     string // its project's name
+	ProjectFindings int    // its findings about the project, each a follow-up for the steward
+	StopWait        string // why it waits to start, while the hub is stopped (stop.go)
+}
+
+// StateClass is the status badge's style for the audit's state.
+func (a uiAudit) StateClass() string {
+	switch a.State {
+	case AuQueued:
+		return "waiting"
+	case AuFailed, AuInterrupted:
+		return "failed"
+	}
+	return a.State
+}
+
+// IsEnded says whether its run is over: it can be archived.
+func (a uiAudit) IsEnded() bool { return a.ended() }
+
 type uiItem struct {
 	Item
+	AuditGoing  *Audit // the item's audit, while it is queued or running: its row says so (R-HGS2)
 	ProjectName string
 	Unconfirmed int
 	WaitsFor    []WaitView    // the files it waits for, with who holds each (wait.go)
@@ -84,9 +116,10 @@ type page struct {
 	Waiting         []uiItem // waiting to start: their expected files overlap other work (expect.go)
 	Deadlocks       []string // cycles of waits, named (wait.go)
 	Items           []uiItem
+	Board           []boardRow         // Inbox & work's list: the work items and global audits, newest first (R-HGS2)
 	Uncommitted     []uncommittedGroup // per project: done items waiting to be committed by hand (commit.go)
-	EndedUnarchived int                // ended items not yet archived: what "Archive all ended" would take (R-QQZ1)
-	ArchivedCount   int                // archived items, listed only when "Show archived" is ticked
+	EndedUnarchived int                // ended items and global audits not yet archived: what "Archive all ended" would take (R-QQZ1)
+	ArchivedCount   int                // archived items and global audits, listed only when "Show archived" is ticked
 	Projects        []Project
 	Digest          []uiDecision
 	Item            *uiItem
@@ -220,6 +253,8 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/items/{id}/stop", func(r *http.Request) (string, error) { return h.StopItem(r.PathValue("id")) })
 	post("/ui/items/{id}/archive", func(r *http.Request) (string, error) { return h.Archive([]string{r.PathValue("id")}) })
 	post("/ui/items/{id}/unarchive", func(r *http.Request) (string, error) { return h.Unarchive(r.PathValue("id")) })
+	post("/ui/audits/{id}/archive", func(r *http.Request) (string, error) { return h.Archive([]string{r.PathValue("id")}) })
+	post("/ui/audits/{id}/unarchive", func(r *http.Request) (string, error) { return h.Unarchive(r.PathValue("id")) })
 	post("/ui/archive-ended", func(r *http.Request) (string, error) { return h.ArchiveAllEnded() })
 	post("/ui/items/{id}/model", func(r *http.Request) (string, error) {
 		return h.SetItemModel(r.PathValue("id"), r.FormValue("model"))
@@ -452,6 +487,9 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		if pr := h.st.project(it.Project); pr != nil {
 			ui.ProjectName = pr.Name
 		}
+		if a := h.st.audit(it.Audit); a != nil && !a.ended() && !it.Ended() {
+			ui.AuditGoing = a.snapshot()
+		}
 		return ui
 	}
 	for _, d := range h.st.Decisions {
@@ -509,6 +547,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 				p.EndedUnarchived++
 			}
 		}
+		h.fillBoard(p)
 		for _, d := range h.st.Decisions {
 			if d.Status == "unconfirmed" {
 				p.Digest = append(p.Digest, uiDecision{D: *d})
@@ -611,6 +650,55 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		p.RunLines = readRunLog(dataPath(h.cfg.Dir, "runs", rc.Log))
 	}
 	return p, true
+}
+
+// fillBoard makes Inbox & work's list from p.Items (newest first) and the global audits, each
+// audit placed by when it was asked for (R-HGS2). The order of the items is left as it is.
+// Callers hold h.mu.
+func (h *Hub) fillBoard(p *page) {
+	var audits []*uiAudit
+	for i := len(h.st.Audits) - 1; i >= 0; i-- {
+		a := h.st.Audits[i]
+		if a.Item != "" {
+			continue // an item's audit shows on its item's row
+		}
+		ua := &uiAudit{Audit: a.snapshot()}
+		if pr := h.st.project(a.Project); pr != nil {
+			ua.ProjectName = pr.Name
+		} else {
+			ua.ProjectName = a.Project
+		}
+		_, ua.ProjectFindings = a.counts()
+		if a.State == AuQueued && h.stopped() {
+			ua.StopWait = stopWaitReason
+		}
+		switch {
+		case a.ArchivedAt != "":
+			p.ArchivedCount++
+		case a.ended():
+			p.EndedUnarchived++
+		}
+		audits = append(audits, ua)
+	}
+	at := func(a *Audit) string {
+		for _, t := range []string{a.CreatedAt, a.StartedAt, a.EndedAt} {
+			if t != "" {
+				return t
+			}
+		}
+		return ""
+	}
+	j := 0
+	for i := range p.Items {
+		for j < len(audits) && at(audits[j].Audit) >= p.Items[i].CreatedAt {
+			p.Board = append(p.Board, boardRow{Audit: audits[j]})
+			j++
+		}
+		p.Board = append(p.Board, boardRow{Item: &p.Items[i]})
+	}
+	for ; j < len(audits); j++ {
+		p.Board = append(p.Board, boardRow{Audit: audits[j]})
+	}
 }
 
 // fillChat fills the left half: the steward chat sel names (see chatCookie), or the first
