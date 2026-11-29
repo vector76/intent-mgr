@@ -252,7 +252,8 @@ what workers send up, built without stopping for the owner's questions.
   inspects that changes or deletes a committed intent entry, or adds one that didn't come
   from capture, is refused or held for the owner, and the kit's check flags any committed
   entry that differs from its first commit. This catches accidents, not an agent set on
-  getting round it. (I-F3WJ)
+  getting round it. (I-F3WJ) That includes a worker's commit that adds an entry the hub
+  didn't write. (I-QG29)
   *Status: partly built (audit AU-1): the steward records decisions with `imgr decide`; never editing an intent entry rests on the steward's instructions alone.*
 - **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
   decisions made from it land in one commit, not one for the entry and another for the
