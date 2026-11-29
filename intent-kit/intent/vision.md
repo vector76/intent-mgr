@@ -119,6 +119,14 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   `CLAUDE.local.md` or other guidance is added. (I-TXT9, I-60Y1)
   Both layouts are supported, and the kit's own rules are written for the layout they're
   in, so following them never breaks either one's rules. (I-CB32)
+- The kit's tools are to become part of Intent Manager instead of Python scripts in each
+  project, so the kit no longer needs Python. The record's format stays as it is. The
+  standalone intent-kit, usable without Intent Manager, may diverge and become
+  incompatible; no parity is kept, since it is a halfway step toward what Intent Manager
+  embodies and may become obsolete. A kit project then needs Intent Manager installed
+  even for plain Claude Code sessions, whose hooks call it. This comes after the three
+  separate-kit steps are done; the work isn't planned until then, since those steps may
+  change it. (I-GWQ9)
 - Work items live on a server, not as data in the project's git repository, because git
   isn't built to coordinate that way, especially across machines. (I-4NF9)
 
