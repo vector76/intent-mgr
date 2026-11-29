@@ -440,6 +440,13 @@ what workers send up, built without stopping for the owner's questions.
   kit repository: each finished item's code commit and branch are noted there, and audits
   find an item's code through that note. (I-60Y1)
   *Status: not built.*
+- **R-09A6** (target) The kit's rules (METHOD-RULES.md, rendered by `kit.py`) know both
+  layouts and are rendered for the one the kit is in, so following them never breaks
+  either. For a separate kit they say the kit repository keeps its own history, don't
+  refer to importing into or editing the project's CLAUDE.md, and name
+  `.claude/settings.local.json` for the hooks; the integrated layout's rules are unchanged.
+  (I-CB32, I-60Y1)
+  *Status: not built.*
 - **R-K2X9** (target) With a separate kit, no guidance about the kit is added for plain
   Claude Code in the project folder: no `CLAUDE.local.md`, no edit to the project's
   `CLAUDE.md`. (I-60Y1)
