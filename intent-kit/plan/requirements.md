@@ -169,11 +169,22 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   no token, since it says only that something changed (provisional, in
   internal/hub/events.go).*
 - **R-G1CD** (hard) The owner's authority reaches the browser through a link the hub
-  prints when it starts; opening it sets a cookie, and no password or token is typed.
+  prints when it starts, or in tray mode through the tray's open item (R-53W3); opening it sets a cookie, and no password or token is typed.
   The hub writes the owner's token to no file, so an agent on the machine can't read it
   and act as the owner. Agents reading the browser's cookie store, console output or the
-  hub process are out of scope. (I-FEZJ, I-1RZ7)
+  hub process are out of scope. (I-FEZJ, I-1RZ7, I-JYAQ)
   *Status: built (audit AU-1).*
+- **R-53W3** (target) On Windows the hub has a tray mode, chosen by its own option
+  beside the console mode, which stays as it is. In tray mode the hub has no window or
+  console, and the programs it starts (workers, the steward, git, go and the like) open
+  no console windows either. The tray menu opens the UI signed in as the owner through a
+  query parameter, with no token shown and nothing put on the clipboard (D-K0H0: a
+  fresh sign-in key per click); gives no token for owner commands; and quits the hub,
+  warning first while runs are going. The icon shows whether workers are running and
+  when something waits for the owner, and a popup says when the owner is needed,
+  opening the item's page when clicked. Errors go to a log file and turn the icon to a
+  warning state. The hub is not started at sign-in. (I-JYAQ)
+  *Status: not built.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
   decisions and history, a set time after it ends, unless decisions made in it still
