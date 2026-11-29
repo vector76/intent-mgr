@@ -90,9 +90,20 @@ func TestTempVariables(t *testing.T) {
 	for cmd, want := range map[string]Decision{
 		"cat > \"$TEMP/q1-restate.txt\" <<'EOF'\nTwo things to decide.\nEOF":                                  Allowed,
 		`T=$(mktemp -d) && cp notes.py "$T/" && mkdir "$T/data" && printf '%s\n' '{}' > "$T/data/notes.json"`: Allowed,
-		`printf x > "$OTHER/notes.json"`: Denied,
-		`rm -rf "$TEMP"`:                 Denied,
-		`rm -rf "$TEMP/build"`:           Allowed,
+		// a folder from an earlier command, with the file's name written out: the name is
+		// judged (W-N438); the command's own unresolved variables, or no name, stay denied
+		`printf x > "$OTHER/notes.json"`:             Allowed,
+		`printf x > "$OTHER/.git/config"`:            Denied,
+		`printf x > "$OTHER/.bashrc"`:                Denied,
+		`printf x > "$OTHER"`:                        Denied,
+		`printf x > "$OTHER/$F"`:                     Denied,
+		`printf x > "$OTHER/../notes.json"`:          Denied,
+		`printf x > "$TMPDIR/notes.json"`:            Denied,
+		`OTHER=$(x); printf x > "$OTHER/notes.json"`: Denied,
+		`read OTHER; printf x > "$OTHER/notes.json"`: Denied,
+		`ssh h 'printf x > "$OTHER/notes.json"'`:     Denied,
+		`rm -rf "$TEMP"`:                             Denied,
+		`rm -rf "$TEMP/build"`:                       Allowed,
 		// both blocked in a real run (W-JT8J): cygpath only respells a path
 		`cd /c/p; T=$(cygpath -m /tmp); rm -rf "$T"/imgrhome "$T"/imgrtest.exe "$T"/t-*.html; git status --short`:                                            Allowed,
 		"cat > \"$(cygpath -m /tmp)/report.txt\" <<'EOF'\nLight/dark switch added.\nEOF\nimgr report --status done --file \"$(cygpath -m /tmp)/report.txt\"": Allowed,
@@ -107,11 +118,26 @@ func TestTempVariables(t *testing.T) {
 		`T=/tmp; while true; do rm -rf "$T"/a; T=/; done`:       Denied,
 		`T=/tmp; if x; then T=/; fi; rm -rf "$T"`:               Denied,
 		`T=/tmp; for x in 1 2; do rm -rf "$T"/a; read T; done`:  Denied,
-		`cd "$D"; T=/tmp; rm -rf "$T"/a`:                        Denied,
-		`for x in 1; do T=/tmp; done; rm -rf "$T"/a`:            Denied,
-		`T=/tmp; { T=/; }; rm -rf "$T"`:                         Denied,
-		`T=/tmp; f() { T=/; }; f; rm -rf "$T"`:                  Denied,
-		`T=/tmp; (T=/); rm -rf "$T"/a`:                          Denied,
+		// a cd anywhere changes only PWD and OLDPWD (W-N438: workers cd "$S" all the time)
+		`cd "$D"; T=/tmp; rm -rf "$T"/a`:   Allowed,
+		`cd "$(x)"; T=/tmp; rm -rf "$T"/a`: Denied,
+		`cd "$D"; rm -rf "$T"/a`:           Denied,
+		// an assignment partway through an && chain is known for the rest of the chain
+		`cd /c/p && T=/tmp && rm -rf "$T"/a`:         Allowed,
+		`cd /c/p && T=/tmp; rm -rf "$T"/a`:           Denied,
+		`cd /c/p || T=/tmp && rm -rf "$T"/a`:         Denied,
+		`cd /c/p && T=/tmp || rm -rf "$T"/a`:         Denied,
+		`x | T=/tmp && rm -rf "$T"/a`:                Denied,
+		`for x in 1; do T=/tmp; done; rm -rf "$T"/a`: Denied,
+		`T=/tmp; { T=/; }; rm -rf "$T"`:              Denied,
+		`T=/tmp; f() { T=/; }; f; rm -rf "$T"`:       Denied,
+		// a subshell can't change its parent's variables (W-N438)
+		`T=/tmp; (T=/); rm -rf "$T"/a`:                                      Allowed,
+		`(T=/tmp); rm -rf "$T"/a`:                                           Denied,
+		`(T=/tmp; (x)); rm -rf "$T"/a`:                                      Denied,
+		`T=/tmp; (cd /; T=/x; rm -rf "$T"/a)`:                               Denied,
+		`x && T=/tmp && (y) && rm -rf "$T"/a`:                               Denied,
+		`S=/tmp/s; mkdir -p "$S"; rm -rf "$S/kt"; (cd "$S/kt" && tar xf -)`: Allowed,
 		`for p in / /digest; do curl -s http://127.0.0.1:7499$p | grep -c x; done; T=$(cygpath -m /tmp); rm -rf "$T"/imgrhome`: Allowed,
 	} {
 		if r := e.Evaluate(cmd, Posix); r.Decision != want {

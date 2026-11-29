@@ -40,6 +40,20 @@ func (c *evalCtx) heredocs(infos []*cmdInfo, depth int) Result {
 		// a written script run by a shell, sourced, or run directly
 		name := strings.ToLower(info.name)
 		var script string
+		if lang := langOf(name); lang != "" {
+			// a script written for python, node, ... and run by it: judged as that language
+			for _, w := range info.args[1:] {
+				if !strings.HasPrefix(w.val, "-") {
+					if body, ok := lookupWritten(written, w.val); ok {
+						if r := c.script(lang, body, depth); r.Decision == Denied {
+							return r
+						}
+					}
+					break
+				}
+			}
+			continue
+		}
 		if posixShells[name] || name == "source" || name == "." {
 			for _, w := range info.args[1:] {
 				if !strings.HasPrefix(w.val, "-") {
@@ -67,8 +81,10 @@ func lookupWritten(written map[string]string, path string) (string, bool) {
 		return b, true
 	}
 	clean := strings.TrimPrefix(path, "./")
+	// a target namedTarget spelled with _VAR_ for a folder from an earlier command
+	named := plainVar.ReplaceAllString(clean, "_VAR_")
 	for k, b := range written {
-		if strings.TrimPrefix(k, "./") == clean {
+		if k := strings.TrimPrefix(k, "./"); k == clean || k == named {
 			return b, true
 		}
 	}

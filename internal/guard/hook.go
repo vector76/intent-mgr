@@ -31,6 +31,7 @@ func HookMain(stdin io.Reader, stdout io.Writer) (code int) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")) // a byte-order mark, as DCG allows
 	var in struct {
 		ToolName  string `json:"tool_name"`
+		Cwd       string `json:"cwd"` // the session's working folder: the project
 		ToolInput struct {
 			Command string `json:"command"`
 		} `json:"tool_input"`
@@ -44,7 +45,7 @@ func HookMain(stdin io.Reader, stdout io.Writer) (code int) {
 	}
 	// Check first and ask the hub only about a command the guard would deny: an allowed
 	// command costs no round trip, and a hub that can't be asked still means denied.
-	v := Check(in.ToolInput.Command, in.ToolName)
+	v := CheckIn(in.ToolInput.Command, in.ToolName, in.Cwd)
 	if v.Allow {
 		return 0
 	}

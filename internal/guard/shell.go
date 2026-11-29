@@ -52,6 +52,8 @@ type segment struct {
 	redirs     []redir
 	heredocs   []heredoc
 	sep        string // the separator after it: ; && || | |& & newline ( ) or ""
+	opens      int    // subshells that open just before it: ( ( cmd
+	closes     int    // with sep ")", the subshells that end after it beyond the first: cmd ) )
 }
 
 // parsed is a command split into segments, with the bodies of substitutions that run
@@ -80,6 +82,7 @@ type posixScanner struct {
 	p       *parsed
 	seg     *segment
 	pending []pendingDoc
+	opens   int // subshells opened since the last segment
 }
 
 type pendingDoc struct {
@@ -91,12 +94,19 @@ type pendingDoc struct {
 
 func (s *posixScanner) startSeg() {
 	if s.seg == nil {
-		s.seg = &segment{start: s.i}
+		s.seg = &segment{start: s.i, opens: s.opens}
+		s.opens = 0
 	}
 }
 
 func (s *posixScanner) endSeg(sep string, at int) {
 	if s.seg == nil {
+		switch n := len(s.p.segments); {
+		case sep == "(":
+			s.opens++
+		case sep == ")" && n > 0 && s.p.segments[n-1].sep == ")":
+			s.p.segments[n-1].closes++ // ( ... ( ... ) ): one more subshell ends here
+		}
 		if n := len(s.p.segments); sep != "" && n > 0 {
 			last := &s.p.segments[n-1].sep
 			// a group piped on: ( ... ) | consumer

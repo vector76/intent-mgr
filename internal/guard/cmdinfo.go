@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"regexp"
 	"strings"
 )
 
@@ -10,14 +11,15 @@ type cmdInfo struct {
 	seg        *segment
 	cmd        string // the whole command text
 	d          Dialect
-	assigns    []word // leading NAME=value words
-	args       []word // the command word and its arguments
-	name       string // the command name: no path, no .exe/.cmd/.bat/.com
-	assignOnly bool   // nothing but assignments
-	envSplit   []word // env -S strings, run as commands
-	noCommand  bool   // a wrapper that runs nothing (command -v, sudo -e, ...)
-	viaXargs   bool   // run by xargs: its targets come from standard input
-	cwd        string // the working directory, when a static cd earlier in the command set it
+	assigns    []word            // leading NAME=value words
+	args       []word            // the command word and its arguments
+	name       string            // the command name: no path, no .exe/.cmd/.bat/.com
+	assignOnly bool              // nothing but assignments
+	envSplit   []word            // env -S strings, run as commands
+	noCommand  bool              // a wrapper that runs nothing (command -v, sudo -e, ...)
+	viaXargs   bool              // run by xargs: its targets come from standard input
+	cwd        string            // the working directory, when a static cd earlier in the command set it
+	psVars     map[string]string // PowerShell: the variables psAssign knew before this statement
 }
 
 const (
@@ -270,10 +272,16 @@ func resolve(seg *segment, d Dialect, vars map[string]string, text string) *cmdI
 			i = skipOpts(ws, i+1, spec.short, spec.long)
 		}
 	case PowerShell:
+		for k := range seg.redirs {
+			windowsTarget(&seg.redirs[k].target, d)
+		}
 		for i < len(ws) && (ws[i].val == "&" || ws[i].val == ".") {
 			i++
 		}
 	case Cmd:
+		for k := range seg.redirs {
+			windowsTarget(&seg.redirs[k].target, d)
+		}
 		for i < len(ws) {
 			v := strings.ToLower(ws[i].val)
 			if v == "@" || v == "call" {
@@ -304,6 +312,137 @@ func resolve(seg *segment, d Dialect, vars map[string]string, text string) *cmdI
 		info.name = strings.TrimLeft(info.name, "&.")
 	}
 	return info
+}
+
+var plainVar = regexp.MustCompile(`\$(?:\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9])\}|[A-Za-z_][A-Za-z0-9_]*|[0-9])`)
+
+// namedTarget rewrites a POSIX redirection target that the guard can't resolve, but whose
+// file name it can see, so the rules judge the name: "$S/out.log", out/${p}_z.txt and
+// fuzz$s.out each name a file whose name is written out, in a folder from an earlier
+// command. Only variables the command itself never mentions except to expand them count
+// (inherited reports whether it does): a variable the command assigns, reads, loops over or
+// unsets is the command's own, and if the guard couldn't resolve it, it stays unknown. The rules then still catch what is named (.git/..., .bashrc, .ssh/,
+// a root or home path written out), while a target that is wholly unknown stays dynamic and
+// denied: "$F" alone, a substitution, a glob, ~, $HOME, an expansion with an operator
+// (${x%y}), a variable as the last part ($d/$f), or a path that climbs (..). Each variable
+// is replaced by the placeholder _VAR_ (D-9H1N's tuning, W-N438).
+func namedTarget(w *word, known func(string) (bool, bool)) {
+	v := w.val
+	if !w.dynamic || strings.ContainsAny(v, "`*?[~\\\"'") || strings.Contains(v, "$(") {
+		return
+	}
+	locs := plainVar.FindAllStringIndex(v, -1)
+	if len(locs) == 0 || strings.Contains(plainVar.ReplaceAllString(v, ""), "$") {
+		return
+	}
+	lastPlain := false
+	for _, l := range locs {
+		name := strings.Trim(v[l[0]+1:l[1]], "{}")
+		ok, plain := known(name)
+		if specialVars[name] || tempVars[name] || !ok {
+			return
+		}
+		lastPlain = plain
+	}
+	tail := v[locs[len(locs)-1][1]:]
+	if strings.Contains(tail, "/") {
+		tail = tail[strings.LastIndex(tail, "/")+1:]
+	} else if lastPlain {
+		tail = "x" // the name ends in a loop variable over plain file names: it is a name
+	}
+	if strings.Trim(tail, ".") == "" {
+		return // the file's own name is (partly) unknown at its end, or it is a folder
+	}
+	for _, part := range strings.Split(v, "/") {
+		if part == ".." {
+			return
+		}
+	}
+	n := plainVar.ReplaceAllString(v, "_VAR_")
+	w.val, w.raw, w.dynamic = n, n, false
+	if strings.ContainsAny(n, " 	") {
+		w.raw = "'" + n + "'"
+	}
+}
+
+// the temp-directory variables: DCG holds that they can point anywhere unless the guard
+// knows their value (Engine.TempEnv fills them in where it does)
+var tempVars = map[string]bool{"TMPDIR": true, "TMP": true, "TEMP": true}
+
+// knownVars returns, for a variable, whether namedTarget may treat it as a name it can't
+// see but can bound, and whether its values are plain file names. A variable the command
+// only ever expands came from an earlier command; one it assigns, reads, unsets or
+// otherwise names (S=..., read S, ${S:=x}) is its own and stays unknown. The exception is a
+// for loop over words written out that are plain names (no /, no .., no expansion), as in
+// for f in a b c: the variable is one of those names.
+func knownVars(p *parsed) func(string) (bool, bool) {
+	cmd := []byte(p.text)
+	plain := map[string]bool{}
+	mixed := map[string]bool{}
+	for _, s := range p.segments {
+		ws := s.words
+		if len(ws) < 3 || ws[0].val != "for" || ws[2].val != "in" {
+			continue
+		}
+		name, ok := ws[1].val, true
+		for _, w := range ws[3:] {
+			if w.dynamic || strings.ContainsAny(w.val, "/\\~$`*?[") || strings.Trim(w.val, ".") == "" || strings.HasPrefix(w.val, "-") {
+				ok = false
+			}
+		}
+		if ok {
+			plain[name] = true
+			for k := ws[1].start; k < ws[1].end && k < len(cmd); k++ {
+				cmd[k] = ' ' // this mention only names the loop's variable
+			}
+		} else {
+			mixed[name] = true
+		}
+	}
+	text := string(cmd)
+	return func(name string) (bool, bool) {
+		if mixed[name] {
+			return false, false
+		}
+		for i := 0; ; {
+			j := strings.Index(text[i:], name)
+			if j < 0 {
+				return true, plain[name]
+			}
+			j += i
+			end := j + len(name)
+			wordStart := j == 0 || !isNameChar(text[j-1])
+			wordEnd := end >= len(text) || !isNameChar(text[end])
+			if wordStart && wordEnd {
+				expanded := j > 0 && text[j-1] == '$' || j > 1 && text[j-1] == '{' && text[j-2] == '$' && end < len(text) && text[end] == '}'
+				if !expanded {
+					return false, false
+				}
+			}
+			i = end
+		}
+	}
+}
+
+// windowsTarget spells a PowerShell or cmd redirection target the way the rules read paths.
+// The rules are written for POSIX shells, where a backslash escapes and $ expands; in
+// PowerShell and cmd a backslash only separates directories, and PowerShell's $null is its
+// null device. So 2>$null reads as 2>/dev/null and > out\x.log as > out/x.log, while a
+// target that really expands ($p, $env:X, %X%, !X!, a subexpression) is left as written.
+func windowsTarget(w *word, d Dialect) {
+	switch {
+	case w.raw == "":
+	case d == PowerShell && strings.EqualFold(w.raw, "$null"):
+		w.raw, w.val, w.dynamic = "/dev/null", "/dev/null", false
+	case w.dynamic || strings.ContainsAny(w.val, "$`%!^"):
+	default:
+		p := strings.ReplaceAll(w.val, `\`, "/")
+		w.val = p
+		if strings.ContainsAny(p, " \t'\"") {
+			p = "'" + strings.ReplaceAll(p, "'", "") + "'"
+		}
+		w.raw = p
+	}
 }
 
 // expandVars fills in variables assigned earlier in the same command (D=/etc; rm "$D/x").
@@ -380,7 +519,7 @@ func (info *cmdInfo) text(mode int) string {
 	if mode == viewArgv {
 		for _, w := range info.args[1:] {
 			b.WriteByte(' ')
-			b.WriteString(maskWord(w, masks, literal))
+			b.WriteString(maskWord(w, masks, literal, info.d))
 		}
 		return b.String()
 	}
@@ -389,7 +528,7 @@ func (info *cmdInfo) text(mode int) string {
 	var tail strings.Builder
 	for _, w := range info.args[1:] {
 		tail.WriteString(info.gap(pos, w.start))
-		tail.WriteString(maskWord(w, masks, literal))
+		tail.WriteString(maskWord(w, masks, literal, info.d))
 		pos = w.end
 	}
 	tail.WriteString(info.gap(pos, seg.end))
@@ -456,7 +595,7 @@ func (info *cmdInfo) src(a, b int) string {
 	return t[a:b]
 }
 
-func maskWord(w word, masks map[int]bool, literalArgs bool) string {
+func maskWord(w word, masks map[int]bool, literalArgs bool, d Dialect) string {
 	if masks[w.start] {
 		return strings.Repeat(" ", len(w.raw))
 	}
@@ -465,16 +604,28 @@ func maskWord(w word, masks map[int]bool, literalArgs bool) string {
 	if w.quoted && !w.dynamic && !literalArgs && strings.HasPrefix(w.val, "-") && !strings.ContainsAny(w.val, " \t\n'\"") {
 		return w.val
 	}
-	// a separator inside quotes is data; rules that stop at separators must see past it
-	if w.quoted && strings.ContainsAny(w.raw, ";&|<>()") && !strings.Contains(w.raw, "$(") && !strings.Contains(w.raw, "`") {
+	// a substitution inside a quoted word is evaluated as a command of its own (p.subs); in
+	// the outer command it is only a value, so its text is blanked: "n=$(wc -l < f 2>&1)"
+	// is no redirection of the outer command
+	raw := w.raw
+	if w.quoted && strings.Contains(raw, "$(") {
+		b, ok := blankSubs(raw)
+		if !ok {
+			return raw
+		}
+		raw = b
+	}
+	// a separator inside quotes is data; rules that stop at separators must see past it (in
+	// bash a backtick would run a command; in PowerShell it only escapes)
+	if w.quoted && strings.ContainsAny(raw, ";&|<>()") && (d != Posix || !strings.Contains(raw, "`")) {
 		return strings.Map(func(r rune) rune {
 			if strings.ContainsRune(";&|<>()", r) {
 				return '_'
 			}
 			return r
-		}, w.raw)
+		}, raw)
 	}
-	return w.raw
+	return raw
 }
 
 // dataCommands are commands whose quoted arguments are only data.
@@ -567,4 +718,34 @@ func (info *cmdInfo) dataSpans() map[int]bool {
 		}
 	}
 	return m
+}
+
+// blankSubs replaces the body of each $(...) in a word with underscores, keeping "$(" and
+// ")" so the word still reads as dynamic; false if a body doesn't close.
+func blankSubs(raw string) (string, bool) {
+	b := []byte(raw)
+	for i := 0; i+1 < len(b); i++ {
+		if b[i] != '$' || b[i+1] != '(' {
+			continue
+		}
+		depth, j := 0, i+1
+		for ; j < len(b); j++ {
+			if b[j] == '(' {
+				depth++
+			} else if b[j] == ')' {
+				depth--
+				if depth == 0 {
+					break
+				}
+			}
+		}
+		if j >= len(b) {
+			return raw, false
+		}
+		for k := i + 2; k < j; k++ {
+			b[k] = '_'
+		}
+		i = j
+	}
+	return string(b), true
 }

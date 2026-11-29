@@ -21,6 +21,8 @@ func TestHook(t *testing.T) {
 		`{"tool_name":"Read","tool_input":{"file_path":"x"}}`,
 		`{"tool_name":"Bash","tool_input":{"command":"ls -la"}}`,
 		`{"tool_name":"PowerShell","tool_input":{"command":"Get-ChildItem"}}`,
+		// a delete inside the session's folder, which the hook takes from its cwd (W-N438)
+		`{"tool_name":"Bash","cwd":"C:\\Users\\u\\src\\proj","tool_input":{"command":"rm -rf build"}}`,
 	} {
 		if out := run(in); out != "" {
 			t.Errorf("%s was denied: %s", in, out)
@@ -28,6 +30,9 @@ func TestHook(t *testing.T) {
 	}
 	for _, in := range []string{
 		"not json",
+		`{"tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`,
+		`{"tool_name":"Bash","cwd":"C:\\Users\\u","tool_input":{"command":"rm -rf build"}}`,
+		`{"tool_name":"Bash","cwd":"C:\\Users\\u\\src\\proj","tool_input":{"command":"rm -rf ../other"}}`,
 		`{"tool_name":"Bash","tool_input":{"command":"git reset --hard"}}`,
 		`{"tool_name":"PowerShell","tool_input":{"command":"Remove-Item -Recurse -Force C:\\Windows"}}`,
 	} {

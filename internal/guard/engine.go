@@ -2,9 +2,11 @@ package guard
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -68,6 +70,11 @@ type Engine struct {
 	// TempEnv are temp-directory variables (TEMP, TMP, TMPDIR) and their values, filled in
 	// where commands use them. Only the hook sets it, from its own environment.
 	TempEnv map[string]string
+	// KnownShell: the caller knows which shell runs the command (the hook does: Claude Code's
+	// Bash tool is always bash, Git Bash on Windows), so a POSIX command isn't also read as
+	// PowerShell and cmd. DCG reads a command of unknown dialect all three ways; its own test
+	// cases are of that kind, so engines built for them leave this off.
+	KnownShell bool
 }
 
 // NewEngine builds an engine over the given pack ids, in DCG's evaluation order. Windows
@@ -142,6 +149,7 @@ func defaultEngine() (*Engine, error) {
 		defEng, defErr = NewEngine(DefaultPacks(), runtime.GOOS == "windows")
 		if defEng != nil {
 			defEng.TempEnv = tempEnv()
+			defEng.KnownShell = true
 		}
 	})
 	return defEng, defErr
@@ -149,7 +157,14 @@ func defaultEngine() (*Engine, error) {
 
 // evalCtx carries one evaluation's limits and findings.
 type evalCtx struct {
-	e           *Engine
+	e       *Engine
+	project string // the project folder, as projectScope gives it, or ""
+	hasMv   bool   // in packPass: some segment of the command being checked runs mv
+	// PowerShell variables assigned so far, lower-cased (psAssign); whether psAssign has met a
+	// block and follows no more; whether the command sets $env:TEMP or $env:TMP
+	psVars      map[string]string
+	psOff       bool
+	psEnvSet    bool
 	deadline    time.Time
 	unverified  string
 	anySeverity bool // pack-level checks: a rule at any severity counts
@@ -163,14 +178,21 @@ func (c *evalCtx) unsure(why string) {
 
 // Evaluate decides on one command.
 func (e *Engine) Evaluate(cmd string, d Dialect) Result {
-	c := &evalCtx{e: e, deadline: time.Now().Add(e.Timeout)}
+	return e.EvaluateIn(cmd, d, "")
+}
+
+// EvaluateIn decides on one command run in the project folder dir (where the session is),
+// which lets recursive deletes inside the project through (projectScope). With dir "",
+// nothing counts as inside the project.
+func (e *Engine) EvaluateIn(cmd string, d Dialect, dir string) Result {
+	c := &evalCtx{e: e, deadline: time.Now().Add(e.Timeout), project: projectScope(dir)}
 	r := c.eval(cmd, d, 0)
 	if r.Decision == Denied {
 		return r
 	}
 	// A Bash command written in Windows syntax is also read as PowerShell and as cmd would
 	// read it (DCG's Unknown dialect fans out the same way); deny wins.
-	if d == Posix && windowsShaped.MatchString(cmd) {
+	if d == Posix && !e.KnownShell && windowsShaped.MatchString(cmd) {
 		for _, alt := range []Dialect{PowerShell, Cmd} {
 			if r := c.eval(cmd, alt, 0); r.Decision == Denied {
 				return r
@@ -243,8 +265,21 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 	// level: inside a payload the outer shell may already have expanded them, and in control
 	// flow an assignment may not run.
 	resolveVars := d == Posix && depth == 0 && !controlFlow(p)
-	blockEnd := -1 // the last segment of the loop, conditional or group being read, if any
+	blockEnd := -1         // the last segment of the loop, conditional or group being read, if any
+	var chainVars []string // variables assigned partway through the current && chain
+	var known func(string) (bool, bool)
+	// A subshell can't change its parent's variables or directory: what they were when it
+	// opened is what they are after it.
+	type scope struct {
+		vars      map[string]string
+		chainVars []string
+		cwd       string
+	}
+	var subshells []scope
 	for i := range p.segments {
+		for n := 0; n < p.segments[i].opens; n++ {
+			subshells = append(subshells, scope{maps.Clone(vars), slices.Clone(chainVars), cwd})
+		}
 		if resolveVars && i > blockEnd {
 			switch j := blockEndAt(p, i); {
 			case j >= 0:
@@ -278,11 +313,55 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 		}
 		info := resolve(&p.segments[i], d, vars, p.text)
 		infos[i] = info
+		if resolveVars {
+			// a redirection into a folder from an earlier command: judge the file it names
+			if known == nil {
+				known = knownVars(p)
+			}
+			for k := range info.seg.redirs {
+				if strings.Contains(info.seg.redirs[k].op, ">") {
+					namedTarget(&info.seg.redirs[k].target, known)
+				}
+			}
+			if strings.EqualFold(info.name, "git") && len(info.args) > 1 && info.args[1].val == "show" {
+				// git show ref:scripts/$f > scripts/$f overwrites the file it shows: spell
+				// the source as its target was, so that rule still sees the two are one
+				for k := range info.args {
+					if a := &info.args[k]; a.dynamic && strings.Contains(a.val, ":") && !strings.Contains(a.raw, "$(") {
+						a.raw = plainVar.ReplaceAllString(a.raw, "_VAR_")
+					}
+				}
+			}
+		}
+		for k := range info.seg.redirs {
+			if t := &info.seg.redirs[k].target; !t.dynamic && gitExclude.MatchString(t.val) {
+				t.raw = "git-info-exclude" // the ignore list: not the repository's state (gitExclude)
+			}
+		}
+		if d == PowerShell {
+			for k := range info.seg.redirs {
+				if t := &info.seg.redirs[k].target; t.dynamic {
+					if v := c.psExpand(t.val, c.psVars); v != "" {
+						v = strings.ReplaceAll(v, `\`, "/")
+						t.val, t.raw, t.dynamic = v, v, false // > $env:TEMP\x.txt
+					}
+				}
+			}
+		}
 		info.cwd = cwd
 		if d == Posix && len(info.args) > 0 {
 			if next, isCd := cdTarget(info, cwd); isCd {
 				cwd = next
 			}
+		}
+		if d == PowerShell && depth == 0 {
+			// what its targets expand to, as of this statement (an assignment is a statement
+			// of its own, so following it first changes nothing here)
+			c.psAssign(p, i)
+			info.psVars = maps.Clone(c.psVars)
+		}
+		if d == PowerShell && psMoves[strings.ToLower(info.name)] {
+			cwd = unknownDir // PowerShell's location isn't followed: after a move, relative paths are unknown
 		}
 		if d == Posix {
 			if r := c.execAssignments(info, p, depth); r.Decision == Denied {
@@ -290,15 +369,18 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 			}
 		}
 
-		if info.assignOnly && resolveVars {
+		if (info.assignOnly || strings.ToLower(info.name) == "export" && len(info.assigns) == 0) && resolveVars {
 			sep := p.segments[i].sep
 			unconditional := i > blockEnd && (i == 0 || p.segments[i-1].sep == ";" || p.segments[i-1].sep == "\n") &&
 				sep != "|" && sep != "|&" && sep != "&"
+			// cd x && S=y && cat > "$S": the assignment may not run, but then nothing after
+			// it in the same && chain runs either, so it is known until the chain ends
+			inChain := !unconditional && i > blockEnd && sep != "|" && sep != "|&" && sep != "&" && andChained(p, i)
 			for _, w := range p.segments[i].words {
 				k, v, ok := assignment(w)
 				switch {
 				case !ok:
-				case !unconditional || strings.Contains(v, "..") || strings.ContainsAny(v, "*?[") || specialVars[k]:
+				case !(unconditional || inChain) || strings.Contains(v, "..") || strings.ContainsAny(v, "*?[") || specialVars[k]:
 					delete(vars, k) // may or may not be set, or may leave the directory: unknown
 				case !w.dynamic:
 					vars[k] = v
@@ -307,7 +389,28 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 				default:
 					delete(vars, k)
 				}
+				if ok && inChain {
+					chainVars = append(chainVars, k)
+				}
 			}
+		}
+		if p.segments[i].sep == ")" {
+			for n := 0; n < 1+p.segments[i].closes && len(subshells) > 0; n++ {
+				sc := subshells[len(subshells)-1]
+				subshells = subshells[:len(subshells)-1]
+				if resolveVars {
+					vars, chainVars = sc.vars, sc.chainVars
+				}
+				cwd = sc.cwd
+			}
+			// the separator after a subshell isn't kept, so its && chain ends here
+		}
+		if s := p.segments[i].sep; s != "&&" && s != "|" && s != "|&" {
+			// the && chain ends here: what it assigned partway may not have been assigned
+			for _, k := range chainVars {
+				delete(vars, k)
+			}
+			chainVars = chainVars[:0]
 		}
 	}
 	if d == Posix {
@@ -321,7 +424,7 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 			return r
 		}
 	}
-	if r := c.packPass(p, infos, d); r.Decision == Denied {
+	if r := c.packPass(p, infos, d, depth); r.Decision == Denied {
 		return r
 	}
 	// the rules DCG decides in code, after its regex rules
@@ -334,15 +437,23 @@ func (c *evalCtx) eval(cmd string, d Dialect, depth int) Result {
 }
 
 // packPass runs the enabled packs over the command's views; deny wins.
-func (c *evalCtx) packPass(p *parsed, infos []*cmdInfo, d Dialect) Result {
+func (c *evalCtx) packPass(p *parsed, infos []*cmdInfo, d Dialect, depth int) Result {
 	type view struct {
 		segs    []string
 		whole   string
-		fsWhole string // for core.filesystem: without the rm commands its rm parser allows
+		fsWhole string // for the filesystem packs: without the deletes allowed before them (rmOK)
 	}
 	rmOK := make([]bool, len(infos))
 	for i, info := range infos {
-		rmOK[i] = d == Posix && rmAllowed(info)
+		rmOK[i] = d == Posix && (rmAllowed(info) || c.rmInProject(info, depth) || c.findOnlyRemovesInProject(info, depth)) ||
+			d == PowerShell && c.psRemoveInScope(info, depth)
+	}
+	defer func(was bool) { c.hasMv = was }(c.hasMv)
+	c.hasMv = false
+	for _, info := range infos {
+		if strings.EqualFold(info.name, "mv") || info.name == "" && len(info.args) > 0 {
+			c.hasMv = true // mv, or a command word the guard can't name
+		}
 	}
 	var views []view
 	for _, mode := range []int{viewAsWritten, viewArgv, viewFolded} {
@@ -372,17 +483,18 @@ func (c *evalCtx) packPass(p *parsed, infos []*cmdInfo, d Dialect) Result {
 		v.fsWhole = strings.TrimRight(fsWhole.String(), "\n ")
 		views = append(views, v)
 	}
+	bash := d == Posix && c.e.KnownShell
 	for _, pk := range c.e.packs {
 		if pk.Windows && d == Posix && !c.e.windows {
 			continue
 		}
 		for _, v := range views {
-			fs := pk.ID == "core.filesystem"
+			fs := pk.ID == "core.filesystem" || pk.ID == "windows.filesystem" && d == PowerShell
 			for i, t := range v.segs {
 				if fs && rmOK[i] {
 					continue
 				}
-				if r, ok := c.checkPack(pk, t, infos[i], !c.anySeverity); ok {
+				if r, ok := c.checkPack(pk, t, infos[i], !c.anySeverity, bash); ok {
 					return r
 				}
 			}
@@ -391,7 +503,7 @@ func (c *evalCtx) packPass(p *parsed, infos []*cmdInfo, d Dialect) Result {
 				if fs {
 					whole = v.fsWhole
 				}
-				if r, ok := c.checkPack(pk, whole, nil, !c.anySeverity); ok {
+				if r, ok := c.checkPack(pk, whole, nil, !c.anySeverity, bash); ok {
 					return r
 				}
 			}
@@ -404,7 +516,9 @@ func (c *evalCtx) packPass(p *parsed, infos []*cmdInfo, d Dialect) Result {
 // the pack), then the destructive patterns in order. With blocking, only a rule whose
 // severity blocks counts, and later rules are still tried (DCG re-runs with a warn-level
 // rule granted, so it can't hide a later deny).
-func (c *evalCtx) checkPack(pk *cpack, text string, info *cmdInfo, blocking bool) (Result, bool) {
+// bash: the text is known to run in bash (KnownShell), so rules for PowerShell and cmd
+// built-ins don't apply.
+func (c *evalCtx) checkPack(pk *cpack, text string, info *cmdInfo, blocking, bash bool) (Result, bool) {
 	if !mightMatch(pk, text) {
 		return allow, false
 	}
@@ -423,17 +537,42 @@ func (c *evalCtx) checkPack(pk *cpack, text string, info *cmdInfo, blocking bool
 		if blocking && !blocks(r.Severity) {
 			continue
 		}
+		if bash && pk.ID == "windows.filesystem" && notInBash[r.Name] {
+			continue
+		}
 		if len(r.Executables) > 0 {
 			if info == nil || !execMatches(r.Executables, info.name) {
 				continue
 			}
 		}
 		if c.match(r, text) {
+			if pk.ID == "core.git" && (r.Name == "branch-delete" || r.Name == "branch-force-delete") && info != nil && safeBranchDelete(info) {
+				continue
+			}
+			// mv's rule is about mv: git mv moves files git tracks, which git can undo
+			if pk.ID == "core.filesystem" && r.Name == "mv-dynamic-path" && (info != nil && !strings.EqualFold(info.name, "mv") || info == nil && !c.hasMv) {
+				continue
+			}
+			if traceMatch != nil {
+				traceMatch(pk.ID+":"+r.Name, text)
+			}
 			return found(pk, r), true
 		}
 	}
 	return allow, false
 }
+
+// traceMatch, when a test sets it, is told which text each denying rule matched.
+var traceMatch func(rule, text string)
+
+// notInBash are the Windows filesystem rules about PowerShell cmdlets and aliases, .NET
+// calls and cmd's built-in commands. None of them can run in bash (Git Bash's rm and rmdir
+// are the GNU ones, judged by core.filesystem), so they don't apply to a command known to
+// run in bash; a PowerShell or cmd it starts is read in its own dialect. format (format.com)
+// is a real program Git Bash can start, so format-drive still applies.
+var notInBash = map[string]bool{"windows-filesystem-semantic-unverified": true, "del-recursive": true, "rd-recursive": true,
+	"remove-item-recurse-force": true, "remove-item-recurse": true, "clear-content": true, "clear-recyclebin": true,
+	"dotnet-directory-delete-recursive": true, "dotnet-directory-delete": true, "directoryinfo-delete-recursive": true}
 
 func (c *evalCtx) match(r *crule, text string) bool {
 	re, err := r.regex()
@@ -534,14 +673,20 @@ var specialVars = map[string]bool{"PWD": true, "OLDPWD": true, "_": true, "IFS":
 
 // changesVars: a command that can set or change shell variables, or run something that can.
 func changesVars(info *cmdInfo, seg *segment, vars map[string]string) bool {
-	// named file descriptors ({S}>file), arithmetic assignments ($((S=0))), and command
-	// substitutions (which can also change the filesystem a path resolves through)
+	// named file descriptors ({S}>file), arithmetic assignments ($((S=0))), default
+	// assignments (${S:=x}), and command substitutions, which can also change the filesystem
+	// a path resolves through (a symbolic link) unless all they run only reads
 	for _, w := range append(append([]word{}, seg.words...), redirTargets(seg)...) {
-		if len(w.val) > 2 && w.val[0] == '{' && w.val[len(w.val)-1] == '}' || strings.Contains(w.raw, "$(") || strings.Contains(w.raw, "`") {
-			if info.assignOnly && len(seg.redirs) == 0 && !strings.Contains(w.raw, "$((") {
+		if len(w.val) > 2 && w.val[0] == '{' && w.val[len(w.val)-1] == '}' || strings.Contains(w.raw, "$((") || defaultAssign.MatchString(w.raw) {
+			return true
+		}
+		if strings.Contains(w.raw, "$(") || strings.Contains(w.raw, "`") {
+			if info.assignOnly && len(seg.redirs) == 0 {
 				continue // NAME=$(...) is read as an assignment
 			}
-			return true
+			if !readOnlySubs(w.raw) {
+				return true
+			}
 		}
 	}
 	if info.assignOnly {
@@ -550,7 +695,10 @@ func changesVars(info *cmdInfo, seg *segment, vars map[string]string) bool {
 	if len(info.args) == 0 {
 		return info.noCommand
 	}
-	if a := info.args[0]; a.dynamic {
+	if a := info.args[0]; programPath(a) {
+		// "$SP/run.sh" or "/c/Program Files/x.exe": a program in a file, run as a process of
+		// its own, which can't change this shell's variables
+	} else if a.dynamic {
 		// a known variable as the command word ($d reset): resolved, so judge what it names
 		k := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(a.raw, "${"), "$"), "}")
 		if _, ok := vars[k]; !ok {
@@ -563,22 +711,33 @@ func changesVars(info *cmdInfo, seg *segment, vars map[string]string) bool {
 		return true
 	}
 	if strings.ToLower(info.name) == "cd" {
-		// a cd to a literal place changes only PWD and OLDPWD; the directory itself is
-		// tracked separately, for relative paths
-		for _, w := range info.args[1:] {
-			if w.dynamic {
-				return true
-			}
-		}
+		// a cd changes only PWD and OLDPWD, wherever it goes (a substitution in its target,
+		// which could change more, was caught above); the directory itself is tracked
+		// separately, for relative paths, and a cd to a place the guard can't see leaves
+		// it unknown
 		delete(vars, "PWD")
 		delete(vars, "OLDPWD")
 		return len(info.assigns) > 0
 	}
 	switch strings.ToLower(info.name) {
-	case "read", "unset", "export", "declare", "typeset", "local", "readonly", "eval", "source", ".",
-		"pushd", "popd", "shopt", "alias", "mapfile", "readarray", "getopts", "let", "trap", "set", "command",
+	case "read", "unset", "declare", "typeset", "local", "readonly", "eval", "source", ".",
+		"pushd", "popd", "shopt", "alias", "mapfile", "readarray", "getopts", "let", "trap", "command",
 		"builtin", "exec", "enable", "hash", "unalias":
 		return true
+	case "export":
+		// export NAME or NAME=value written out is an assignment (exportAssigns); anything
+		// else may set what the guard can't see
+		if len(info.assigns) > 0 {
+			return true // S=x export ...: S persists, as before any special built-in
+		}
+		for _, w := range info.args[1:] {
+			if k, _, ok := assignment(w); w.dynamic || strings.HasPrefix(w.val, "-") || ok && (specialVars[k] || tempVars[k]) {
+				return true
+			}
+		}
+		return false
+	case "set", "shift":
+		return false // options and positional parameters only, which the guard doesn't resolve
 	case "printf":
 		for _, w := range info.args[1:] {
 			if strings.HasPrefix(w.val, "-v") {
@@ -586,7 +745,86 @@ func changesVars(info *cmdInfo, seg *segment, vars map[string]string) bool {
 			}
 		}
 	}
-	return len(info.assigns) > 0 // NAME=x cmd: exported to cmd, but a sign of more going on
+	// NAME=x cmd sets NAME for cmd only; before a special built-in, POSIX shells keep it
+	return len(info.assigns) > 0 && specialBuiltins[strings.ToLower(info.name)]
+}
+
+// the POSIX special built-ins not handled above, before which an assignment persists
+var specialBuiltins = map[string]bool{":": true, "break": true, "continue": true, "exit": true, "return": true,
+	"set": true, "shift": true, "times": true, "export": true}
+
+var defaultAssign = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*:?=`)
+
+// readers are programs that only read and print, as commonly run in a substitution:
+// IMGR_HOME=$(cygpath -w "$W") prog, echo "n=$(wc -l < f)".
+var readers = map[string]bool{"cygpath": true, "date": true, "basename": true, "dirname": true, "pwd": true,
+	"cat": true, "wc": true, "head": true, "tail": true, "grep": true, "ls": true, "printf": true, "echo": true,
+	"realpath": true, "readlink": true, "uname": true, "id": true, "seq": true, "cut": true, "tr": true,
+	"sort": true, "uniq": true, "whoami": true, "hostname": true, "expr": true, "test": true}
+
+var subStart = regexp.MustCompile("\\$\\(\\s*([^\\s()|;&<>`$]*)|`\\s*([^\\s|;&<>`$]*)")
+
+// readOnlySubs: every command substitution in the word runs a single reader (no pipes or
+// lists), or git rev-parse, git log or git show.
+func readOnlySubs(raw string) bool {
+	ms := subStart.FindAllStringSubmatchIndex(raw, -1)
+	if len(ms) == 0 {
+		return false
+	}
+	for _, m := range ms {
+		var name string
+		end := -1
+		if m[2] >= 0 {
+			name = raw[m[2]:m[3]]
+			if b, ok := balancedBody(raw, m[0]+1); ok {
+				end = m[0] + 2 + len(b)
+				if strings.ContainsAny(b, ";&|`") || strings.Contains(b, "$(") || strings.Contains(b, ">") {
+					return false
+				}
+				if name == "git" {
+					f := strings.Fields(b)
+					if len(f) < 2 || (f[1] != "rev-parse" && f[1] != "log" && f[1] != "show") {
+						return false
+					}
+				}
+			}
+		} else {
+			return false // backticks: not followed
+		}
+		if end < 0 || !(readers[baseName(name)] || name == "git") {
+			return false
+		}
+	}
+	return true
+}
+
+// balancedBody returns what is inside the parentheses opening at raw[i].
+func balancedBody(raw string, i int) (string, bool) {
+	depth := 0
+	for j := i; j < len(raw); j++ {
+		switch raw[j] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return raw[i+1 : j], true
+			}
+		}
+	}
+	return "", false
+}
+
+// programPath: a command word that names a program by its path, with a file name written
+// out at its end ("$SP/cc.sh", "/c/Program Files/x/y.exe"), so it can't be a shell
+// built-in or function.
+func programPath(a word) bool {
+	v := a.val
+	i := strings.LastIndexAny(v, `/\`)
+	if i < 0 || i == len(v)-1 || strings.Contains(a.raw, "$(") || strings.Contains(a.raw, "`") {
+		return false
+	}
+	return !strings.ContainsAny(v[i+1:], "$*?[{}")
 }
 
 func redirTargets(seg *segment) []word {
@@ -597,12 +835,30 @@ func redirTargets(seg *segment) []word {
 	return out
 }
 
-// controlFlow: the command has functions, subshells, case or traps, where assignments may
-// run out of order or not at all. Loops, conditionals and groups are read block by block
-// (blockEndAt).
+// andChained: segment i is reached only through && from the start of its list (the
+// command's start, or a ; or newline), with no || or & on the way, and isn't its first.
+func andChained(p *parsed, i int) bool {
+	for k := i - 1; k >= 0; k-- {
+		switch p.segments[k].sep {
+		case "&&":
+			if k == 0 {
+				return true
+			}
+		case ";", "\n":
+			return k < i-1
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// controlFlow: the command has functions, case or traps, where assignments may run out of
+// order or not at all. Loops, conditionals and groups are read block by block (blockEndAt),
+// and subshells as scopes of their own.
 func controlFlow(p *parsed) bool {
 	for _, s := range p.segments {
-		if s.sep == "(" || s.sep == ")" {
+		if s.sep == "(" { // name ( ): a function
 			return true
 		}
 		if len(s.words) > 0 {

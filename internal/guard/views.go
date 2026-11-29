@@ -85,32 +85,48 @@ func (c *evalCtx) execAssignments(info *cmdInfo, p *parsed, depth int) Result {
 	return allow
 }
 
-// cwdTracker follows static cd commands so relative paths can be resolved.
+// unknownDir is the working directory after a cd the guard can't follow (cd "$D", cd -).
+const unknownDir = "\x00unknown"
+
+// cdTarget follows cd commands so relative paths can be resolved. The working directory is
+// "" until a cd (where the session is), a relative path below that after a relative cd, an
+// absolute path after an absolute one, ~ or below after a cd home, or unknownDir.
 func cdTarget(info *cmdInfo, cwd string) (string, bool) {
 	if strings.ToLower(info.name) != "cd" && strings.ToLower(info.name) != "pushd" {
 		return cwd, false
 	}
 	ps := positionals(info.args[1:], "", nil)
 	if len(ps) == 0 {
-		return "", true // cd alone: home
+		return "~", true // cd alone: home
 	}
 	t := ps[0]
 	w := wordFor(info.args[1:], t)
-	if w != nil && w.dynamic {
-		return "", true
-	}
-	if strings.HasPrefix(t, "/") {
+	switch {
+	case w != nil && w.dynamic, t == "-", strings.HasPrefix(t, "~") && t != "~" && !strings.HasPrefix(t, "~/"):
+		return unknownDir, true
+	case t == "~" || strings.HasPrefix(t, "~/"), strings.HasPrefix(t, "/"):
 		return path.Clean(t), true
+	case driveAbs.MatchString(t):
+		return posixDrive(t), true
+	case cwd == unknownDir:
+		return unknownDir, true
+	case cwd == "":
+		return path.Clean(strings.ReplaceAll(t, `\`, "/")), true
 	}
-	if cwd != "" {
-		return path.Join(cwd, t), true
-	}
-	return "", true
+	return path.Join(cwd, strings.ReplaceAll(t, `\`, "/")), true
+}
+
+var driveAbs = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
+
+// posixDrive spells C:\x or C:/x as Git Bash does: /c/x.
+func posixDrive(t string) string {
+	t = strings.ReplaceAll(t, `\`, "/")
+	return path.Clean("/" + strings.ToLower(t[:1]) + t[2:])
 }
 
 // absPath resolves a relative path against a known working directory.
 func absPath(t, cwd string) string {
-	if cwd == "" || t == "" || strings.HasPrefix(t, "/") || strings.HasPrefix(t, "~") || strings.HasPrefix(t, "$") {
+	if cwd == "" || cwd == unknownDir || t == "" || strings.HasPrefix(t, "/") || strings.HasPrefix(t, "~") || strings.HasPrefix(t, "$") {
 		return t
 	}
 	return path.Join(cwd, t)

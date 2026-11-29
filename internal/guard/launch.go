@@ -171,6 +171,10 @@ func (c *evalCtx) launched(p *parsed, i int, info *cmdInfo, d Dialect, depth int
 				for k < len(args) && args[k].val != ";" && args[k].val != "+" {
 					k++
 				}
+				if c.findRemovesInProject(info, args, args[j+1:k], depth) {
+					j = k
+					continue
+				}
 				if r := c.joined(args[j+1:k], Posix, depth); r.Decision == Denied {
 					return r
 				}
@@ -580,4 +584,137 @@ func readsStdinScript(args []word) bool {
 		}
 	}
 	return true
+}
+
+// findRemovesInProject: find ... -exec rm -rf {} + that can only reach what is named, under
+// start folders inside the project (or the project itself) or a temp directory, as in
+// find . -name __pycache__ -type d -exec rm -rf {} +. The expression may only select by an
+// exact name or *.ext, type, depth, emptiness or age, and prune; find must not follow
+// symbolic links. Anything else is judged as the rm it runs (W-N438).
+func (c *evalCtx) findRemovesInProject(info *cmdInfo, args, exec []word, depth int) bool {
+	if depth != 0 || len(exec) < 2 || strings.ToLower(baseName(exec[0].val)) != "rm" {
+		return false
+	}
+	for _, w := range exec[1:] {
+		if w.val != "{}" && !strings.HasPrefix(w.val, "-") {
+			return false
+		}
+		if w.dynamic {
+			return false
+		}
+	}
+	if exec[len(exec)-1].val != "{}" {
+		return false
+	}
+	i := 0
+	for i < len(args) && (args[i].val == "-P") {
+		i++
+	}
+	var starts []word
+	for ; i < len(args) && !strings.HasPrefix(args[i].val, "-") && args[i].val != "(" && args[i].val != "!"; i++ {
+		starts = append(starts, args[i])
+	}
+	if len(starts) == 0 {
+		starts = []word{{val: "."}}
+	}
+	named := false
+	for ; i < len(args); i++ {
+		v := args[i].val
+		switch v {
+		case "-exec", "-execdir":
+			for i < len(args) && args[i].val != ";" && args[i].val != "+" {
+				i++
+			}
+		case "-name", "-iname":
+			if i+1 >= len(args) || !simpleFindName(args[i+1]) {
+				return false
+			}
+			named = true
+			i++
+		case "-type", "-maxdepth", "-mindepth", "-mtime", "-mmin", "-newer":
+			if i+1 >= len(args) || args[i+1].dynamic {
+				return false
+			}
+			i++
+		case "-prune", "-empty", "-print", "-a", "-and":
+		default:
+			return false
+		}
+	}
+	if !named {
+		return false
+	}
+	for _, s := range starts {
+		if s.dynamic {
+			return false
+		}
+		t := strings.ReplaceAll(s.val, `\`, "/")
+		if t != "/" {
+			t = strings.TrimRight(t, "/")
+		}
+		switch {
+		case t == ".":
+			if info.cwd != "" || c.project == "" {
+				if !tempTarget(absPath("x", info.cwd)) {
+					return false
+				}
+			}
+		case c.insideProject(t, info.cwd), tempTarget(absPath(t, info.cwd)):
+		case c.project != "" && sameDir(absPath(t, info.cwd), c.project, c.e.windows):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// simpleFindName: an exact name or *.ext, nothing that matches every file.
+func simpleFindName(w word) bool {
+	v := w.val
+	if w.dynamic || v == "" || strings.ContainsAny(v, "/[]?") {
+		return false
+	}
+	if strings.HasPrefix(v, "*.") {
+		return !strings.ContainsAny(v[2:], "*") && len(v) > 2
+	}
+	return !strings.Contains(v, "*") && strings.Trim(v, ".") != ""
+}
+
+func sameDir(a, b string, fold bool) bool {
+	if driveAbs.MatchString(a) {
+		a = posixDrive(a)
+	}
+	a = strings.TrimRight(a, "/")
+	if fold {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// findOnlyRemovesInProject: a find whose every -exec is an rm findRemovesInProject allows,
+// so the filesystem pack's rm rules don't apply to its text either.
+func (c *evalCtx) findOnlyRemovesInProject(info *cmdInfo, depth int) bool {
+	if strings.ToLower(info.name) != "find" || len(info.args) < 2 {
+		return false
+	}
+	args := info.args[1:]
+	n := 0
+	for j := 0; j < len(args); j++ {
+		v := args[j].val
+		if v == "-delete" || v == "-ok" || v == "-okdir" || v == "-fprint" || v == "-fprintf" || v == "-fls" {
+			return false
+		}
+		if v == "-exec" || v == "-execdir" {
+			k := j + 1
+			for k < len(args) && args[k].val != ";" && args[k].val != "+" {
+				k++
+			}
+			if !c.findRemovesInProject(info, args, args[j+1:k], depth) {
+				return false
+			}
+			n++
+			j = k
+		}
+	}
+	return n > 0
 }

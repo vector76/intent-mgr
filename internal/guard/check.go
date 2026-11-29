@@ -24,6 +24,12 @@ func Ready() bool {
 // Check decides on one shell command from the named tool (Bash or PowerShell). A command
 // the guard can't finish analyzing is denied.
 func Check(command, tool string) Verdict {
+	return CheckIn(command, tool, "")
+}
+
+// CheckIn is Check for a command run in the folder dir, the session's working folder (the
+// hook's cwd): a recursive delete of something inside it is allowed (projectScope).
+func CheckIn(command, tool, dir string) Verdict {
 	e, err := defaultEngine()
 	if err != nil {
 		return Verdict{Rule: "guard.no-rules", Reason: "the command guard's rules failed to load (" + err.Error() + ")"}
@@ -32,7 +38,7 @@ func Check(command, tool string) Verdict {
 	if strings.EqualFold(tool, "PowerShell") {
 		d = PowerShell
 	}
-	r := e.Evaluate(command, d)
+	r := e.EvaluateIn(command, d, dir)
 	if r.Decision == Allowed {
 		return Verdict{Allow: true}
 	}

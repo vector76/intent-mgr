@@ -43,6 +43,9 @@ func (c *evalCtx) semantic(info *cmdInfo, d Dialect, depth int) Result {
 	args := info.args[1:]
 	switch d {
 	case PowerShell:
+		if c.psRemoveInScope(info, depth) {
+			return allow // inside the project or a temp directory, every target written out
+		}
 		return c.psSemantic(name, args)
 	case Cmd:
 		return allow
@@ -119,7 +122,7 @@ func (c *evalCtx) semantic(info *cmdInfo, d Dialect, depth int) Result {
 			_ = j
 		}
 	case "unlink", "rm", "shred":
-		if rmAllowed(info) {
+		if rmAllowed(info) || c.rmInProject(info, depth) {
 			break
 		}
 		for _, t := range positionals(args, "", nil) {
@@ -216,7 +219,8 @@ func rmAllowed(info *cmdInfo) bool {
 		if w.dynamic {
 			return false
 		}
-		if !tempTarget(w.val) && !tempTarget(strings.Trim(w.raw, `"'`)) {
+		// a relative target after a cd into a temp directory is in it too
+		if !tempTarget(w.val) && !tempTarget(strings.Trim(w.raw, `"'`)) && !tempTarget(absPath(w.val, info.cwd)) {
 			return false
 		}
 	}
@@ -277,14 +281,24 @@ func unsafeTrashTarget(t string) bool {
 }
 
 func (c *evalCtx) writeTarget(t string) (Result, bool) {
+	if l := strings.ToLower(strings.ReplaceAll(t, `\`, "/")); l == "guard-settings.json" || strings.HasSuffix(l, "/guard-settings.json") {
+		// the hub's own settings file, which installs this guard on every run: writing it
+		// can switch the guard off (a session in the record did, W-N438)
+		return Result{Decision: Denied, Pack: "guard", Rule: "hub-guard-settings", Severity: "critical",
+			Reason: "writing the hub's guard-settings.json can remove the command guard from every run"}, true
+	}
 	if credentialPath.MatchString(t) {
 		return c.named("core.filesystem", "credential-file-write")
 	}
-	if gitInternalPath.MatchString(t) {
+	if gitInternalPath.MatchString(t) && !gitExclude.MatchString(t) {
 		return c.named("core.filesystem", "git-internals-write")
 	}
 	return allow, false
 }
+
+// gitExclude is .git/info/exclude, the repository's own ignore list: adding to it changes
+// what git status shows, nothing more (W-N438).
+var gitExclude = regexp.MustCompile(`(?:^|[/\\])\.git[/\\]info[/\\]exclude$`)
 
 // positionals returns the non-option arguments.
 func positionals(args []word, short string, long []string) []string {
@@ -461,14 +475,8 @@ func (c *evalCtx) gitSemantic(args []word) Result {
 			}
 		}
 	}
-	for _, w := range rest {
-		v := w.val
-		if v == "-d" || v == "--delete" || (strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.ContainsRune(v, 'd') && !strings.ContainsRune(v, 'D')) {
-			if r, ok := c.named("core.git", "branch-delete"); ok {
-				return r
-			}
-		}
-	}
+	// git branch -d without force is allowed (safeBranchDelete, W-N438); with force, or -D,
+	// the regex rule branch-force-delete has already decided
 	return allow
 }
 
@@ -645,4 +653,363 @@ func rmRecursive(args []word) bool {
 		}
 	}
 	return false
+}
+
+// projectScope is the project folder a session works in (the hook's cwd), in Git Bash's
+// spelling (/c/x for C:\x), or "" if it is too broad to count as a project: a root, a
+// drive, a home folder or one of its standard folders (Desktop, Documents, ...).
+func projectScope(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	d := strings.ReplaceAll(dir, `\`, "/")
+	switch {
+	case driveAbs.MatchString(d):
+		d = posixDrive(d)
+	case strings.HasPrefix(d, "/"):
+		d = path.Clean(d)
+	default:
+		return ""
+	}
+	comps := strings.Split(strings.Trim(d, "/"), "/")
+	if len(comps) > 0 && len(comps[0]) == 1 { // a drive letter
+		comps = comps[1:]
+	}
+	need := 2
+	if len(comps) > 0 && (strings.EqualFold(comps[0], "users") || strings.EqualFold(comps[0], "home")) {
+		need = 3
+		if len(comps) == 3 && homeFolders[strings.ToLower(comps[2])] {
+			need = 4
+		}
+	}
+	if len(comps) < need || comps[0] == "" {
+		return ""
+	}
+	return d
+}
+
+var homeFolders = map[string]bool{"desktop": true, "documents": true, "downloads": true, "appdata": true,
+	"onedrive": true, "pictures": true, "music": true, "videos": true, "library": true, ".config": true, ".local": true}
+
+// rmInProject: a recursive rm whose every target is provably inside the project folder,
+// below it (not the folder itself), not in or of its .git, and not a glob over the folder's
+// own top level (rm -rf * would empty the project). Only for the command as the session
+// runs it (depth 0: not a remote or nested shell, whose working folder may be anywhere).
+// Deleting inside the project is the work's own business; auto mode judges it, and the
+// guard keeps blocking deletes outside the project (I-JP7D, W-N438).
+func (c *evalCtx) rmInProject(info *cmdInfo, depth int) bool {
+	if depth != 0 || c.project == "" || info.viaXargs || strings.ToLower(info.name) != "rm" {
+		return false
+	}
+	n := 0
+	opts := true
+	for _, w := range info.args[1:] {
+		v := w.val
+		if opts && v == "--" {
+			opts = false
+			continue
+		}
+		if opts && strings.HasPrefix(v, "-") && len(v) > 1 {
+			continue
+		}
+		if w.dynamic || !c.insideProject(v, info.cwd) {
+			return false
+		}
+		n++
+	}
+	return n > 0
+}
+
+func (c *evalCtx) insideProject(t, cwd string) bool {
+	t = strings.ReplaceAll(t, `\`, "/")
+	if c.project == "" || t == "" || strings.HasPrefix(t, "~") || strings.ContainsAny(t, "$`{}") {
+		return false
+	}
+	for _, part := range strings.Split(t, "/") {
+		if part == ".." || part == ".git" {
+			return false
+		}
+	}
+	var p string
+	switch {
+	case strings.HasPrefix(t, "/"):
+		p = path.Clean(t)
+	case driveAbs.MatchString(t):
+		p = posixDrive(t)
+	case cwd == "":
+		p = path.Join(c.project, t)
+	case cwd == unknownDir, strings.HasPrefix(cwd, "~"):
+		return false
+	case strings.HasPrefix(cwd, "/"):
+		p = path.Join(cwd, t)
+	default:
+		p = path.Join(c.project, cwd, t)
+	}
+	proj := c.project
+	if c.e.windows {
+		p, proj = strings.ToLower(p), strings.ToLower(proj)
+	}
+	rel, ok := strings.CutPrefix(p, proj+"/")
+	if !ok || rel == "" {
+		return false
+	}
+	first := strings.SplitN(rel, "/", 2)[0]
+	return !strings.ContainsAny(first, "*?[") && first != ".git"
+}
+
+// safeBranchDelete: git branch -d or --delete without force, which git itself refuses for
+// a branch whose commits aren't merged, so nothing is lost. DCG blocks it; workers' and
+// owners' sessions run it routinely when a merged branch is done (W-N438). -D, -f, --force,
+// -M and -C, which can drop commits or overwrite a branch, are still blocked.
+func safeBranchDelete(info *cmdInfo) bool {
+	name := strings.ToLower(info.name)
+	args := info.args[1:]
+	if name == "git" {
+		i := 0
+		for i < len(args) {
+			v := args[i].val
+			if v == "-C" || v == "-c" || v == "--git-dir" || v == "--work-tree" || v == "--namespace" {
+				i += 2
+				continue
+			}
+			if strings.HasPrefix(v, "-") {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(args) || args[i].val != "branch" {
+			return false
+		}
+		args = args[i+1:]
+	} else if name != "git-branch" {
+		return false
+	}
+	deletes := false
+	for _, w := range args {
+		v := w.val
+		if w.dynamic {
+			return false
+		}
+		switch {
+		case v == "--delete":
+			deletes = true
+		case v == "--force", v == "--move", v == "--copy", v == "--":
+			return false
+		case strings.HasPrefix(v, "--"):
+		case strings.HasPrefix(v, "-") && len(v) > 1:
+			if strings.ContainsAny(v[1:], "DfMC") {
+				return false
+			}
+			if strings.ContainsRune(v[1:], 'd') {
+				deletes = true
+			}
+		}
+	}
+	return deletes
+}
+
+// PowerShell commands that change the current location
+var psMoves = map[string]bool{"set-location": true, "sl": true, "cd": true, "chdir": true, "push-location": true,
+	"pushd": true, "pop-location": true, "popd": true}
+
+// psRemoveInScope: a PowerShell Remove-Item (or an alias) whose every target is written out
+// and inside the project folder or a temp directory, as rmInProject and rmAllowed decide
+// for rm. $env:TEMP and $env:TMP are filled in where the guard knows they point at a temp
+// directory. Other variables, wildcards over the project's top level, and options it
+// doesn't know leave the command to the rules (W-N438).
+func (c *evalCtx) psRemoveInScope(info *cmdInfo, depth int) bool {
+	if depth != 0 || len(info.args) < 2 || !psRemoveItem[strings.ToLower(info.name)] {
+		return false
+	}
+	n := 0
+	args := info.args[1:]
+	for j := 0; j < len(args); j++ {
+		v := args[j].val
+		l := strings.ToLower(v)
+		if strings.HasPrefix(l, "-") {
+			name, _, _ := strings.Cut(l, ":")
+			switch name {
+			case "-recurse", "-force", "-confirm", "-whatif", "-r", "-fo":
+			case "-erroraction", "-ea":
+				j++
+			case "-path", "-literalpath", "-lp":
+			default:
+				return false
+			}
+			continue
+		}
+		for _, t := range strings.Split(v, ",") {
+			t = strings.TrimSpace(t)
+			if t == "" {
+				continue
+			}
+			if args[j].dynamic || strings.ContainsAny(t, "$`") {
+				t = c.psExpand(t, info.psVars)
+				if t == "" {
+					return false
+				}
+			}
+			p := strings.ReplaceAll(t, `\`, "/")
+			if driveAbs.MatchString(p) {
+				p = posixDrive(p)
+			}
+			if !c.insideProject(p, info.cwd) && !tempTarget(absPath(p, info.cwd)) {
+				return false
+			}
+			n++
+		}
+	}
+	return n > 0
+}
+
+var psAssignWord = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$`)
+var psName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var psCompound = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z0-9_]*)\s*[-+*/%?]+=`)
+
+var psSetsTemp = regexp.MustCompile(`(?i)env:te?mp\s*[-+*/%?]*=|env:te?mp\b[^;|\n]*-value|setenvironmentvariable`)
+
+var psLoop = regexp.MustCompile(`(?i)\b(?:foreach|for|while|do|until)\b|\bforeach-object\b|\|\s*%`)
+
+// psBraceDepth counts the braces open before offset end, outside quotes.
+func psBraceDepth(text string, end int) int {
+	depth := 0
+	var quote byte
+	for i := 0; i < end && i < len(text); i++ {
+		ch := text[i]
+		switch {
+		case quote != 0:
+			if ch == '`' && quote == '"' {
+				i++
+			} else if ch == quote {
+				quote = 0
+			}
+		case ch == '\'' || ch == '"':
+			quote = ch
+		case ch == '`':
+			i++
+		case ch == '{':
+			depth++
+		case ch == '}':
+			depth--
+		}
+	}
+	return depth
+}
+
+// cmdlets that set variables by name
+var psSetsVars = map[string]bool{"set-variable": true, "sv": true, "new-variable": true, "nv": true,
+	"clear-variable": true, "clv": true, "remove-variable": true, "rv": true, "invoke-expression": true, "iex": true,
+	"set-item": true, "si": true}
+
+// psAssign follows PowerShell assignments of a value written out, in straight-line code at
+// the top level: $s = 'C:\x', $t = "$s\y". Anything else assigned (a command's output, a
+// value it can't read) makes the variable unknown, and once a block ({ }) has been seen
+// nothing more is followed. The values serve only psRemoveInScope.
+func (c *evalCtx) psAssign(p *parsed, i int) {
+	seg := &p.segments[i]
+	if c.psVars == nil {
+		c.psVars = map[string]string{}
+	}
+	ws := seg.words
+	if psLoop.MatchString(p.text) || len(ws) > 0 && (ws[0].val == "." || psSetsVars[strings.ToLower(ws[0].val)]) {
+		// a loop may run its assignments before a delete as well as after, and dot-sourcing a
+		// script or the variable cmdlets may assign anything: follow nothing from here on
+		c.psOff = true
+		clear(c.psVars)
+	}
+	// inside a block (if, try, a script block) an assignment may or may not run
+	inBlock := psBraceDepth(p.text, seg.start) > 0
+	if len(ws) == 0 {
+		return
+	}
+	if psSetsTemp.MatchString(p.text) {
+		c.psEnvSet = true // anywhere in the command, before or after: $env:TEMP isn't followed
+	}
+	var name string
+	var raw string
+	have := false
+	switch {
+	case len(ws) >= 2 && strings.HasPrefix(ws[0].raw, "$") && ws[1].val != "=" && strings.HasSuffix(ws[1].val, "="):
+		// $s += '..', $s ??= ...: changed, to something not followed
+		delete(c.psVars, strings.ToLower(strings.TrimPrefix(ws[0].raw, "$")))
+		return
+	case psCompound.MatchString(ws[0].raw):
+		delete(c.psVars, strings.ToLower(psCompound.FindStringSubmatch(ws[0].raw)[1]))
+		return
+	case len(ws) >= 2 && ws[1].val == "=" && strings.HasPrefix(ws[0].raw, "$"):
+		name = strings.TrimPrefix(ws[0].raw, "$")
+		if len(ws) == 3 {
+			raw, have = ws[2].raw, true
+		}
+	case psAssignWord.MatchString(ws[0].raw):
+		m := psAssignWord.FindStringSubmatch(ws[0].raw)
+		name = m[1]
+		if len(ws) == 1 {
+			raw, have = m[2], true
+		}
+	default:
+		return
+	}
+	key := strings.ToLower(name)
+	delete(c.psVars, key)
+	if !have || c.psOff || inBlock || !psName.MatchString(name) {
+		return
+	}
+	r := strings.TrimSpace(raw)
+	value := ""
+	switch {
+	case len(r) >= 2 && r[0] == '\'' && r[len(r)-1] == '\'':
+		value = strings.ReplaceAll(r[1:len(r)-1], "''", "'")
+	case len(r) >= 2 && r[0] == '"' && r[len(r)-1] == '"':
+		value = c.psExpand(r[1:len(r)-1], c.psVars)
+	}
+	if value != "" {
+		c.psVars[key] = value
+	}
+}
+
+// psExpand fills in the variables of a PowerShell path that the guard knows ($s, ${s}, and
+// $env:TEMP or $env:TMP); "" if anything else in it would expand.
+func (c *evalCtx) psExpand(t string, vars map[string]string) string {
+	if strings.Contains(t, "`") || strings.Contains(t, "$(") {
+		return ""
+	}
+	var b strings.Builder
+	for i := 0; i < len(t); i++ {
+		if t[i] != '$' {
+			b.WriteByte(t[i])
+			continue
+		}
+		j := i + 1
+		braced := j < len(t) && t[j] == '{'
+		if braced {
+			j++
+		}
+		k := j
+		for k < len(t) && (isNameChar(t[k]) || t[k] == ':') {
+			k++
+		}
+		name := t[j:k]
+		if braced {
+			if k >= len(t) || t[k] != '}' {
+				return ""
+			}
+			k++
+		}
+		var v string
+		ok := false
+		if l := strings.ToLower(name); l == "env:temp" || l == "env:tmp" {
+			v, ok = c.e.TempEnv[strings.ToUpper(l[4:])]
+			ok = ok && !c.psEnvSet
+		} else if !strings.Contains(name, ":") && name != "" {
+			v, ok = vars[strings.ToLower(name)]
+		}
+		if !ok {
+			return ""
+		}
+		b.WriteString(v)
+		i = k - 1
+	}
+	return b.String()
 }
