@@ -262,12 +262,11 @@ what workers send up, built without stopping for the owner's questions.
   entry that differs from its first commit. This catches accidents, not an agent set on
   getting round it. (I-F3WJ) That includes a worker's commit that adds an entry the hub
   didn't write. (I-QG29)
-  *Status: partly built by W-CFCZ (audit AU-14): the hub refuses the steward's commits
-  (commit-docs, end of turn) that change, delete, rename or hand-add an intent entry,
-  holds workers' commits that change, delete or rename one, and `kit.py check` flags a
-  committed entry that differs from its first commit; the steward records decisions with
-  `imgr decide`. Not yet built: holding a worker's commit that adds an entry the hub
-  didn't write (W-XDYH, in progress).*
+  *Status: built by W-CFCZ and W-XDYH (audits AU-14, AU-15): the hub refuses the
+  steward's commits (commit-docs, end of turn) that change, delete, rename or hand-add an
+  intent entry, holds workers' commits that change, delete or rename one or add one the
+  hub didn't write, and `kit.py check` flags a committed entry that differs from its
+  first commit; the steward records decisions with `imgr decide`.*
 - **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
   decisions made from it land in one commit, not one for the entry and another for the
   documents. (I-1XZX) The change is made in this project's copy of intent-kit and,
