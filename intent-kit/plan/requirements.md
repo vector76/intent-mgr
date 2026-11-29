@@ -41,12 +41,14 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-SP1X** (hard) A refused tool call is a block, not an error: the hub records it and
   holds the item for the owner, and never retries on its own. (I-H7N9; E-E79Q)
   *Status: built.*
-- **R-8KPS** (target) A worker that tests against a scratch hub can start one that stops
-  itself, when told to or after a time limit, and its instructions say to stop a scratch
-  hub only that way or by its own PID, never by killing `imgr` processes by name. A
-  finished item is then not held for a refused cleanup command. (I-SC6M)
-  *Status: not yet implemented: workers kill `imgr` by name, auto mode refuses it, and the
-  item is held after reporting done (W-VGT9, W-8EW3).*
+- **R-8KPS** (target) Whatever a worker's run starts (servers, test builds, apps, for
+  any project) is ended by the hub when the run ends, and nothing outside the run is.
+  Workers are told so: they leave cleanup to the hub, or stop only processes they started
+  by their own PID, and never kill processes by name. A finished item is then not held
+  for a refused cleanup command. (I-SC6M, I-1R6D)
+  *Status: not yet implemented: one Job Object holds all of the hub's runs and is closed
+  only when the hub ends; workers kill `imgr` by name, auto mode refuses it, and the item
+  is held after reporting done (W-VGT9, W-8EW3).*
 - **R-KA7S** (hard) Every worker reviews its own changes before its work item counts as
   done, using the owner's review prompt in I-25ZF word for word, and fixes what the review
   finds. The hub sends the prompt as a further turn in the same session when the worker

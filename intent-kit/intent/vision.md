@@ -179,9 +179,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   every resume, looks for blocks itself because a block doesn't show up as an error, and
   never answers a blocked worker with "try again" on its own: only the owner's actual
   answer goes back. (I-H7N9, from E-E79Q)
-  A finished item shouldn't be held by its own worker's cleanup: workers test against a
-  scratch hub they can stop without killing processes by name, which auto mode rightly
-  refuses because it would also end the owner's hub. (I-SC6M)
+  A finished item shouldn't be held by its own worker's cleanup, such as killing
+  processes by name, which auto mode rightly refuses because it could end the owner's
+  own programs, the hub included. (I-SC6M) The fix has to work for any project's work,
+  not only for testing the hub. (I-1R6D)
 - **File reservations are advisory.** They operate through the cooperation of the agents,
   not through a mechanical mechanism such as a hook. (I-MW5P, I-GH7J)
   A work item waiting for a file another worker holds shows as blocked, not running, so
