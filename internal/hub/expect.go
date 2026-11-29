@@ -300,7 +300,15 @@ func (h *Hub) wakeStarters() {
 	}
 	sort.SliceStable(ws, func(i, j int) bool { return h.approvedBefore(ws[i], ws[j]) })
 	for _, it := range ws {
-		if !h.startWaitsOver(it) {
+		if !h.startWaitsOver(it) || len(h.prereqsPending(it)) > 0 {
+			continue // its prerequisites must be committed too (prereq.go)
+		}
+		if it.Worker == "" && len(it.StartWaits) == 0 {
+			// It waited only for its prerequisites and never started: a fresh start.
+			it.Status, it.HoldReason = StReady, ""
+			h.st.log(it.ID, "starts: its prerequisites are committed ("+strings.Join(it.Prereqs, ", ")+")")
+			h.changed()
+			h.poke()
 			continue
 		}
 		var ended []string
@@ -311,6 +319,11 @@ func (h *Hub) wakeStarters() {
 				ended = append(ended, s.Holder+"'s reservation")
 			}
 		}
+		after := ""
+		if len(it.Prereqs) > 0 {
+			ended = append(ended, "the work of its prerequisites ("+strings.Join(it.Prereqs, ", ")+") is committed")
+			after = prereqBrief(h.priorsOf(it))
+		}
 		it.StartWaits = h.startOverlaps(it)
 		if len(it.StartWaits) > 0 {
 			h.st.log(it.ID, "still waiting to start: "+h.startWaitText(it))
@@ -320,8 +333,8 @@ func (h *Hub) wakeStarters() {
 		it.GoAhead = true
 		msg := fmt.Sprintf("What you waited for has ended: %s. Your estimate is kept (%s), and no other work expects or holds "+
 			"those files now: go ahead with work item %s. Reserve each file before you change it (imgr reserve); "+
-			"add any file outside the estimate first with imgr expect PATH.\n%s",
-			strings.Join(ended, ", "), strings.Join(it.expectedPaths(), ", "), it.ID, h.overturnsFor(it))
+			"add any file outside the estimate first with imgr expect PATH.\n%s%s",
+			strings.Join(ended, ", "), strings.Join(it.expectedPaths(), ", "), it.ID, after, h.overturnsFor(it))
 		it.Pending = wrapHub(strings.TrimRight(msg, "\n"))
 		it.Status, it.HoldReason = StReady, ""
 		if w := h.st.worker(it.Worker); w != nil && w.State != WEnded {
@@ -338,8 +351,12 @@ func (h *Hub) wakeStarters() {
 // startWaitText names what an item waits for before it starts: "W-A (title, running) to
 // end (a.go, b.go)". Callers hold h.mu.
 func (h *Hub) startWaitText(it *Item) string {
-	var parts []string
+	parts := h.prereqWaitParts(it) // its prerequisites not yet committed (prereq.go)
+	prereqs := len(parts) > 0
 	for _, s := range it.StartWaits {
+		if o := h.st.item(s.Item); prereqs && o != nil && o.Ended() {
+			continue // over; it still waits for its prerequisites
+		}
 		files := strings.Join(s.Paths, ", ")
 		if s.Item == "" {
 			parts = append(parts, fmt.Sprintf("%s to release %s (reserved outside any work item)", s.Holder, files))
@@ -397,7 +414,7 @@ func (h *Hub) filesText(it *Item) string {
 		fmt.Fprintf(&b, "Reserved files: %s\n", strings.Join(res, ", "))
 	}
 	if it.Status == StWaiting {
-		fmt.Fprintf(&b, "Waiting to start: %s. It starts on its own when they have.\n", h.startWaitText(it))
+		fmt.Fprintf(&b, "Waiting to start: %s. It starts on its own when nothing holds it back.\n", h.startWaitText(it))
 	}
 	if it.waitsToStart() && len(it.Expected) > 0 {
 		b.WriteString(notBlockingText + "\n")

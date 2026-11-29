@@ -90,6 +90,7 @@ PATH: workers get the hub's own binary on theirs.
 imgr add-project PATH --name NAME
 imgr chat --project NAME "what you want"     # the steward proposes work items; only it creates them
 imgr approve W-XXXX                      # approve a proposed item's checks, so work can start
+imgr prereqs W-XXXX --add W-AAAA         # it waits to start until W-AAAA's work is committed (--remove to drop one)
 imgr inbox                               # questions and held items
 imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker resumes
 imgr reply W-XXXX "how to go on"         # for a held item

@@ -117,14 +117,16 @@ var Routes = []Route{
 	{"POST", "/v1/items/propose", "Propose a work item; the owner approves its checks.", "steward",
 		[]Field{f("title", "string", "short title", true), f("goal", "string", "the goal", true),
 			f("cites", "array", "requirement IDs", false), f("checks", "string", "acceptance checks", false),
-			f("model", "string", "worker model", false), f("followup", "string", "the follow-up it comes from", false)},
+			f("model", "string", "worker model", false), f("followup", "string", "the follow-up it comes from", false),
+			f("after", "array", "its prerequisites: work items of the same project (W-XXXX) whose work must be committed before it starts", false)},
 		func(h *Hub, c *call) (string, error) {
 			return h.ProposeItem(c.worker, NewItem{Title: c.str("title"), Goal: c.str("goal"), Checks: c.str("checks"),
-				Model: c.str("model"), Cites: c.list("cites")}, c.str("followup"))
+				Model: c.str("model"), Cites: c.list("cites"), Prereqs: c.list("after")}, c.str("followup"))
 		}},
-	{"POST", "/v1/items/{id}/revise", "Change a proposed item's title, goal or checks, before the owner approves them.", "steward",
+	{"POST", "/v1/items/{id}/revise", "Change a proposed item's title, goal, checks or prerequisites, before the owner approves them.", "steward",
 		[]Field{f("title", "string", "the new title", false), f("goal", "string", "the new goal (empty or left out: unchanged)", false),
-			f("checks", "string", "the new acceptance checks", false)},
+			f("checks", "string", "the new acceptance checks", false),
+			f("after", "array", "all its prerequisites, replacing the ones it has (an empty list removes them; left out: unchanged)", false)},
 		func(h *Hub, c *call) (string, error) {
 			var rev Revision
 			if c.has("title") {
@@ -137,6 +139,10 @@ var Routes = []Route{
 			if c.has("checks") {
 				v := c.str("checks")
 				rev.Checks = &v
+			}
+			if c.has("after") {
+				v := c.list("after")
+				rev.Prereqs = &v
 			}
 			return h.ReviseItem(c.worker, c.id, rev)
 		}},
@@ -236,6 +242,10 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) { return h.ItemText(c.id) }},
 	{"POST", "/v1/items/{id}/approve", "Approve a work item's acceptance checks.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.Approve(c.id) }},
+	{"POST", "/v1/items/{id}/prereqs", "Show a work item's prerequisites and the items that wait on it, or add and remove prerequisites (on a proposed item, or one that hasn't started).", "owner",
+		[]Field{f("add", "array", "work items of the same project to add as prerequisites", false),
+			f("remove", "array", "prerequisites to remove", false)},
+		func(h *Hub, c *call) (string, error) { return h.ChangePrereqs(c.id, c.list("add"), c.list("remove")) }},
 	{"POST", "/v1/items/{id}/model", "Change the model a work item's runs use, from the next run on.", "owner",
 		[]Field{f("model", "string", "the model; 'default' for the hub's", true)},
 		func(h *Hub, c *call) (string, error) { return h.SetItemModel(c.id, c.str("model")) }},

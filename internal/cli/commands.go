@@ -143,13 +143,18 @@ var Commands = []Command{
 			{Name: "checks-file", Arg: "PATH", Key: "checks", FromFile: true, Desc: "acceptance checks from a file"},
 			{Name: "model", Arg: "MODEL", Desc: "model for the worker (default: the hub's)"},
 			{Name: "from-followup", Arg: "ID", Key: "followup", Desc: "the follow-up it comes from (FU-n)"},
-		}},
-	{Name: "revise-item", Role: "steward", Summary: "Change a proposed work item's title, goal or checks, before the owner approves them.",
+			{Name: "after", Arg: "ITEMS", List: true, Desc: "its prerequisites, comma-separated (W-AAAA,W-BBBB): work items of this project whose work must be committed before it starts"},
+		},
+		Notes: "With --after, the item waits to start, once approved, until every prerequisite's work is committed.\n" +
+			"The owner sees its prerequisites on the proposal before approving. A prerequisite on the item\n" +
+			"itself, an unknown item, one of another project, or one that would make a loop is refused."},
+	{Name: "revise-item", Role: "steward", Summary: "Change a proposed work item's title, goal, checks or prerequisites, before the owner approves them.",
 		Method: "POST", Path: "/v1/items/{id}/revise", Positional: "ITEM [GOAL]", IDParam: true, TextField: "goal",
 		Flags: []Flag{
 			{Name: "title", Arg: "TITLE", NoText: true, Desc: "the new short title"},
 			{Name: "checks", Arg: "TEXT", NoText: true, Desc: "the new acceptance checks, as observable behavior"},
 			{Name: "checks-file", Arg: "PATH", Key: "checks", FromFile: true, NoText: true, Desc: "the new acceptance checks from a file"},
+			{Name: "after", Arg: "ITEMS", List: true, NoText: true, Desc: "all its prerequisites, comma-separated, replacing the ones it has; --after none removes them"},
 		},
 		Notes: "The new goal is given as propose-item takes it: as the argument, with --file PATH, or on\n" +
 			"standard input (imgr revise-item ITEM -). Leave it out to keep the goal; what you leave out stays\n" +
@@ -282,6 +287,14 @@ var Commands = []Command{
 		Method: "GET", Path: "/v1/items/{id}", Positional: "ITEM", IDParam: true},
 	{Name: "approve", Role: "owner", Summary: "Approve a work item's acceptance checks; work starts when a slot is free.",
 		Method: "POST", Path: "/v1/items/{id}/approve", Positional: "ITEM", IDParam: true},
+	{Name: "prereqs", Role: "owner", Summary: "Show a work item's prerequisites and the items that wait on it, or add and remove prerequisites.",
+		Method: "POST", Path: "/v1/items/{id}/prereqs", Positional: "ITEM", IDParam: true,
+		Flags: []Flag{
+			{Name: "add", Arg: "ITEMS", List: true, Desc: "work items to add as prerequisites, comma-separated"},
+			{Name: "remove", Arg: "ITEMS", List: true, Desc: "prerequisites to remove, comma-separated"},
+		},
+		Notes: "Prerequisites can be changed on a proposed item and on an approved one that hasn't started yet\n" +
+			"(ready, or waiting to start). An item waits to start until every prerequisite's work is committed."},
 	{Name: "set-model", Role: "owner", Summary: "Change the model a work item's runs use, from its next run on.",
 		Method: "POST", Path: "/v1/items/{id}/model", Positional: "ITEM MODEL", IDParam: true, OneField: "model",
 		Notes: "Use a model that supports auto mode; 'default' goes back to the hub's model."},

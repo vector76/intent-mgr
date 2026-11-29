@@ -93,6 +93,13 @@ type uiItem struct {
 	CommitText  string        // where its commit stands (commit.go)
 	QuotaWait   string        // why it waits to start while quota use is ahead of pace (quota.go)
 	StopWait    string        // why it waits to start while the hub is stopped (stop.go)
+	// Its prerequisites and the items that wait on it (prereq.go, R-HFT2, R-CETB); whether the
+	// owner may change its prerequisites now; and, when one will never be committed, what to do.
+	PrereqList     []prereqView
+	Dependents     []prereqView
+	PrereqEditable bool
+	PrereqStuck    string
+	StuckPrereqs   []string
 }
 
 // uncommittedGroup is one project's done items that aren't committed, and the commit task
@@ -262,6 +269,16 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/audits/{id}/archive", func(r *http.Request) (string, error) { return h.Archive([]string{r.PathValue("id")}) })
 	post("/ui/audits/{id}/unarchive", func(r *http.Request) (string, error) { return h.Unarchive(r.PathValue("id")) })
 	post("/ui/archive-ended", func(r *http.Request) (string, error) { return h.ArchiveAllEnded() })
+	post("/ui/items/{id}/prereqs", func(r *http.Request) (string, error) {
+		split := func(k string) []string {
+			return strings.FieldsFunc(r.FormValue(k), func(c rune) bool { return c == ',' || c == ' ' })
+		}
+		add, remove := split("add"), split("remove")
+		if len(add) == 0 && len(remove) == 0 {
+			return "", refuse(400, "type a work item's identifier (W-XXXX) to add it as a prerequisite")
+		}
+		return h.ChangePrereqs(r.PathValue("id"), add, remove)
+	})
 	post("/ui/items/{id}/model", func(r *http.Request) (string, error) {
 		return h.SetItemModel(r.PathValue("id"), r.FormValue("model"))
 	})
@@ -485,6 +502,10 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		}
 		ui.QuotaWait = h.quotaWaitText(it)
 		ui.StopWait = h.stopWaitText(it)
+		ui.PrereqList, ui.Dependents, ui.PrereqEditable = h.prereqViews(it.Prereqs), h.dependentViews(it.ID), it.notStarted()
+		if it.Status == StWaiting {
+			ui.PrereqStuck, ui.StuckPrereqs = h.prereqStuckText(it), h.prereqsStuck(it)
+		}
 		if c := h.deadlockOf(it.ID); c != nil {
 			ui.Deadlock = h.cycleText(c)
 		}

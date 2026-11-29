@@ -25,9 +25,24 @@
 {{if .QuotaWait}}<div class="card held"><div class="meta">Waiting to start</div>
   <div class="text">It waits because {{.QuotaWait}}.</div>
   <div class="meta">It starts on its own once the usage dashboard allows slack release.</div></div>{{end}}
-{{if .StartWait}}<div class="card held"><div class="meta">Waiting to start</div>
+{{if .StartWait}}<div class="card held" data-part="startwait"><div class="meta">Waiting to start</div>
   <div class="text">It {{.StartWait}}.</div>
-  <div class="meta">Its expected files overlap that work. It starts on its own, in the same session, when that work has ended.</div></div>{{end}}
+  {{if .PrereqStuck}}<div class="text"><b>A prerequisite will never be committed:</b> {{.PrereqStuck}}.</div>
+  {{else}}<div class="meta">It starts on its own once nothing holds it back: its prerequisites' work committed, and the work its expected files overlap ended.</div>{{end}}</div>{{end}}
+{{if or .PrereqList .Dependents .PrereqEditable}}<h2 id="prereqs">Prerequisites</h2><div class="card" data-part="prereqs">
+  <div class="meta">Work items it waits for: it starts only once each one's work is committed</div>
+  {{$id := .ID}}{{$edit := .PrereqEditable}}
+  {{range .PrereqList}}<div class="row"><a href="/items/{{.ID}}">{{.ID}}</a>{{if .Title}} ({{.Title}}){{end}} <span class="st {{if .Committed}}done{{else if .Stuck}}failed{{else}}waiting{{end}}">{{.State}}</span>
+    {{if $edit}}<form method="post" action="/ui/items/{{$id}}/prereqs" style="display:inline"><input type="hidden" name="back" value="/items/{{$id}}"><input type="hidden" name="remove" value="{{.ID}}"><button>Remove</button></form>{{end}}</div>
+  {{else}}<div class="text">(none)</div>{{end}}
+  {{if $edit}}<form method="post" action="/ui/items/{{$id}}/prereqs" class="row"><input type="hidden" name="back" value="/items/{{$id}}">
+    <input type="text" name="add" placeholder="W-XXXX" size="10" aria-label="Prerequisite to add"><button>Add prerequisite</button>
+    <span class="meta">A work item of the same project; this item waits until its work is committed.</span></form>
+  {{else if .IsEnded}}<div class="meta">It has ended, so its prerequisites can't change.</div>
+  {{else}}<div class="meta">It has started, so its prerequisites can't change.</div>{{end}}
+  {{if .Dependents}}<div class="meta">Waited on by</div>
+  {{range .Dependents}}<div><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) <span class="st">{{.State}}</span></div>{{end}}{{end}}
+</div>{{end}}
 {{if or .Expected .Reserved}}<h2>Files</h2><div class="card">
   <div class="meta">Expected (its estimate){{if .NotBlocking}}: not blocking any started item until it starts{{end}}</div>
   <div class="mono">{{range $i, $e := .Expected}}{{if $i}}, {{end}}{{$e.Path}}{{else}}(none){{end}}</div>

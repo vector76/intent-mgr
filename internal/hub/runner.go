@@ -101,6 +101,10 @@ func (h *Hub) schedule() {
 		if it.Status != StReady || held && !quotaPasses(it) {
 			continue
 		}
+		if h.holdForPrereqs(it) { // never starts before its prerequisites are committed (prereq.go)
+			h.changed()
+			continue
+		}
 		if !h.commitTurnReady(it) && h.workerRuns() >= h.maxWorkers() {
 			continue
 		}
@@ -164,7 +168,7 @@ func (h *Hub) launch(it *Item) error {
 			Token: token(), SessionID: uuid(), CreatedAt: now()}
 		h.st.Workers = append(h.st.Workers, w)
 		it.Worker = w.Name
-		kind, message = "start", Packet(p, it, w.Name)
+		kind, message = "start", Packet(p, it, w.Name, h.priorsOf(it)...)
 		if it.isCommitTask() {
 			message = h.commitTaskPacket(p, it, w)
 			it.CommitBase = gitHead(p.Path)

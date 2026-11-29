@@ -329,6 +329,7 @@ func (h *Hub) AddProject(path, name string) (string, error) {
 type NewItem struct {
 	Project, Title, Goal, Checks, Model string
 	Cites                               []string
+	Prereqs                             []string // work items it waits for (prereq.go, R-HFT2)
 	Approve                             bool
 }
 
@@ -348,13 +349,24 @@ func (h *Hub) AddItem(n NewItem) (string, error) {
 	it := &Item{ID: randomID("W", func(id string) bool { return h.st.item(id) != nil }), Project: p.ID,
 		Title: strings.TrimSpace(n.Title), Goal: n.Goal, Checks: n.Checks, Model: n.Model, Cites: n.Cites,
 		Status: StProposed, CreatedAt: now()}
+	if _, err := h.setPrereqs(it, n.Prereqs); err != nil {
+		return "", err
+	}
 	h.st.Items = append(h.st.Items, it)
 	h.st.log(it.ID, "added")
 	msg := fmt.Sprintf("Work item %s added to %s: %s", it.ID, p.Name, it.Title)
+	if len(it.Prereqs) > 0 {
+		h.st.log(it.ID, "prerequisites: "+strings.Join(it.Prereqs, ", "))
+		msg += "\nPrerequisites: " + h.prereqsListText(it.Prereqs)
+	}
 	if n.Approve {
 		it.Status, it.ApprovedAt = StReady, now()
 		h.st.log(it.ID, "acceptance checks approved")
-		msg += "\nIts acceptance checks are approved; a worker starts when a slot is free."
+		if h.holdForPrereqs(it) {
+			msg += "\nIts acceptance checks are approved; it " + h.startWaitText(it) + ", and starts on its own when nothing holds it back."
+		} else {
+			msg += "\nIts acceptance checks are approved; a worker starts when a slot is free."
+		}
 		h.poke()
 	} else {
 		msg += "\nApprove its acceptance checks with: imgr approve " + it.ID
@@ -379,6 +391,9 @@ func (h *Hub) Approve(id string) (string, error) {
 	it.Status, it.ApprovedAt = StReady, now()
 	h.st.log(it.ID, "acceptance checks approved")
 	h.changed()
+	if h.holdForPrereqs(it) {
+		return fmt.Sprintf("%s approved; it is waiting to start: it %s. It starts on its own when nothing holds it back.", it.ID, h.startWaitText(it)), nil
+	}
 	h.poke()
 	return fmt.Sprintf("%s approved; a worker starts when a slot is free.", it.ID), nil
 }
@@ -625,6 +640,7 @@ func (h *Hub) ItemText(id string) (string, error) {
 		fmt.Fprintf(&b, "Held because: %s\n", it.HoldReason)
 	}
 	b.WriteString(h.waitText(it))
+	b.WriteString(h.prereqItemText(it))
 	b.WriteString(h.filesText(it))
 	if len(it.Cites) > 0 {
 		fmt.Fprintf(&b, "Cites: %s\n", strings.Join(it.Cites, ", "))
@@ -764,7 +780,16 @@ func (h *Hub) InboxText() string {
 			fmt.Fprintf(&b, "%s (%s) waits for its acceptance checks to be approved: imgr approve %s\n\n", it.ID, it.Title, it.ID)
 		}
 		if it.Status == StWaiting {
-			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when they have. %s\n\n", it.ID, it.Title, h.startWaitText(it), notBlockingText)
+			if s := h.prereqStuckText(it); s != "" {
+				fmt.Fprintf(&b, "%s (%s) is blocked waiting to start: %s.\n  Remove the prerequisite with: imgr prereqs %s --remove %s   or stop the item: imgr stop %s\n\n",
+					it.ID, it.Title, s, it.ID, strings.Join(h.prereqsStuck(it), ","), it.ID)
+				continue
+			}
+			note := ""
+			if it.waitsToStart() && len(it.Expected) > 0 {
+				note = " " + notBlockingText
+			}
+			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when nothing holds it back.%s\n\n", it.ID, it.Title, h.startWaitText(it), note)
 		}
 	}
 	if h.stopped() {

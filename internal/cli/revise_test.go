@@ -34,3 +34,35 @@ func TestBuildReviseAndDrop(t *testing.T) {
 		}
 	}
 }
+
+// Prerequisites (R-HFT2): propose-item and revise-item take --after; the owner's prereqs
+// command adds and removes them.
+func TestBuildPrereqs(t *testing.T) {
+	r, err := build(*Find("propose-item"), []string{"--title", "T", "--after", "W-AAAA, W-BBBB", "goal"}, strings.NewReader(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := r.Body["after"].([]string); strings.Join(l, ",") != "W-AAAA,W-BBBB" {
+		t.Errorf("propose-item --after: %v", r.Body)
+	}
+	r, err = build(*Find("revise-item"), []string{"W-AB12", "--after", "W-CCCC"}, strings.NewReader("ignored"))
+	if err != nil || r.Path != "/v1/items/W-AB12/revise" {
+		t.Fatalf("revise-item --after: %v %v", r, err)
+	}
+	if l, _ := r.Body["after"].([]string); strings.Join(l, ",") != "W-CCCC" {
+		t.Errorf("revise-item --after: %v", r.Body)
+	}
+	if g, _ := r.Body["goal"].(string); g != "" {
+		t.Errorf("goal read though only --after was given: %q", g)
+	}
+	r, err = build(*Find("prereqs"), []string{"W-AB12", "--add", "W-AAAA", "--remove", "W-BBBB"}, strings.NewReader(""))
+	if err != nil || r.Path != "/v1/items/W-AB12/prereqs" {
+		t.Fatalf("prereqs: %v %v", r, err)
+	}
+	if a, _ := r.Body["add"].([]string); strings.Join(a, ",") != "W-AAAA" {
+		t.Errorf("prereqs --add: %v", r.Body)
+	}
+	if !strings.Contains(AllHelp("owner"), "--- imgr prereqs ---") || strings.Contains(AllHelp("worker"), "imgr prereqs") {
+		t.Error("prereqs isn't the owner's alone")
+	}
+}

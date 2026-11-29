@@ -55,6 +55,7 @@
 <div class="card" data-part="proposed-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
   <pre>{{.Checks}}</pre>
+  {{if .PrereqList}}<div class="meta">Prerequisites, waited for before it starts: {{range $i, $p := .PrereqList}}{{if $i}}, {{end}}<a href="/items/{{$p.ID}}">{{$p.ID}}</a> ({{$p.State}}){{end}}</div>{{end}}
   <form method="post" action="/ui/items/{{.ID}}/approve" class="row">
     <input type="hidden" name="back" value="/"><button class="primary">Approve the checks</button>
   </form>
@@ -104,11 +105,21 @@
 {{end}}
 
 {{range .Waiting}}
+{{if .PrereqStuck}}
+<div class="card held" data-part="waiting-{{.ID}}">
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start, on a prerequisite that will never be committed</div>
+  <div class="text">It {{.StartWait}}.</div>
+  <div class="row">{{$id := .ID}}{{range .StuckPrereqs}}<form method="post" action="/ui/items/{{$id}}/prereqs" style="display:inline"><input type="hidden" name="back" value="/"><input type="hidden" name="remove" value="{{.}}"><button>Remove {{.}}</button></form>{{end}}
+  <form method="post" action="/ui/items/{{.ID}}/stop" style="display:inline" onsubmit="return confirm('Stop {{.ID}} for good?')"><input type="hidden" name="back" value="/"><button>Stop {{.ID}}</button></form>
+  <span class="meta">Remove the prerequisite to let it start without that work, or stop the item.</span></div>
+</div>
+{{else}}
 <div class="card" data-part="waiting-{{.ID}}">
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
-  <div class="text">It {{.StartWait}}. It starts on its own when that work has ended.</div>
+  <div class="text">It {{.StartWait}}. It starts on its own when nothing holds it back.</div>
   {{if .NotBlocking}}<div class="meta">{{.NotBlocking}}</div>{{end}}
 </div>
+{{end}}
 {{end}}
 
 {{range .StopWaiting}}

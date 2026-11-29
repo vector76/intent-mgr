@@ -12,6 +12,7 @@ import (
 // Revision is what the steward changes in a proposed item; nil leaves a part as it is.
 type Revision struct {
 	Title, Goal, Checks *string
+	Prereqs             *[]string // its prerequisites, all of them (prereq.go); an empty list removes them
 }
 
 // ReviseItem changes a proposed item's title, goal or checks, and records in its history
@@ -23,8 +24,8 @@ func (h *Hub) ReviseItem(steward, id string, rev Revision) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if rev.Title == nil && rev.Goal == nil && rev.Checks == nil {
-		return "", refuse(400, "nothing to revise: give --title, --checks or --checks-file, or the goal (as the argument, with --file, or on standard input)")
+	if rev.Title == nil && rev.Goal == nil && rev.Checks == nil && rev.Prereqs == nil {
+		return "", refuse(400, "nothing to revise: give --title, --checks or --checks-file, --after, or the goal (as the argument, with --file, or on standard input)")
 	}
 	for name, v := range map[string]*string{"title": rev.Title, "goal": rev.Goal, "checks": rev.Checks} {
 		if v != nil && strings.TrimSpace(*v) == "" {
@@ -32,6 +33,16 @@ func (h *Hub) ReviseItem(steward, id string, rev Revision) (string, error) {
 		}
 	}
 	var changed []string
+	if rev.Prereqs != nil {
+		was := strings.Join(it.Prereqs, ", ")
+		ch, err := h.setPrereqs(it, *rev.Prereqs) // checked before anything changes; a refusal changes nothing
+		if err != nil {
+			return "", err
+		}
+		if ch {
+			changed = append(changed, fmt.Sprintf("prerequisites (were %s; now %s)", orNone(was), orNone(strings.Join(it.Prereqs, ", "))))
+		}
+	}
 	if rev.Title != nil && strings.TrimSpace(*rev.Title) != it.Title {
 		changed = append(changed, fmt.Sprintf("title (was %q)", it.Title))
 		it.Title = strings.TrimSpace(*rev.Title)

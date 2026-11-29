@@ -20,7 +20,7 @@ const (
 	StParked   = "parked"  // a blocking question is open
 	StHeld     = "held"    // stopped for the owner: a refusal, a blocked report, no report, ...
 	StBlocked  = "blocked" // its worker waits for files another worker has reserved (wait.go)
-	StWaiting  = "waiting" // waiting to start: its expected files overlap other work (expect.go)
+	StWaiting  = "waiting" // waiting to start: its expected files overlap other work (expect.go), or a prerequisite isn't committed (prereq.go)
 	StDone     = "done"
 	StFailed   = "failed"
 	StStopped  = "stopped" // the owner stopped it
@@ -61,7 +61,10 @@ type Item struct {
 	Expected   []*Expected  `json:",omitempty"`
 	GoAhead    bool         `json:",omitempty"`
 	StartWaits []*StartWait `json:",omitempty"` // what it waits for before it may start
-	NeedsHold  string       `json:",omitempty"` // a file outside the estimate would deadlock: held when the run ends
+	// Its prerequisites (prereq.go, R-HFT2, R-CETB): work items of its project whose work must
+	// be committed before it starts, in the order they were given.
+	Prereqs   []string `json:",omitempty"`
+	NeedsHold string   `json:",omitempty"` // a file outside the estimate would deadlock: held when the run ends
 	// The self-review turn (review.go, R-KA7S): due once the worker first reports done,
 	// then the run that sent it. The report before the review is kept beside the later one.
 	ReviewDue                      bool   `json:",omitempty"`
