@@ -105,8 +105,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
   web UI on the same API: add a work item and approve its acceptance checks, read the
   inbox, answer, review the digest of provisional decisions, follow a run, and read the
-  report. The UI does only what the command line does. (I-G4SX, I-NY4J)
-  *Status: partly built: the UI follows a run live, while `imgr run` shows it once.*
+  report. The UI does only what the command line does. (I-G4SX, I-NY4J) Following a run
+  from the command line means `imgr run` showing it once and returning; it doesn't stay
+  open sending the run turn by turn, while the UI follows it live. (I-8N1W)
+  *Status: built.*
 - **R-FQ25** (target) The web UI has a light mode and a dark mode, and every part of it
   is readable in both. A switch in the UI chooses light, dark or the operating system's
   setting, overriding the system, and the browser remembers the choice. The switch's

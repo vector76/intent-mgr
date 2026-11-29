@@ -408,7 +408,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - A milestone is a fairly large chunk of work, defined well enough to build autonomously
   without stopping to ask the owner questions along the way. (I-VVZK)
 - The first milestone includes a basic web UI that wraps what the command line does.
-  (I-G4SX)
+  (I-G4SX) The command line returns quickly: `imgr run` shows a run once rather than
+  staying open to follow it, which the UI does live. (I-8N1W)
 - The second milestone is the steward chat and the command guard, built together in one
   go. (I-5DAC)
 - Their outlines are in the founding design, section 7. What is built is marked in the
