@@ -48,8 +48,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   for a refused cleanup command. (I-SC6M, I-1R6D)
   *Status: built by W-C4D4 (audit AU-5). Off Windows a run's processes
   are a process group, which a process can leave with setsid, and runs don't end with the
-  hub. It applies to the steward's turns and audits too, which no intent asks for or rules
-  out (open question).*
+  hub. It applies to audits too, which no intent asks for or rules out (open question),
+  and to the steward's turns, which R-QD62 changes.*
+- **R-QD62** (target) A server or other long-running process the steward starts during
+  its turn keeps running after the turn ends. (I-3RRX)
+  *Status: not yet implemented: the hub ends what a steward turn started when the turn ends.*
 - **R-KA7S** (hard) Every worker reviews its own changes before its work item counts as
   done, using the owner's review prompt in I-25ZF word for word, and fixes what the review
   finds. The hub sends the prompt as a further turn in the same session when the worker
