@@ -54,7 +54,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   never continued automatically. Once the allowance is used, the next refusal holds the
   item for the owner as before. The item's history and the owner's digest say it was
   continued automatically, which call was refused and the reason given. (I-AGV7; E-E79Q)
-  *Status: not built.*
+  *Status: built by W-F7G6 (audit AU-33). An audit's refusals don't hold the item (they show on the audit's run only), so in practice the allowance is used by the worker's own turns. A run in which the worker also reported failed is never continued automatically. The automatic continue shows in the text digest and on the item's page, not under the UI inbox's Decided for you.*
 - **R-8KPS** (target) Whatever a worker's run starts (servers, test builds, apps, for
   any project) is ended by the hub when the run ends, and nothing outside the run is.
   Workers are told so: they leave cleanup to the hub, or stop only processes they started
@@ -517,8 +517,8 @@ what workers send up, built without stopping for the owner's questions.
   They work locally, with no hub running, in either kit layout; the hub calls the same
   code directly. Commands the hub controls in its own runs (the steward's capture,
   decide, commit-docs) still go through the hub. What they write is in the record's
-  current format, the same as the Python tools write on the same input. The standalone
-  Python intent-kit may diverge; no parity with it is kept. (I-GWQ9, I-ANDC)
+  current format. The standalone Python intent-kit may diverge; no parity with it is
+  kept, and the tools are held to conditions of their own (R-CB47). (I-GWQ9, I-ANDC, I-HXWN)
   *Status: built. Entries and IDs, document commits, the secret guard on entries
   and documents, and the Session line are built by W-MZ75 (audit AU-22), in both layouts,
   and the hub's capture, decide and commit-docs use them. Intent capture from plain
