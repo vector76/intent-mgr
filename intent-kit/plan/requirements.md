@@ -234,6 +234,15 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   what the owner collapses is remembered per browser, and a collapsed section stays
   collapsed when new items arrive in it. (I-N4R2, I-MDVN)
   *Status: built by W-MG0P (audit AU-18).*
+- **R-R7KW** (target) The inbox's Blocked or waiting section holds only items the owner
+  can act on: a deadlock; an item blocked on files held by an item that waits for the
+  owner; an item waiting on a prerequisite that failed, was stopped or was dropped; and
+  an item waiting on files held by an item that failed or was stopped, so they'll never
+  be released without the owner. An item waiting on a prerequisite that is still on its
+  way, or on files a live item holds, isn't in the inbox, and neither is one held back
+  only by the owner's stop on new runs or by the quota throttle; they show on the work
+  list as before. (I-CDHZ, I-XEWB)
+  *Status: not built.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*

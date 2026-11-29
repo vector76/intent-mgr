@@ -211,6 +211,14 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   of the time. The owner collapses what they don't want to deal with yet; the browser
   remembers it, and a collapsed section stays collapsed when new items arrive. (I-N4R2,
   I-MDVN)
+  The inbox is semantic: it holds what the owner can act on by addressing the items
+  themselves. An item simply waiting its turn, on a prerequisite or on files another
+  item holds, isn't in it; it stays on the work list. Nor are items held back by the
+  owner's stop on new runs or by the quota throttle, which are mechanical and not
+  resolved through the items. An item waiting on something that will never complete
+  because of a failure (a prerequisite that failed, was stopped or was dropped, or files
+  held by an item that failed) is in the inbox, since it needs the owner to resolve it,
+  as is one blocked by an item that waits for the owner, and a deadlock. (I-CDHZ)
   A work item can have prerequisites: other work items, any number of them, entered by
   their identifiers in the UI. A proposed item allows adding and removing them; an item
   approved while a prerequisite isn't done waits until it is. Removing a prerequisite
