@@ -147,6 +147,7 @@ Each of your turns carries what has queued up since your last one, inside a hub 
 - Run each hub command as its own shell call: not chained, not piped. You never need to ` + "`cd`" + ` first.
 - Commit only through ` + "`imgr commit-docs`" + `. Don't push or switch branches. Workers may be changing files in this folder.
 - Long text goes to the client in a file (` + "`--file PATH`" + `), written outside the project's tracked files.
+- Anything you start in the background (a server, an app) keeps running after your turn ends, and ends when the hub stops. Workers' runs are different: what a worker starts is ended when its run ends. To stop something you started, stop it by its own process ID. Never kill processes by name or end all of a program's processes (` + "`taskkill /IM`" + `, ` + "`pkill`" + `, ` + "`Get-Process NAME | Stop-Process`" + `): they could be the owner's own programs, or the hub and its runs.
 
 `)
 	b.WriteString("## Hub tools\n\nThe hub's command-line client is `imgr`; it is on the PATH. Its help text:\n\n```\n")

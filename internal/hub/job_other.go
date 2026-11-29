@@ -18,6 +18,8 @@ import (
 // W-C4D4). A group is weaker than a job: a process that starts a new session or group of
 // its own (a daemon, setsid) leaves it, and the hub's runs don't end with the hub as they
 // do on Windows. Where /proc lists processes (Linux) the run's log names what was ended.
+// A steward's turn (own false) has its group left alone when it ends, so what it starts
+// keeps running (R-QD62).
 type runJob struct{}
 
 func newRunJob() (*runJob, error) { return &runJob{}, nil }
@@ -30,12 +32,15 @@ func (j *runJob) prepare(cmd *exec.Cmd) {
 	cmd.SysProcAttr.Setpgid = true
 }
 
-func (j *runJob) adopt(p *os.Process) (*procJob, error) { return &procJob{pgid: p.Pid}, nil }
-func (j *runJob) close()                                {}
+func (j *runJob) adopt(p *os.Process, own bool) (*procJob, error) {
+	return &procJob{pgid: p.Pid, keep: !own}, nil
+}
+func (j *runJob) close() {}
 
 // procJob is one run's process group.
 type procJob struct {
 	pgid  int
+	keep  bool // a steward's turn: its group isn't ended, only its own process
 	once  sync.Once
 	ended []string
 }
@@ -47,6 +52,9 @@ func (pj *procJob) exited() <-chan struct{} { return nil }
 // own process, named where /proc says what they are.
 func (pj *procJob) end() []string {
 	pj.once.Do(func() {
+		if pj.keep {
+			return
+		}
 		listed, ok := groupMembers(pj.pgid)
 		for _, m := range listed {
 			if m != "" {

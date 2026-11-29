@@ -52,7 +52,7 @@ func TestJobEndsRunsWhenClosed(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.adopt(cmd.Process); err != nil {
+	if _, err := j.adopt(cmd.Process, true); err != nil {
 		_ = cmd.Process.Kill()
 		t.Fatal(err)
 	}

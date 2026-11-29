@@ -197,6 +197,11 @@ func (h *Hub) launch(it *Item) error {
 	return nil
 }
 
+// outputGrace is how long the hub goes on reading a run's output after the run's own process
+// has ended, before it takes the output as finished: anything a process wrote before it ended
+// is read by then, and a server the steward left running can't hold the turn open.
+var outputGrace = 5 * time.Second
+
 // finishFunc settles a run once its process has ended. Callers hold h.mu.
 type finishFunc func(r *Run, pr *proc, gotResult bool, errTail []string)
 
@@ -255,8 +260,11 @@ func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, en
 	var pj *procJob
 	if h.job != nil {
 		// A run that can't be put in its jobs isn't let run: it could outlive the hub, or
-		// leave behind what it starts.
-		if pj, err = h.job.adopt(cmd.Process); err != nil {
+		// leave behind what it starts. A steward's turn gets no job of its own: what it
+		// starts keeps running after the turn and ends with the hub (R-QD62); a worker's or
+		// an audit's is ended when the run ends (R-8KPS).
+		own := h.st.stewardByName(run.Worker) == nil
+		if pj, err = h.job.adopt(cmd.Process, own); err != nil {
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
 			logf.Close()
@@ -325,12 +333,32 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		sent["images"] = n // the log says how many; the images themselves stay in chat-images
 	}
 	writeLog(sent)
+	readDone := make(chan struct{}) // closed once the run's output has been read to its end
+	errDone := make(chan struct{})  // and its error output
 	if pr.job != nil {
 		if ch := pr.job.exited(); ch != nil {
 			// The run ends when its own process does: what it started is ended then, not
 			// when the hub has finished reading the run's output, which a leftover could
-			// hold open.
-			go func() { <-ch; pr.job.end() }()
+			// hold open. What a steward's turn started isn't ended (R-QD62), and may hold
+			// the output open for good, so a while after the run's process has ended the
+			// hub stops reading it.
+			go func() {
+				<-ch
+				pr.job.end()
+				deadline := time.After(outputGrace)
+				for _, d := range []chan struct{}{readDone, errDone} {
+					select {
+					case <-d:
+					case <-deadline:
+						for _, r := range []io.Reader{stdout, stderr} {
+							if c, ok := r.(io.Closer); ok {
+								c.Close()
+							}
+						}
+						return
+					}
+				}
+			}()
 		}
 	}
 	first, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
@@ -339,7 +367,6 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	}
 
 	var errTail []string
-	errDone := make(chan struct{})
 	go func() {
 		sc := bufio.NewScanner(stderr)
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
@@ -423,6 +450,7 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	if !closed {
 		stdin.Close()
 	}
+	close(readDone)
 	// The process should exit once its input is closed; don't wait forever.
 	done := make(chan error, 1)
 	go func() { <-errDone; done <- pr.cmd.Wait() }()

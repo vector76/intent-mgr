@@ -27,6 +27,10 @@ import (
 // run's job, ends it all and names it in the run's log. Nothing outside the run's job is
 // touched: the owner's programs, the hub, the steward and other runs are in other jobs or
 // none.
+//
+// A steward's turn is the exception (R-QD62, W-ZGYF): it is put in the hub's job only, with
+// no job of its own, so what it starts (a server the owner asked for) keeps running after the
+// turn ends, and still ends when the hub does.
 
 var (
 	kernel32                     = syscall.NewLazyDLL("kernel32.dll")
@@ -130,9 +134,11 @@ func (j *runJob) prepare(cmd *exec.Cmd) {
 	cmd.SysProcAttr.CreationFlags |= createSuspended
 }
 
-// adopt puts a process started with prepare in the hub's job and in a job of its own nested
-// inside it, then lets it run. On an error the process is still suspended; the caller kills it.
-func (j *runJob) adopt(p *os.Process) (*procJob, error) {
+// adopt puts a process started with prepare in the hub's job and, when own is set, in a job
+// of its own nested inside it, then lets it run. Without one (a steward's turn) what it starts
+// outlives the run and ends with the hub. On an error the process is still suspended; the
+// caller kills it.
+func (j *runJob) adopt(p *os.Process, own bool) (*procJob, error) {
 	ph, err := syscall.OpenProcess(processSetQuota|processTerminate|syscall.SYNCHRONIZE, false, uint32(p.Pid))
 	if err != nil {
 		return nil, fmt.Errorf("opening the run's process: %v", err)
@@ -143,15 +149,12 @@ func (j *runJob) adopt(p *os.Process) (*procJob, error) {
 	}
 	// The run's own job: assigning a process that is already in the hub's job nests it
 	// there, so the hub's job still ends it with the hub.
-	rh, err := newKillOnCloseJob()
-	if err != nil {
-		syscall.CloseHandle(ph)
-		return nil, fmt.Errorf("creating the run's job object: %v", err)
-	}
-	if r, _, err := procAssignProcessToJobObject.Call(uintptr(rh), uintptr(ph)); r == 0 {
-		syscall.CloseHandle(rh)
-		syscall.CloseHandle(ph)
-		return nil, fmt.Errorf("putting the run in its own job object: %v", err)
+	var rh syscall.Handle
+	if own {
+		if rh, err = ownJob(ph); err != nil {
+			syscall.CloseHandle(ph)
+			return nil, err
+		}
 	}
 	pj := &procJob{h: rh, main: uint32(p.Pid), exit: make(chan struct{})}
 	if err := resumeProcess(uint32(p.Pid)); err != nil {
@@ -167,7 +170,21 @@ func (j *runJob) adopt(p *os.Process) (*procJob, error) {
 	return pj, nil
 }
 
-// procJob is one run's own job: the run's process and everything it starts.
+// ownJob creates a run's own job, nested in the hub's, and puts the run's process in it.
+func ownJob(ph syscall.Handle) (syscall.Handle, error) {
+	rh, err := newKillOnCloseJob()
+	if err != nil {
+		return 0, fmt.Errorf("creating the run's job object: %v", err)
+	}
+	if r, _, err := procAssignProcessToJobObject.Call(uintptr(rh), uintptr(ph)); r == 0 {
+		syscall.CloseHandle(rh)
+		return 0, fmt.Errorf("putting the run in its own job object: %v", err)
+	}
+	return rh, nil
+}
+
+// procJob is one run's own job: the run's process and everything it starts. h is 0 for a run
+// without a job of its own (a steward's turn): it only says when the run's process has ended.
 type procJob struct {
 	h     syscall.Handle
 	main  uint32        // the run's own process
@@ -181,9 +198,12 @@ func (pj *procJob) exited() <-chan struct{} { return pj.exit }
 
 // end ends every process still in the run's job and returns the ones other than the run's
 // own process, named for the run's log. Only the first call does anything; later calls
-// return what it ended.
+// return what it ended. A run without a job of its own has nothing ended.
 func (pj *procJob) end() []string {
 	pj.once.Do(func() {
+		if pj.h == 0 {
+			return
+		}
 		names := processNames()
 		for _, pid := range pj.pids() {
 			if pid != pj.main {
