@@ -43,7 +43,10 @@ One binary, `imgr`, is both the hub and its command-line client.
   While the dashboard doesn't recommend slack release, work items that would start wait,
   and start on their own once it does.
   Runs already going carry on and the steward is never held back; if the dashboard can't
-  be reached, nothing is held back. A 🪫 in the header shows while it holds runs back.
+  be reached, nothing is held back. While the setting is on, the header shows 🪫 while it
+  holds runs back and 🔋 while it doesn't; hovering over either shows the dashboard's
+  verdict, how much of each window is used against what is expected, and whether its pause
+  is on, or why the dashboard can't be reached.
 - **Audits** (R-H0WT, R-7RQ2): after a work item's review, and before its commit, a separate
   read-only run in a fresh session checks what the item touched against the requirements it
   cites and the vision and intent they rest on. Findings about the item go back to its worker

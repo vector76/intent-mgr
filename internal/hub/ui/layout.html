@@ -103,8 +103,11 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .lock.locked { background:var(--ok); }
 /* A fixed dark red, the same in both themes (not the theme's error red, which is light in dark mode). */
 .lock.unlocked { background:#8a1f1f; }
-/* The low battery before the padlock: new worker runs wait because the usage dashboard doesn't allow slack release (R-S53C, quota.go). */
-.quota { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; background:var(--warnbg); border:1px solid var(--warn); box-sizing:border-box; margin-right:-12px; }
+/* The battery before the padlock, while the quota-pace throttle is on (R-S53C, quota.go): 🔋 while
+   nothing is held back, 🪫 (.held) while new worker runs wait because the usage dashboard doesn't
+   allow slack release. Hovering shows the dashboard's verdict and how each window stands. */
+.quota { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; background:var(--okbg); border:1px solid var(--ok); box-sizing:border-box; margin-right:-12px; }
+.quota.held { background:var(--warnbg); border-color:var(--warn); }
 .quota:hover { text-decoration:none; filter:brightness(1.1); }
 .quota[hidden] { display:none; }
 /* The robot at the right of the header: whether any Claude run is going on (R-N8PX). */
@@ -556,15 +559,19 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   // The same answer carries what is running, for the robot in the header; the header isn't
   // replaced by the refresh, and this runs even while the refresh waits for typing.
   var seen = null;
-  // The low battery in the header (R-S53C): shown only while the usage dashboard's verdict holds new
-  // worker runs back, its tooltip saying how each window stands.
+  // The battery in the header (R-S53C): shown while the quota-pace setting is on, 🪫 while the usage
+  // dashboard's verdict holds new worker runs back and 🔋 while it doesn't, its tooltip saying the
+  // verdict and how each window stands.
   function showQuota(q) {
     var i = document.getElementById("quota-icon");
     if (!i) return;
-    var on = !!(q && q.throttled);
+    var on = !!(q && q.on), held = on && !!q.throttled;
     i.hidden = !on;
-    i.title = on ? q.title : "";
-    i.setAttribute("aria-label", on ? q.title : "");
+    i.classList.toggle("held", held);
+    var g = i.querySelector("span");
+    if (g) g.textContent = held ? "🪫" : "🔋";
+    i.title = on ? (q.title || "") : "";
+    i.setAttribute("aria-label", i.title);
   }
   function poll() {
     if (document.hidden) return;

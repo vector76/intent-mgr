@@ -70,10 +70,12 @@ type quotaReading struct {
 }
 
 // QuotaView is the throttle's state for the UI: the header's icon and the notes on the pages.
+// While the setting is on, the header shows 🪫 while new runs are held back and 🔋 while they
+// aren't, the dashboard unavailable included; with it off, no icon shows (R-S53C, I-8P4A).
 type QuotaView struct {
-	On          bool   `json:"on"`          // the setting is on
-	Throttled   bool   `json:"throttled"`   // new worker runs are held back now
-	Title       string `json:"title"`       // the icon's tooltip: the verdict, and how each window stands
+	On          bool   `json:"on"`          // the setting is on: the icon shows
+	Throttled   bool   `json:"throttled"`   // new worker runs are held back now: 🪫, not 🔋
+	Title       string `json:"title"`       // the icon's tooltip: the verdict, how each window stands, the dashboard's pause
 	Reason      string `json:"reason"`      // the reason an item that waits gives
 	Unavailable string `json:"unavailable"` // the dashboard isn't available: why (only while the setting is on)
 }
@@ -116,29 +118,49 @@ func (h *Hub) quotaView() QuotaView {
 	if !v.On {
 		return v
 	}
+	const free = "Nothing is held back: "
 	switch {
 	case h.quota.At.IsZero():
 		// not asked yet: the first answer comes within seconds of the setting going on
+		v.Title = free + "the hub is asking the usage dashboard at " + h.quotaURL() + " whether it allows slack release."
+		return v
 	case !h.quotaFresh(time.Now()):
 		v.Unavailable = "the hub hasn't had an answer from the usage dashboard lately"
 	case h.quota.Unavailable != "":
 		v.Unavailable = h.quota.Unavailable
-	case h.quota.Held:
-		v.Throttled = true
-		v.Reason = "the usage dashboard doesn't allow slack release"
-		if h.quota.Paused {
-			v.Reason += " (its pause is on)"
-		}
-		var parts []string
-		for _, w := range h.quota.Windows {
+	}
+	if v.Unavailable != "" {
+		v.Title = free + v.Unavailable + ", so new worker runs start as usual."
+		return v
+	}
+	// The windows the dashboard reports, to explain the verdict; one it leaves out isn't listed.
+	var parts []string
+	for _, w := range h.quota.Windows {
+		if !w.Absent {
 			parts = append(parts, w.String())
 		}
-		if len(parts) > 0 {
-			v.Reason += ": " + strings.Join(parts, "; ")
-		}
-		v.Title = "New worker runs wait: " + v.Reason +
-			". They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back."
 	}
+	windows := ""
+	if len(parts) > 0 {
+		windows = ": " + strings.Join(parts, "; ")
+	}
+	if !h.quota.Held {
+		pause := " The dashboard's pause is off."
+		if h.quota.Paused {
+			pause = " The dashboard's pause is on."
+		}
+		v.Title = free + "the usage dashboard allows slack release" + windows + "." + pause
+		return v
+	}
+	v.Throttled = true
+	v.Reason = "the usage dashboard doesn't allow slack release"
+	pause := " The dashboard's pause is off." // the reason says so when it is on
+	if h.quota.Paused {
+		v.Reason, pause = v.Reason+" (its pause is on)", ""
+	}
+	v.Reason += windows
+	v.Title = "New worker runs wait: " + v.Reason + "." + pause +
+		" They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back."
 	return v
 }
 
@@ -185,10 +207,10 @@ func (h *Hub) quotaPoller() {
 		}
 		after := h.quotaView()
 		// The pages' main part shows which items wait and whether the dashboard is there; the
-		// header's icon follows the poll of /ui/version on its own. The windows' amounts in the
-		// reason move on nearly every reading, so they alone don't refresh the pages: the tooltip,
-		// which the pages' poll keeps current, follows them, and a page shows them as of its
-		// last refresh.
+		// header's icon (🪫 or 🔋) follows the poll of /ui/version on its own. The windows'
+		// amounts in the reason move on nearly every reading, so they alone don't refresh the
+		// pages: the tooltip, which the pages' poll keeps current, follows them, and a page shows
+		// them as of its last refresh.
 		if before.Throttled != after.Throttled || before.Unavailable != after.Unavailable {
 			h.version++
 		}

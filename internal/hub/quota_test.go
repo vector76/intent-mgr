@@ -136,13 +136,23 @@ func (th *testHub) quotaHoldsNow() bool {
 	return th.quotaHolds()
 }
 
-func iconShown(page string) bool {
+// iconShown is the header's battery as the page renders it: "🪫", "🔋", or "" when it isn't shown.
+func iconShown(page string) string {
 	i := strings.Index(page, `id="quota-icon"`)
 	if i < 0 {
-		return false
+		return ""
 	}
-	end := strings.Index(page[i:], ">")
-	return !strings.Contains(page[i:i+end], " hidden")
+	end := strings.Index(page[i:], "</a>")
+	tag := page[i : i+end]
+	if strings.Contains(tag[:strings.Index(tag, ">")], " hidden") {
+		return ""
+	}
+	for _, g := range []string{"🪫", "🔋"} {
+		if strings.Contains(tag, g) {
+			return g
+		}
+	}
+	return ""
 }
 
 // Check 1: off by default, the default address, and both kept across a restart.
@@ -218,8 +228,13 @@ func TestQuotaOffStartsAsBefore(t *testing.T) {
 	if d.hitCount() != 0 {
 		t.Errorf("the dashboard was asked %d times with the throttle off", d.hitCount())
 	}
-	if iconShown(th.quotaPage("/")) {
-		t.Error("the icon shows with the throttle off")
+	for _, p := range []string{"/", "/projects", "/digest", "/chat", "/items/" + id} {
+		if g := iconShown(th.quotaPage(p)); g != "" {
+			t.Errorf("%s shows %s with the throttle off", p, g)
+		}
+	}
+	if q := th.versionQuota(); q.On || q.Title != "" {
+		t.Errorf("the icon's state with the throttle off: %+v", q)
 	}
 }
 
@@ -248,15 +263,15 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 		t.Errorf("show:\n%s", show)
 	}
 	home := th.quotaPage("/")
-	if !strings.Contains(home, "It waits because "+html.EscapeString(why)) || !iconShown(home) {
+	if !strings.Contains(home, "It waits because "+html.EscapeString(why)) || iconShown(home) != "🪫" {
 		t.Errorf("the inbox page doesn't show the wait or the icon")
 	}
-	if item := th.quotaPage("/items/" + id); !strings.Contains(item, "It waits because "+html.EscapeString(why)) || !iconShown(item) {
+	if item := th.quotaPage("/items/" + id); !strings.Contains(item, "It waits because "+html.EscapeString(why)) || iconShown(item) != "🪫" {
 		t.Errorf("the item's page doesn't show the wait or the icon")
 	}
 	for _, p := range []string{"/projects", "/digest", "/chat"} {
-		if !iconShown(th.quotaPage(p)) {
-			t.Errorf("%s has no icon", p)
+		if g := iconShown(th.quotaPage(p)); g != "🪫" {
+			t.Errorf("%s shows %q, not 🪫", p, g)
 		}
 	}
 	q := th.versionQuota()
@@ -293,11 +308,23 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 	// its linear pace (the case that throttled before): not throttled, and it starts on its own
 	d.set(slackBody(0.6, -0.006, true))
 	th.waitStatus(id, StRunning, StHeld)
-	if q := th.versionQuota(); q.Throttled || q.Unavailable != "" {
+	// W-Q6TK checks 2, 4 and 6: the battery turns to 🔋, its tooltip still says how each window stands
+	q = th.waitQuota(func(v QuotaView) bool { return !v.Throttled && v.Unavailable == "" })
+	if !q.On || !strings.Contains(q.Title, "the usage dashboard allows slack release: 5-hour session -20.0% used, 40.0% expected by now; weekly 40.6% used, 40.0% expected by now.") ||
+		!strings.Contains(q.Title, "pause is off") {
 		t.Errorf("after the dashboard allows slack release: %+v", q)
 	}
-	if iconShown(th.quotaPage("/")) {
-		t.Error("the icon still shows once nothing is held back")
+	for _, p := range []string{"/", "/projects", "/digest", "/chat", "/items/" + id} {
+		if g := iconShown(th.quotaPage(p)); g != "🔋" {
+			t.Errorf("%s shows %q once nothing is held back, not 🔋", p, g)
+		}
+	}
+	// turning the setting off hides the icon on the next poll
+	if _, err := th.ChangeQuota("off", ""); err != nil {
+		t.Fatal(err)
+	}
+	if q := th.versionQuota(); q.On || q.Throttled || q.Title != "" {
+		t.Errorf("after the setting is turned off: %+v", q)
 	}
 }
 
@@ -348,15 +375,16 @@ func TestQuotaDashboardUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := th.waitQuota(func(v QuotaView) bool { return v.Unavailable != "" })
-	if !strings.Contains(v.Unavailable, "can't be reached") || v.Throttled {
+	if !strings.Contains(v.Unavailable, "can't be reached") || v.Throttled || !v.On ||
+		v.Title != "Nothing is held back: the usage dashboard at "+addr+" can't be reached, so new worker runs start as usual." {
 		t.Errorf("unreachable: %+v", v)
 	}
 	id := th.addItem(makeProject(t, false))
 	th.waitStatus(id, StHeld)
 	for _, p := range []string{"/", "/projects", "/items/" + id} {
 		page := th.quotaPage(p)
-		if !strings.Contains(page, "the usage dashboard isn't available") || iconShown(page) {
-			t.Errorf("%s doesn't say the dashboard isn't available, or shows the icon", p)
+		if !strings.Contains(page, "the usage dashboard isn't available") || iconShown(page) != "🔋" {
+			t.Errorf("%s doesn't say the dashboard isn't available, or doesn't show 🔋", p)
 		}
 	}
 	if !strings.Contains(th.InboxText(), "the usage dashboard isn't available") {
@@ -602,5 +630,37 @@ func TestQuotaContinueWaits(t *testing.T) {
 	}
 	if a := h.Activity(); a.Throttled != 1 {
 		t.Errorf("throttled count %d, want 1", a.Throttled)
+	}
+}
+
+// W-Q6TK checks 2 to 5: the battery's tooltip gives the verdict, each window the dashboard
+// reports (one it leaves out isn't listed) and its pause, and says so when it can't be reached.
+func TestQuotaIconTitle(t *testing.T) {
+	h := limitHub(t, t.TempDir())
+	used := 12.5
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if v := h.quotaView(); v.On || v.Title != "" {
+		t.Errorf("off: %+v", v)
+	}
+	h.st.Settings.QuotaThrottle = true
+	if v := h.quotaView(); !v.On || v.Throttled || !strings.Contains(v.Title, "asking the usage dashboard") {
+		t.Errorf("not asked yet: %+v", v)
+	}
+	wins := []quotaWindow{{Window: "5-hour session", Absent: true}, {Window: "weekly", Used: &used, Expected: 30}}
+	h.quota = quotaReading{At: time.Now(), Windows: wins}
+	v := h.quotaView()
+	if want := "Nothing is held back: the usage dashboard allows slack release: weekly 12.5% used, 30.0% expected by now. The dashboard's pause is off."; v.Throttled || v.Title != want {
+		t.Errorf("released:\n got %q\nwant %q", v.Title, want)
+	}
+	h.quota = quotaReading{At: time.Now(), Held: true, Paused: true, Windows: wins}
+	v = h.quotaView()
+	if !v.Throttled || strings.Contains(v.Title, "5-hour") || strings.Count(v.Title, "pause") != 1 ||
+		!strings.HasPrefix(v.Title, "New worker runs wait: the usage dashboard doesn't allow slack release (its pause is on): weekly 12.5% used, 30.0% expected by now. They start") {
+		t.Errorf("held: %+v", v)
+	}
+	h.quota = quotaReading{At: time.Now(), Unavailable: "the usage dashboard at http://x can't be reached"}
+	if v := h.quotaView(); v.Throttled || !v.On || !strings.Contains(v.Title, "can't be reached") {
+		t.Errorf("unreachable: %+v", v)
 	}
 }
