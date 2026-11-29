@@ -234,6 +234,10 @@ what workers send up, built without stopping for the owner's questions.
 - **R-A4XN** (target) The owner can paste images into the steward chat's text box in the
   UI, and the steward receives them with the message. (I-GY1Z)
   *Status: built (audit AU-1).*
+- **R-MV1P** (target) In the steward chat's text box, Enter sends the message and
+  Shift+Enter adds a new line, as in other chat tools, so the owner's habits carry between
+  them. A setting switches it to Enter adding a new line and Ctrl+Enter sending. (I-GGZZ)
+  *Status: not built.*
 - **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
   intent entry made from chat is written by the hub from those stored words, never
   retyped by the steward; the steward only chooses which messages state, refine or

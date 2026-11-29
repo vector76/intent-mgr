@@ -339,6 +339,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   not a commit each, because they're tightly linked. (I-1XZX)
   The owner can paste images into the chat's text box, and they reach the steward.
   (I-GY1Z)
+  Enter sends a chat message and Shift+Enter adds a line, as in other chat tools; a
+  setting swaps that for Enter adding a line and Ctrl+Enter sending. (I-GGZZ)
   The owner can start a fresh chat with the steward, to save the steward's context. Past
   chats go to a list where they can be read and resumed. (I-GVWH) The New chat button sits
   near the bottom of the steward page, so it is in reach after a long chat without
