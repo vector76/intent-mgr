@@ -120,6 +120,22 @@ branch, and commits it in the kit's repository. Audits find an item's code throu
 (`imgr code W-XXXX` shows the commit's changes; `imgr code` lists the notes). A project with no
 kit keeps answers in the hub only.
 
+The kit's core is built into `imgr` too (R-PJP0). `imgr entry` takes the kit's `entry.py`
+command line and works locally, with no hub, in either layout, from anywhere in the project:
+
+```
+imgr entry intent|decision|lesson|research|concept|experiment --slug NAME --file DRAFT [--no-commit]
+imgr entry docs -m "what changed" [--entry PATH ... | --entries-only | --no-entries]
+imgr entry id R                          # a new identifier, for a requirement written by hand
+imgr entry duplicates                    # identifiers used more than once, here and on main
+```
+
+It writes and commits what `entry.py` does on the same input, refusals and the secret guard
+included (`go test ./internal/kit -run Parity` compares the two). The hub's capture, decide and
+commit-docs call the same code, so they need no Python. The kit's Python tools stay and keep
+working, and its hooks and rules still use them for now. Inside a run the hub started, `imgr
+entry` only draws identifiers and checks for duplicates; the record is written through the hub.
+
 ## Tests
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a

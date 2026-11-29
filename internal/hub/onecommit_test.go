@@ -12,8 +12,8 @@ import (
 )
 
 // W-PPY5 (R-B11Z): a steward's intent entry and the documents updated from it land in one
-// commit. These run the project's real intent-kit tools (entry.py and what it imports) in
-// a scratch repository.
+// commit. These run the kit's real code (package kit, which the hub calls in place of
+// entry.py) in a scratch repository.
 
 // realKitProject is a git repository holding a copy of this project's intent-kit tools and
 // config, with a vision and requirements committed, and an untracked file at the top that
@@ -21,10 +21,8 @@ import (
 // through the hub now stops the steward's commits altogether: intentlog_test.go.)
 func realKitProject(t *testing.T) string {
 	t.Helper()
-	for _, tool := range []string{"git", findPython()} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skip(tool + " is needed")
-		}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is needed")
 	}
 	kit := filepath.Join("..", "..", "intent-kit")
 	tools, _ := filepath.Glob(filepath.Join(kit, "tools", "*.py"))
@@ -259,6 +257,9 @@ func TestTurnEndCommitsWaitingEntry(t *testing.T) {
 // Check 4: run by hand without --no-commit, entry.py intent and extract_human_messages.py
 // commit the entry at once, as before.
 func TestHandRunToolsStillCommitAtOnce(t *testing.T) {
+	if _, err := exec.LookPath(findPython()); err != nil {
+		t.Skip("python is needed for the kit's own tools")
+	}
 	root := realKitProject(t)
 	py := findPython()
 	run := func(args ...string) string {
@@ -301,4 +302,66 @@ func TestHandRunToolsStillCommitAtOnce(t *testing.T) {
 	if subs := newCommits(t, root); len(subs) != 3 || subs[0] != "Add "+id3+": small" {
 		t.Fatalf("docs with only an entry waiting: commits %q", subs)
 	}
+}
+
+// W-MZ75 (R-PJP0): the steward's capture, decide and commit-docs need no Python. The hub
+// runs the kit's code itself; here every folder on the PATH that holds a python is taken off
+// it (git keeps the rest of its environment), and the hub's own setting names a python that
+// doesn't exist.
+func TestStewardToolsWithoutPython(t *testing.T) {
+	root := realKitProject(t)
+	var keep []string
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		has := false
+		for _, p := range []string{"python", "python3", "py"} {
+			for _, ext := range []string{"", ".exe", ".bat", ".cmd"} {
+				if st, err := os.Stat(filepath.Join(dir, p+ext)); err == nil && !st.IsDir() {
+					has = true
+				}
+			}
+		}
+		if !has {
+			keep = append(keep, dir)
+		}
+	}
+	t.Setenv("PATH", strings.Join(keep, string(os.PathListSeparator)))
+	for _, p := range []string{"python", "python3", "py"} {
+		if at, err := exec.LookPath(p); err == nil {
+			t.Fatalf("%s is still on the PATH: %s", p, at)
+		}
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git shares a folder with python on this PATH")
+	}
+	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", Model: "fake", Claude: "claude-not-run",
+		Python: filepath.Join(t.TempDir(), "no-such-python")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.AddProject(root, "proj"); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	p := h.st.project("proj")
+	h.st.Stewards = append(h.st.Stewards, &Steward{Project: p.ID, Name: "steward-of-proj", SessionID: "steward-session", State: "idle", Chat: "chat-1"})
+	h.st.Chat = append(h.st.Chat, &ChatMessage{ID: "M-1", Project: p.ID, Chat: "chat-1", From: "owner", Text: "Keep it simple.", At: now()})
+	h.mu.Unlock()
+	id := capture(t, h, "M-1", "keep-simple")
+	did, _ := decide(t, h, "plain-exports", decisionDraft)
+	editDocs(t, root, id)
+	if _, err := h.CommitDocs("steward-of-proj", "Vision: keep it simple"); err != nil {
+		t.Fatal(err)
+	}
+	subs := newCommits(t, root)
+	if len(subs) != 1 || subs[0] != "Add "+id+", "+did+"; Vision: keep it simple" {
+		t.Fatalf("commits: %q", subs)
+	}
+	if got := headSessions(t, root); len(got) != 1 || got[0] != "steward-session" {
+		t.Errorf("Session trailer %v, want the steward's", got)
+	}
+	entry, _ := os.ReadFile(filepath.Join(root, "intent-kit/intent/log/"+id+"-keep-simple.md"))
+	if !strings.Contains(string(entry), "id: "+id+"\nauthor: Owner\n") || !strings.Contains(string(entry), "Keep it simple.\n") {
+		t.Errorf("the entry: %q", entry)
+	}
+	strayStaysOut(t, root)
 }

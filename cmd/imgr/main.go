@@ -2,11 +2,13 @@
 package main
 
 import (
+	"fmt"
 	"os"
 
 	"intent-mgr/internal/cli"
 	"intent-mgr/internal/guard"
 	"intent-mgr/internal/hub"
+	"intent-mgr/internal/kit"
 )
 
 func main() {
@@ -15,6 +17,14 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		os.Exit(hub.ServeMain(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "entry" {
+		// local: the kit's entries and document commits, with no hub (R-PJP0)
+		if cli.AsWorker() && !cli.EntryAllowedInRun(os.Args[2:]) {
+			fmt.Fprintln(os.Stderr, cli.EntryRefusedInRun)
+			os.Exit(1)
+		}
+		os.Exit(kit.Main(os.Args[2:]))
 	}
 	os.Exit(cli.Main(os.Args[1:]))
 }

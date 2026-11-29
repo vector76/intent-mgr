@@ -2,6 +2,7 @@ package hub
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"intent-mgr/internal/kit"
 )
 
 // Record-keeping in the project's intent-kit: the owner's words as intent entries, and
@@ -86,9 +89,9 @@ var kitMu sync.Mutex
 var intentIDRe = regexp.MustCompile(`\bI-[0-9A-Z]{4}\b`)
 
 // captureIntent records the owner's words verbatim as an intent entry through the project's
-// intent-kit (entry.py intent), with the text they answer quoted as not intent. It returns
+// intent-kit (imgr entry intent), with the text they answer quoted as not intent. It returns
 // the entry's identifier, or "hub-only" for a project without intent-kit. session is the
-// agent the hub captures it for, whose session the commit's trailer names (see kitTool).
+// agent the hub captures it for, whose session the commit's trailer names (see kitEntry).
 func (h *Hub) captureIntent(root, session, slug, words, at, source, contextNote, context string, tags []string) (string, error) {
 	return h.captureIntentMulti(root, session, slug, []string{words}, []string{at}, source, contextNote, context, tags)
 }
@@ -100,11 +103,10 @@ func (h *Hub) captureIntentMulti(root, session, slug string, words, stamps []str
 	return id, err
 }
 
-// writeIntent writes the entry through the kit (entry.py intent), which draws its
-// identifier and checks it. With noCommit it is left uncommitted (entry.py intent
-// --no-commit) and its repo-relative path is returned, for commit-docs or the end of the
-// steward's turn to commit (R-B11Z); path is "" when it was committed at once, as it is
-// with a kit that has no --no-commit.
+// writeIntent writes the entry through the kit (imgr entry intent), which draws its
+// identifier and checks it. With noCommit it is left uncommitted (--no-commit) and its
+// repo-relative path is returned, for commit-docs or the end of the steward's turn to
+// commit (R-B11Z); path is "" when it was committed at once.
 func (h *Hub) writeIntent(root, session, slug string, words, stamps []string, source, contextNote, context string, tags []string, noCommit bool) (id, path string, err error) {
 	if !hasKit(root) {
 		return "hub-only", "", nil
@@ -143,18 +145,13 @@ func (h *Hub) writeIntent(root, session, slug string, words, stamps []string, so
 
 	kitMu.Lock()
 	defer kitMu.Unlock()
-	args := []string{filepath.Join("intent-kit", "tools", "entry.py"), "intent", "--slug", slug, "--file", draft.Name()}
+	args := []string{"intent", "--slug", slug, "--file", draft.Name()}
 	if noCommit {
 		args = append(args, "--no-commit")
 	}
 	var out []byte
 	for attempt := 0; attempt < 3; attempt++ {
-		out, err = h.kitTool(root, session, 2*time.Minute, args...)
-		if noCommit && err != nil && strings.Contains(string(out), "unrecognized arguments: --no-commit") {
-			args, noCommit = args[:len(args)-1], false // an older kit: it commits the entry at once, as before
-			attempt--
-			continue
-		}
+		out, err = h.kitEntry(root, session, args...)
 		if err == nil || !strings.Contains(string(out), "index.lock") {
 			break
 		}
@@ -177,11 +174,11 @@ func (h *Hub) writeIntent(root, session, slug string, words, stamps []string, so
 	return id, path, nil
 }
 
-// wroteEntryRe finds the entry entry.py intent --no-commit wrote and left uncommitted.
+// wroteEntryRe finds the entry imgr entry intent --no-commit wrote and left uncommitted.
 var wroteEntryRe = regexp.MustCompile(`\bwrote (\S+\.md) \(I-[0-9A-Z]{4}\), not committed`)
 
 // commitWaitingEntries commits the intent entries the steward captured and hasn't yet
-// committed with commit-docs, alone (entry.py docs --entries-only), so the owner's words are
+// committed with commit-docs, alone (imgr entry docs --entries-only), so the owner's words are
 // never left uncommitted after its turn (R-B11Z). Only those entries go in the commit,
 // never other uncommitted files in the checkout. If the commit fails, they stay waiting
 // and the chat says so; the next commit-docs or turn end tries again.
@@ -219,11 +216,11 @@ func (h *Hub) commitWaitingEntries(steward string) {
 		return
 	}
 
-	args := []string{"intent-kit/tools/entry.py", "docs", "--entries-only"}
+	args := []string{"docs", "--entries-only"}
 	for _, e := range waiting {
 		args = append(args, "--entry", e)
 	}
-	out, err := h.kitTool(root, session, 2*time.Minute, args...)
+	out, err := h.kitEntry(root, session, args...)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err != nil {
@@ -331,6 +328,25 @@ func (h *Hub) kitTool(root, session string, timeout time.Duration, args ...strin
 	cmd.Dir = root
 	cmd.Env = kitEnv(session)
 	return cmd.CombinedOutput()
+}
+
+// runEntry runs the kit's entries and document commits (imgr entry: entry.py's command
+// line in Go, package kit) on the project's kit folder, in this process, with env as the
+// tool's environment. It returns what the tool printed, and an error if it refused. Tests
+// replace it to stand in for a kit.
+var runEntry = func(root string, env []string, args ...string) ([]byte, error) {
+	var buf bytes.Buffer
+	if code := kit.Run(filepath.Join(root, "intent-kit"), env, args, &buf, &buf); code != 0 {
+		return buf.Bytes(), fmt.Errorf("imgr entry: exit status %d", code)
+	}
+	return buf.Bytes(), nil
+}
+
+// kitEntry runs imgr entry for an agent, as kitTool runs a kit tool: session is that
+// agent's Claude session, named in the Session line of what it commits ("" for none, when
+// the kit's fallback, its current-session file, applies). No Python is needed.
+func (h *Hub) kitEntry(root, session string, args ...string) ([]byte, error) {
+	return runEntry(root, kitEnv(session), args...)
 }
 
 // kitEnv is the environment of a kit tool run for the given session ("" for none).

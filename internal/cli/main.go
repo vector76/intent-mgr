@@ -139,6 +139,7 @@ func TopHelp(role string) string {
 	}
 	if role == "owner" {
 		fmt.Fprintf(&b, "  %-17s %s\n", "serve", "Run the hub (imgr serve --help for its options).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "entry", "Add entries to the project's intent-kit and commit its documents, locally: no hub needed (imgr entry --help).")
 	}
 	b.WriteString("\nRun 'imgr <command> --help' for one command, or 'imgr help --all' for all of them.\n")
 	b.WriteString("Results are printed as plain text. Exit code 0 means the hub accepted the call;\n" +
@@ -153,6 +154,25 @@ func TopHelp(role string) string {
 			"'imgr serve' prints it when it starts, and it changes each time the hub starts.\n")
 	}
 	return b.String()
+}
+
+// EntryRefusedInRun is what imgr entry says inside a run the hub started, for anything that
+// would write or commit the record: there the record is written through the hub (R-PJP0).
+const EntryRefusedInRun = "imgr entry: refused inside a run the hub started: the record is written through the hub. " +
+	"The steward uses imgr capture, imgr decide and imgr commit-docs; a worker proposes changes " +
+	"(imgr propose-decision, imgr note, imgr propose-followup)."
+
+// EntryAllowedInRun says whether imgr entry with these arguments may run inside a run the
+// hub started: only its help, a new identifier (id) and the duplicate check, which write nothing.
+func EntryAllowedInRun(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "--help", "-h", "help", "id", "duplicates":
+		return true
+	}
+	return false
 }
 
 // AllHelp is the list of commands followed by every command's help, for one role. For a

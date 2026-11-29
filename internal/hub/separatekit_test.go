@@ -271,13 +271,11 @@ func TestSeparateKitIntentLogCheck(t *testing.T) {
 	}
 }
 
-// With the real kit tools in a separate kit, the hub's capture and commit-docs commit in the
+// With the real kit code in a separate kit, the hub's capture and commit-docs commit in the
 // kit's repository, and the code repository gets nothing.
 func TestSeparateKitRealTools(t *testing.T) {
-	for _, tool := range []string{"git", findPython()} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skip(tool + " is needed")
-		}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is needed")
 	}
 	src := filepath.Join("..", "..", "intent-kit")
 	tools, _ := filepath.Glob(filepath.Join(src, "tools", "*.py"))

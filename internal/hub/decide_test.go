@@ -12,8 +12,8 @@ import (
 )
 
 // W-GCGH (R-5PVE, R-B11Z): the steward records a new decision through the hub, committed in
-// the same commit as the rest of its changes. These run the project's real intent-kit tools
-// in a scratch repository (onecommit_test.go).
+// the same commit as the rest of its changes. These run the kit's real code in a scratch
+// repository (onecommit_test.go).
 
 const decisionDraft = `---
 id: {ID}
@@ -192,6 +192,9 @@ func TestDecideListed(t *testing.T) {
 // repository isn't a full kit setup (no hooks, no record, no rendered rules), so check
 // reports those; nothing it reports may be about the decision or its identifier.
 func TestDecideKitCheck(t *testing.T) {
+	if _, err := exec.LookPath(findPython()); err != nil {
+		t.Skip("python is needed for kit.py check")
+	}
 	h, root := kitHub(t)
 	did, _ := decide(t, h, "plain-exports", decisionDraft)
 	if _, err := h.CommitDocs("steward-of-proj", "Decision: plain exports"); err != nil {

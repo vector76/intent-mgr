@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 )
 
 // The steward: one standing agent per project, the one the owner talks to (founding design
@@ -543,7 +542,7 @@ func (h *Hub) FlagItem(steward, id, reason string) (string, error) {
 	return it.ID + " flagged; the owner sees it on the item.", nil
 }
 
-// CommitDocs commits the current-view documents through the kit (entry.py docs), with the
+// CommitDocs commits the current-view documents through the kit (imgr entry docs), with the
 // intent entries the steward captured and hasn't committed yet, in one commit (R-B11Z). Only
 // those entries go in, never other uncommitted files in the log.
 func (h *Hub) CommitDocs(steward, message string) (string, error) {
@@ -577,18 +576,14 @@ func (h *Hub) CommitDocs(steward, message string) (string, error) {
 	if len(problems) > 0 {
 		return "", refuse(409, "nothing was committed, not even the documents: %s", intentLogRefusal(problems))
 	}
-	args := []string{"intent-kit/tools/entry.py", "docs", "-m", oneLine(message, 200)}
+	args := []string{"docs", "-m", oneLine(message, 200)}
 	for _, e := range waiting {
 		args = append(args, "--entry", e)
 	}
 	if len(waiting) == 0 {
 		args = append(args, "--no-entries") // not an entry someone else left uncommitted in the log
 	}
-	out, cerr := h.kitTool(p.Path, session, 2*time.Minute, args...)
-	if cerr != nil && len(waiting) == 0 && strings.Contains(string(out), "unrecognized arguments: --no-entries") {
-		// an older kit, whose docs never takes entries
-		out, cerr = h.kitTool(p.Path, session, 2*time.Minute, args[:len(args)-1]...)
-	}
+	out, cerr := h.kitEntry(p.Path, session, args...)
 	text := strings.TrimSpace(string(out))
 	if cerr != nil {
 		return "", refuse(500, "not committed: %s", lastLines(text+" "+cerr.Error(), 6))

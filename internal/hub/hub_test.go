@@ -246,6 +246,47 @@ eid = "I-T%03d" % n
 print(f"entry: committed intent-kit/intent/log/{eid}-{slug}.md on main")
 `
 
+// The hub runs the kit's entries in Go (runEntry), not entry.py. A project whose entry.py
+// is entryStub is a stand-in kit: stubEntry does in its place what the stub script does
+// (numbered I-T001, ... entries, no git), so tests of the hub's own behaviour need no
+// repository. Every other project gets the real kit code.
+func init() {
+	real := runEntry
+	runEntry = func(root string, env []string, args ...string) ([]byte, error) {
+		if data, err := os.ReadFile(filepath.Join(root, "intent-kit", "tools", "entry.py")); err == nil && string(data) == entryStub {
+			return stubEntry(root, args)
+		}
+		return real(root, env, args...)
+	}
+}
+
+func stubEntry(root string, a []string) ([]byte, error) {
+	if a[0] == "docs" {
+		return []byte("entry: committed the documents on main\n"), nil
+	}
+	arg := func(name string) string {
+		for i, x := range a {
+			if x == name && i+1 < len(a) {
+				return a[i+1]
+			}
+		}
+		return ""
+	}
+	src, err := os.ReadFile(arg("--file"))
+	if err != nil {
+		return []byte(err.Error()), err
+	}
+	log := filepath.Join(root, "intent-kit", "intent", "log")
+	os.MkdirAll(log, 0o700)
+	have, _ := filepath.Glob(filepath.Join(log, "*.md"))
+	eid := fmt.Sprintf("I-T%03d", len(have)+1)
+	name := eid + "-" + arg("--slug") + ".md"
+	if err := os.WriteFile(filepath.Join(log, name), bytes.ReplaceAll(src, []byte("{ID}"), []byte(eid)), 0o600); err != nil {
+		return []byte(err.Error()), err
+	}
+	return []byte("entry: committed intent-kit/intent/log/" + name + " on main\n"), nil
+}
+
 func makeProject(t *testing.T, kit bool) string {
 	root := t.TempDir()
 	if kit {

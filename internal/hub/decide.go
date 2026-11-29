@@ -6,12 +6,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 )
 
 // Decide: the steward records a new decision (a D- entry in intent-kit/plan/decisions/) from
 // a draft in the kit's template, for a design choice settled in the chat that isn't the
-// owner's own words (R-5PVE). The kit draws its identifier and writes it (entry.py decision
+// owner's own words (R-5PVE). The kit draws its identifier and writes it (imgr entry decision
 // --no-commit); it is left uncommitted, like a captured intent entry, for the next
 // commit-docs to commit with the documents in one commit, or the hub when the turn ends
 // (R-B11Z). It never edits an existing decision or an intent entry.
@@ -19,10 +18,8 @@ import (
 var (
 	decisionSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,60}$`)
 	decisionRefRe  = regexp.MustCompile(`\bD-[0-9A-Z]{3,4}\b`)
-	// wroteDecisionRe finds the decision entry.py decision --no-commit wrote and left uncommitted.
+	// wroteDecisionRe finds the decision imgr entry decision --no-commit wrote and left uncommitted.
 	wroteDecisionRe = regexp.MustCompile(`\bwrote (\S+\.md) \((D-[0-9A-Z]{4})\), not committed`)
-	// committedDecisionRe finds the decision an older kit, without --no-commit for decisions, committed at once.
-	committedDecisionRe = regexp.MustCompile(`\bcommitted (\S+/(D-[0-9A-Z]{4})-[a-z0-9-]+\.md)\b`)
 )
 
 const decisionsDir = "intent-kit/plan/decisions"
@@ -112,12 +109,7 @@ func (h *Hub) Decide(steward, slug, draft string) (string, error) {
 	}
 
 	kitMu.Lock()
-	args := []string{filepath.Join("intent-kit", "tools", "entry.py"), "decision", "--slug", slug, "--file", f.Name(), "--no-commit"}
-	out, kerr := h.kitTool(root, session, 2*time.Minute, args...)
-	if kerr != nil && strings.Contains(string(out), "--no-commit is for intent entries") && !strings.Contains(string(out), "and decisions") {
-		// an older kit, whose decisions can't wait: it commits the decision at once, as entry.py does
-		out, kerr = h.kitTool(root, session, 2*time.Minute, args[:len(args)-1]...)
-	}
+	out, kerr := h.kitEntry(root, session, "decision", "--slug", slug, "--file", f.Name(), "--no-commit")
 	kitMu.Unlock()
 	text := strings.TrimSpace(string(out))
 	if kerr != nil {
@@ -125,9 +117,6 @@ func (h *Hub) Decide(steward, slug, draft string) (string, error) {
 			text = kerr.Error()
 		}
 		return "", refuse(400, "intent-kit refused the decision: %s", lastLines(text, 6))
-	}
-	if m := committedDecisionRe.FindStringSubmatch(text); m != nil {
-		return fmt.Sprintf("Recorded %s (%s) and committed it at once: this project's intent-kit can't leave a decision for commit-docs.", m[2], m[1]), nil
 	}
 	m := wroteDecisionRe.FindStringSubmatch(text)
 	if m == nil {

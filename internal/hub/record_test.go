@@ -8,44 +8,20 @@ import (
 	"testing"
 )
 
-// committingEntryStub stands in for the kit's entry.py and commits as it does, so the
-// kit's own prepare-commit-msg hook writes the Session trailer.
-const committingEntryStub = `import pathlib, subprocess, sys
-a = sys.argv[1:]
-if a[0] == "docs":
-    p = pathlib.Path("intent-kit/intent/vision.md")
-    p.write_text(p.read_text(encoding="utf-8") + "more\n", encoding="utf-8")
-    subprocess.run(["git", "add", "--", str(p)], check=True)
-    subprocess.run(["git", "commit", "-q", "-m", a[a.index("-m") + 1]], check=True)
-    print("entry: committed the documents")
-    sys.exit(0)
-src = pathlib.Path(a[a.index("--file") + 1]).read_text(encoding="utf-8")
-slug = a[a.index("--slug") + 1]
-log = pathlib.Path("intent-kit/intent/log")
-log.mkdir(parents=True, exist_ok=True)
-eid = "I-T%03d" % (len(list(log.glob("*.md"))) + 1)
-f = log / f"{eid}-{slug}.md"
-f.write_bytes(src.replace("{ID}", eid).encode("utf-8"))
-subprocess.run(["git", "add", "--", str(f)], check=True)
-subprocess.run(["git", "commit", "-q", "-m", f"Add {eid}: {slug}"], check=True)
-print(f"entry: committed {f}")
-`
-
-// newKitRepo is a hub (not started) with one project: a git repository whose commits go
-// through the kit's real prepare-commit-msg hook, and whose current-session file names
-// a session other than the hub's agents' (a worker that started more recently).
+// newKitRepo is a hub (not started) with one project: a git repository whose commits the
+// kit's real code makes (package kit, run by the hub), through the kit's real
+// prepare-commit-msg hook, and whose current-session file names a session other than the
+// hub's agents' (a worker that started more recently).
 func newKitRepo(t *testing.T) (*Hub, string) {
-	for _, tool := range []string{"git", findPython()} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skip(tool + " is needed")
-		}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is needed")
 	}
 	hook, err := os.ReadFile(filepath.Join("..", "..", "intent-kit", "githooks", "prepare-commit-msg"))
 	if err != nil {
 		t.Skip("the kit's prepare-commit-msg hook isn't here: " + err.Error())
 	}
 	root := makeProject(t, true)
-	os.WriteFile(filepath.Join(root, "intent-kit/tools/entry.py"), []byte(committingEntryStub), 0o600)
+	os.WriteFile(filepath.Join(root, "intent-kit/tools/entry.py"), []byte("# the hub runs the kit's entries in Go\n"), 0o600)
 	os.MkdirAll(filepath.Join(root, "intent-kit/githooks"), 0o700)
 	os.WriteFile(filepath.Join(root, "intent-kit/githooks/prepare-commit-msg"), hook, 0o755)
 	os.MkdirAll(filepath.Join(root, "intent-kit/.state"), 0o700)
@@ -55,6 +31,7 @@ func newKitRepo(t *testing.T) (*Hub, string) {
 	runGit(t, root, "config", "user.email", "test@example.invalid")
 	runGit(t, root, "config", "core.autocrlf", "false")
 	runGit(t, root, "config", "core.hooksPath", "intent-kit/githooks")
+	runGit(t, root, "config", "intent-kit.name", "Owner")
 	runGit(t, root, "add", "--", "intent-kit/intent/vision.md")
 	runGit(t, root, "commit", "-q", "-m", "start")
 	h, err := New(Config{Dir: t.TempDir(), Addr: "127.0.0.1:0", Model: "fake", Claude: "claude-not-run"})
@@ -77,7 +54,8 @@ func headSessions(t *testing.T, root string) []string {
 }
 
 // Check 1: the steward's capture and commit-docs carry the steward's session, though the
-// current-session file names a worker's that started later.
+// current-session file names a worker's that started later. (The capture waits for
+// commit-docs, which commits it with the documents.)
 func TestStewardKitCommitsCarryItsSession(t *testing.T) {
 	h, root := newKitRepo(t)
 	h.mu.Lock()
@@ -89,9 +67,9 @@ func TestStewardKitCommitsCarryItsSession(t *testing.T) {
 	if _, err := h.Capture("steward-of-proj", []string{"M-1"}, nil, "keep-simple", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := headSessions(t, root); len(got) != 1 || got[0] != "steward-session" {
-		t.Errorf("capture's commit has Session %v, want the steward's", got)
-	}
+	vision := filepath.Join(root, "intent-kit/intent/vision.md")
+	old, _ := os.ReadFile(vision)
+	os.WriteFile(vision, append(old, []byte("more\n")...), 0o600)
 	if _, err := h.CommitDocs("steward-of-proj", "Vision: keep it simple"); err != nil {
 		t.Fatal(err)
 	}
