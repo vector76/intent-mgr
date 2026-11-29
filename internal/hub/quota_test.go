@@ -428,7 +428,7 @@ func TestReadQuota(t *testing.T) {
 	// false with both windows ahead of their linear pace: held, and the windows explain it
 	d.set(`{"session":null,"weekly":{"percent_used":null,"percent_expected":30,"slack_fraction":null},"paused":true,"release_recommended":false}`)
 	r := readQuota(c, d.URL)
-	if r.Unavailable != "" || !r.Held || !r.Paused || len(r.Windows) != 2 {
+	if r.Unavailable != "" || !r.Held || !r.Paused || len(r.Windows) != 3 {
 		t.Fatalf("false: %+v", r)
 	}
 	if got := r.Windows[0].String() + "; " + r.Windows[1].String(); got != "no 5-hour session window now; weekly not measured yet (30.0% expected by now)" {
@@ -728,7 +728,7 @@ func TestReadQuotaAllowedPace(t *testing.T) {
 	c := &http.Client{Timeout: time.Second}
 	d.set(allowedBody)
 	r := readQuota(c, d.URL)
-	if r.Unavailable != "" || !r.Held || len(r.Windows) != 2 || r.ReleaseIn != 3870*time.Second {
+	if r.Unavailable != "" || !r.Held || len(r.Windows) != 3 || r.ReleaseIn != 3870*time.Second {
 		t.Fatalf("with allowed_pace: %+v", r)
 	}
 	if w := r.Windows[1]; w.Allowed == nil || *w.Allowed != 41.01 || w.Expected != 28.01 {
@@ -747,7 +747,7 @@ func TestReadQuotaAllowedPace(t *testing.T) {
 	// an older dashboard: no allowed_pace, no release time; the expected pace stands in, labelled as expected
 	d.set(slackBody(-0.125, 0.2, false))
 	r = readQuota(c, d.URL)
-	if r.Unavailable != "" || !r.Held || r.ReleaseIn != 0 || len(r.Windows) != 2 || r.Windows[0].Allowed != nil {
+	if r.Unavailable != "" || !r.Held || r.ReleaseIn != 0 || len(r.Windows) != 3 || r.Windows[0].Allowed != nil {
 		t.Fatalf("older dashboard: %+v", r)
 	}
 	if got := r.Windows[1].line(); got != "Weekly: 20.0% used, 40.0% expected pace" {
@@ -781,5 +781,71 @@ func TestQuotaReleaseLine(t *testing.T) {
 		if got := waitText(d); got != want {
 			t.Errorf("waitText(%v) = %q, want %q", d, got, want)
 		}
+	}
+}
+
+// W-CTMX checks 1 to 4: the dashboard's fable_weekly window gets its own line in the tooltip,
+// laid out like the other two: its used share beside its allowed pace, or the expected pace,
+// labelled so, when the dashboard gives no allowed pace. A dashboard that doesn't report it at
+// all (an older one) gets the other windows as before, with no error. The verdict is still
+// release_recommended alone.
+func TestQuotaFableWeekly(t *testing.T) {
+	d := newFakeDashboard(t)
+	fable := strings.Replace(allowedBody, `"fable_weekly":null`,
+		`"fable_weekly":{"percent_used":70,"percent_expected":28.01,"allowed_pace":35.5,"slack_fraction":-0.42}`, 1)
+	d.set(fable)
+	th := newQuotaHub(t, "noreport")
+	if _, err := th.ChangeQuota("on", d.URL); err != nil {
+		t.Fatal(err)
+	}
+	v := th.waitQuota(func(v QuotaView) bool { return v.Throttled && strings.Contains(v.Title, "Fable weekly") })
+	want := "New worker runs wait (the usage dashboard doesn't allow slack release)\n" +
+		"5-hour session: 12.0% used, 60.0% allowed (linear pace 46.2%)\n" +
+		"Weekly: 32.0% used, 41.0% allowed (linear pace 28.0%)\n" +
+		"Fable weekly: 70.0% used, 35.5% allowed (linear pace 28.0%)\n" +
+		"Pause: off\n"
+	if !strings.HasPrefix(v.Title, want) {
+		t.Errorf("tooltip:\n got %q\nwant prefix %q", v.Title, want)
+	}
+	if !strings.HasSuffix(v.Reason, "; Fable weekly 70.0% used, 35.5% allowed by now") {
+		t.Errorf("reason: %q", v.Reason)
+	}
+	if g := iconShown(th.quotaPage("/")); g != "🪫" {
+		t.Errorf("icon %q", g)
+	}
+	// over its allowance, yet the dashboard says true: not held (check 4)
+	d.set(strings.Replace(fable, `"release_recommended":false`, `"release_recommended":true`, 1))
+	v = th.waitQuota(func(v QuotaView) bool { return !v.Throttled && v.Unavailable == "" })
+	if !strings.Contains(v.Title, "\nFable weekly: 70.0% used, 35.5% allowed (linear pace 28.0%)\nPause: off") || th.quotaHoldsNow() {
+		t.Errorf("released: %q", v.Title)
+	}
+
+	c := &http.Client{Timeout: time.Second}
+	// no allowed pace for fable_weekly: the expected pace, labelled as expected (check 2)
+	d.set(strings.Replace(fable, `"allowed_pace":35.5,`, ``, 1))
+	r := readQuota(c, d.URL)
+	if r.Unavailable != "" || len(r.Windows) != 3 || r.Windows[2].Absent || r.Windows[2].Allowed != nil {
+		t.Fatalf("no allowed pace: %+v", r)
+	}
+	if got := r.Windows[2].line(); got != "Fable weekly: 70.0% used, 28.0% expected pace" {
+		t.Errorf("no allowed pace's line: %q", got)
+	}
+	// not reported at all, or null: the other windows as before, no error (check 3)
+	for name, body := range map[string]string{
+		"missing": strings.Replace(allowedBody, `"fable_weekly":null,`, ``, 1),
+		"null":    allowedBody,
+	} {
+		d.set(body)
+		r := readQuota(c, d.URL)
+		if r.Unavailable != "" || !r.Held || len(r.Windows) != 3 || !r.Windows[2].Absent {
+			t.Fatalf("%s: %+v", name, r)
+		}
+	}
+	d.set(strings.Replace(allowedBody, `"fable_weekly":null,`, ``, 1))
+	v = th.waitQuota(func(v QuotaView) bool { return v.Throttled && !strings.Contains(v.Title, "Fable") })
+	if !strings.HasPrefix(v.Title, "New worker runs wait (the usage dashboard doesn't allow slack release)\n"+
+		"5-hour session: 12.0% used, 60.0% allowed (linear pace 46.2%)\n"+
+		"Weekly: 32.0% used, 41.0% allowed (linear pace 28.0%)\nPause: off\n") || strings.Contains(v.Reason, "Fable") {
+		t.Errorf("without fable_weekly: %+v", v)
 	}
 }

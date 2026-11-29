@@ -34,6 +34,7 @@ const quotaPoll = 20 * time.Second
 type slackResponse struct {
 	Session            *slackWindow `json:"session"`
 	Weekly             *slackWindow `json:"weekly"`
+	FableWeekly        *slackWindow `json:"fable_weekly"` // absent from an older dashboard: then not listed
 	Paused             bool         `json:"paused"`
 	ReleaseRecommended *bool        `json:"release_recommended"`
 	ReleaseIn          string       `json:"time_to_slack_release"`         // "HH:MM:SS"
@@ -64,7 +65,7 @@ func (s slackResponse) releaseIn() time.Duration {
 
 // quotaWindow is how one window stands, to explain the dashboard's verdict.
 type quotaWindow struct {
-	Window   string   // "5-hour session" or "weekly"
+	Window   string   // "5-hour session", "weekly" or "Fable weekly"
 	Absent   bool     // the dashboard has no such window now (between sessions)
 	Used     *float64 // percent of the quota used; nil before any in-window measurement
 	Expected float64  // percent a steady pace would have used by now
@@ -126,7 +127,7 @@ type quotaReading struct {
 	Unavailable string        // why the dashboard gives no verdict to go on; empty when it does
 	Held        bool          // the dashboard doesn't allow slack release: new runs wait
 	Paused      bool          // the dashboard's own pause is on
-	Windows     []quotaWindow // the session and weekly windows, to explain the verdict
+	Windows     []quotaWindow // the session, weekly and Fable weekly windows, to explain the verdict
 	ReleaseIn   time.Duration // how long, from At, until the dashboard expects slack release; zero when it doesn't say
 }
 
@@ -326,7 +327,7 @@ func readQuota(client *http.Client, addr string) quotaReading {
 	for _, w := range []struct {
 		name string
 		win  *slackWindow
-	}{{"5-hour session", s.Session}, {"weekly", s.Weekly}} {
+	}{{"5-hour session", s.Session}, {"weekly", s.Weekly}, {"Fable weekly", s.FableWeekly}} {
 		qw := quotaWindow{Window: w.name, Absent: w.win == nil}
 		if w.win != nil {
 			qw.Used, qw.Expected, qw.Allowed = w.win.PercentUsed, w.win.PercentExpected, w.win.AllowedPace
