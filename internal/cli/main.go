@@ -162,6 +162,11 @@ const EntryRefusedInRun = "imgr entry: refused inside a run the hub started: the
 	"The steward uses imgr capture, imgr decide and imgr commit-docs; a worker proposes changes " +
 	"(imgr propose-decision, imgr note, imgr propose-followup)."
 
+// ExtractRefusedInRun is what imgr extract says inside a run the hub started, when asked to
+// write an entry: there intent is captured through the hub. Listing a session's messages is allowed.
+const ExtractRefusedInRun = "imgr extract: refused inside a run the hub started: intent is captured through the hub " +
+	"(the steward uses imgr capture). Listing a session's messages (imgr extract SESSION --list) writes nothing and is allowed."
+
 // EntryAllowedInRun says whether imgr entry with these arguments may run inside a run the
 // hub started: only its help, a new identifier (id) and the duplicate check, which write nothing.
 func EntryAllowedInRun(args []string) bool {

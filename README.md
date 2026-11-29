@@ -136,6 +136,21 @@ commit-docs call the same code, so they need no Python. The kit's Python tools s
 working, and its hooks and rules still use them for now. Inside a run the hub started, `imgr
 entry` only draws identifiers and checks for duplicates; the record is written through the hub.
 
+Capturing intent from a plain Claude Code session is built in too. `imgr extract` takes the
+kit's `extract_human_messages.py` command line and works the same way, locally:
+
+```
+imgr extract SESSION --list              # the session's messages, with * c [dialog] [program?] [inherited]
+imgr extract SESSION --slug NAME --msg 4 [5 ...] [--question "<the agent's words>" ...]
+    [--edited-file FILE --edit-note "what was edited"] [--on-behalf-of NAME] [--written-by-person]
+    [--author NAME] [--tags a,b] [--supersedes I-0001] [--no-commit] [--redact-secrets | --keep-secrets]
+```
+
+It lists, refuses and writes what the Python tool does on the same transcript, and commits the
+same entry (`go test ./internal/kit -run Extract` compares the two, on built transcripts and on
+the real ones on the machine; `IMGR_PARITY_ALL=1` compares every one). Inside a run the hub
+started, it only lists: the steward captures through the hub (`imgr capture`).
+
 ## Tests
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a

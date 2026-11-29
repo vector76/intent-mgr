@@ -26,5 +26,13 @@ func main() {
 		}
 		os.Exit(kit.Main(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "extract" {
+		// local: intent captured from a plain session's transcript, with no hub (R-PJP0)
+		if cli.AsWorker() && kit.ExtractWrites(os.Args[2:]) {
+			fmt.Fprintln(os.Stderr, cli.ExtractRefusedInRun)
+			os.Exit(1)
+		}
+		os.Exit(kit.ExtractMain(os.Args[2:]))
+	}
 	os.Exit(cli.Main(os.Args[1:]))
 }
