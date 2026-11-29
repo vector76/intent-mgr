@@ -81,6 +81,33 @@ func (w quotaWindow) pace() string {
 	return fmt.Sprintf("%.1f%% expected", w.Expected)
 }
 
+// paceValue is the figure pace shows: the allowed pace, or the expected pace without one.
+func (w quotaWindow) paceValue() float64 {
+	if w.Allowed != nil {
+		return *w.Allowed
+	}
+	return w.Expected
+}
+
+// lowMargin is how close, in percentage points, a window's used share may come to its pace
+// before the icon warns that the quota is nearly depleted (R-S53C, I-MZGP): 8 for the 5-hour
+// session, 2 for weekly and Fable weekly.
+func (w quotaWindow) lowMargin() float64 {
+	if strings.Contains(w.Window, "session") {
+		return 8
+	}
+	return 2
+}
+
+// nearlyDepleted says whether the window's pace minus its used share is at most its margin. A
+// window the dashboard doesn't report, or hasn't measured yet, isn't.
+func (w quotaWindow) nearlyDepleted() bool {
+	if w.Absent || w.Used == nil {
+		return false
+	}
+	return w.paceValue()-*w.Used <= w.lowMargin()+1e-9 // the tolerance keeps 50.1 - 48.1 at 2
+}
+
 func (w quotaWindow) String() string {
 	switch {
 	case w.Absent:
@@ -133,10 +160,13 @@ type quotaReading struct {
 
 // QuotaView is the throttle's state for the UI: the header's icon and the notes on the pages.
 // While the setting is on, the header shows 🪫 while new runs are held back and 🔋 while they
-// aren't, the dashboard unavailable included; with it off, no icon shows (R-S53C, I-8P4A).
+// aren't, the dashboard unavailable included; with it off, no icon shows (R-S53C, I-8P4A). Its
+// background is red while throttled, yellow while not throttled but some window is nearly
+// depleted (Low), and green otherwise (I-MZGP); the icon and its tooltip don't change with it.
 type QuotaView struct {
 	On          bool   `json:"on"`          // the setting is on: the icon shows
 	Throttled   bool   `json:"throttled"`   // new worker runs are held back now: 🪫, not 🔋
+	Low         bool   `json:"low"`         // not throttled, but some window is nearly depleted: the icon's background is yellow
 	Title       string `json:"title"`       // the icon's tooltip: the verdict, how each window stands, the dashboard's pause
 	Reason      string `json:"reason"`      // the reason an item that waits gives
 	Unavailable string `json:"unavailable"` // the dashboard isn't available: why (only while the setting is on)
@@ -215,6 +245,9 @@ func (h *Hub) quotaView() QuotaView {
 	}
 	if !h.quota.Held {
 		v.Title = tip("Nothing is held back (the usage dashboard allows slack release)")
+		for _, w := range h.quota.Windows {
+			v.Low = v.Low || w.nearlyDepleted()
+		}
 		return v
 	}
 	v.Throttled = true

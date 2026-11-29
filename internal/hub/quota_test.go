@@ -849,3 +849,97 @@ func TestQuotaFableWeekly(t *testing.T) {
 		t.Errorf("without fable_weekly: %+v", v)
 	}
 }
+
+// W-XFWE checks 1 to 4: the icon's background is green while every window is more than its margin
+// below its pace, yellow (Low) when one is within it (2 points for weekly and Fable weekly, 8 for
+// the session), and red while throttled; the icon and its tooltip don't change with it.
+func TestQuotaNearlyDepleted(t *testing.T) {
+	h := limitHub(t, t.TempDir())
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.st.Settings.QuotaThrottle = true
+	f := func(x float64) *float64 { return &x }
+	win := func(name string, used float64, allowed *float64) quotaWindow {
+		return quotaWindow{Window: name, Used: f(used), Expected: 30, Allowed: allowed}
+	}
+	view := func(held bool, wins ...quotaWindow) QuotaView {
+		h.quota = quotaReading{At: time.Now(), Held: held, Windows: wins}
+		return h.quotaView()
+	}
+	green := []quotaWindow{win("5-hour session", 41, f(50)), win("weekly", 47, f(50)), win("Fable weekly", 47, f(50))}
+	base := view(false, green...)
+	if base.Low || base.Throttled {
+		t.Errorf("green: %+v", base)
+	}
+	for _, c := range []struct {
+		name string
+		wins []quotaWindow
+	}{
+		{"weekly 48 of 50", []quotaWindow{green[0], win("weekly", 48, f(50)), green[2]}},
+		{"fable 48 of 50", []quotaWindow{green[0], green[1], win("Fable weekly", 48, f(50))}},
+		{"session 42 of 50", []quotaWindow{win("5-hour session", 42, f(50)), green[1], green[2]}},
+		{"weekly over pace", []quotaWindow{green[0], win("weekly", 55, f(50)), green[2]}},
+		{"expected pace without allowed", []quotaWindow{green[0], win("weekly", 28.5, nil), green[2]}},
+		{"tenths", []quotaWindow{green[0], win("weekly", 48.1, f(50.1)), green[2]}},
+	} {
+		v := view(false, c.wins...)
+		if !v.Low || v.Throttled {
+			t.Errorf("%s: not yellow: %+v", c.name, v)
+		}
+		if held := view(true, c.wins...); held.Low || !held.Throttled {
+			t.Errorf("%s, throttled: %+v", c.name, held)
+		}
+	}
+	// Absent or unmeasured windows, and the dashboard unavailable, don't warn.
+	if v := view(false, quotaWindow{Window: "weekly", Absent: true}, quotaWindow{Window: "5-hour session", Expected: 90}); v.Low {
+		t.Errorf("absent/unmeasured: %+v", v)
+	}
+	h.quota = quotaReading{At: time.Now(), Unavailable: "x", Windows: []quotaWindow{win("weekly", 49, f(50))}}
+	if v := h.quotaView(); v.Low {
+		t.Errorf("unavailable: %+v", v)
+	}
+	// The tooltip is the same whether or not the warning shows.
+	a := view(false, win("weekly", 47, f(50)))
+	b := view(false, win("weekly", 48, f(50)))
+	if a.Low || !b.Low || strings.Replace(a.Title, "47.0", "48.0", 1) != b.Title {
+		t.Errorf("tooltips differ beyond the figure:\n%q\n%q", a.Title, b.Title)
+	}
+}
+
+// W-XFWE check 5: the warning follows the dashboard's readings as they arrive, in the header state
+// the event stream sends every page, and the page renders the matching background.
+func TestQuotaNearlyDepletedLive(t *testing.T) {
+	d := newFakeDashboard(t)
+	release := strings.Replace(allowedBody, `"release_recommended":false`, `"release_recommended":true`, 1)
+	d.set(strings.Replace(release, `"percent_used":32`, `"percent_used":20`, 1)) // weekly 20 of 41.01: green
+	th := newQuotaHub(t, "noreport")
+	if _, err := th.ChangeQuota("on", d.URL); err != nil {
+		t.Fatal(err)
+	}
+	header := func() QuotaView {
+		_, hdr := th.headerState()
+		return hdr["quota"].(QuotaView)
+	}
+	iconTag := func() string {
+		page := th.quotaPage("/")
+		i := strings.Index(page, `<a class="quota`)
+		if i < 0 {
+			t.Fatal("no quota icon on the page")
+		}
+		return page[i : i+strings.Index(page[i:], ">")]
+	}
+	th.waitQuota(func(v QuotaView) bool { return v.On && v.Unavailable == "" && v.Title != "" && !v.Throttled })
+	if v := header(); v.Low || !strings.HasPrefix(iconTag(), `<a class="quota"`) {
+		t.Errorf("green: %+v %s", v, iconTag())
+	}
+	d.set(strings.Replace(release, `"percent_used":32`, `"percent_used":39.5`, 1)) // 1.51 below 41.01: yellow
+	th.waitQuota(func(v QuotaView) bool { return v.Low })
+	if v := header(); !v.Low || v.Throttled || !strings.HasPrefix(iconTag(), `<a class="quota low"`) || iconShown(th.quotaPage("/")) != "🔋" {
+		t.Errorf("yellow: %+v %s", v, iconTag())
+	}
+	d.set(strings.Replace(allowedBody, `"percent_used":32`, `"percent_used":39.5`, 1)) // throttled: red
+	th.waitQuota(func(v QuotaView) bool { return v.Throttled })
+	if v := header(); v.Low || !strings.HasPrefix(iconTag(), `<a class="quota held"`) || iconShown(th.quotaPage("/")) != "🪫" {
+		t.Errorf("red: %+v %s", v, iconTag())
+	}
+}

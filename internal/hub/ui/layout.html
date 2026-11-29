@@ -38,9 +38,9 @@
 </script>
 <style>
 /* Light is the base; dark applies when chosen, or when the system is dark and light isn't chosen. */
-:root { color-scheme:light; --bg:#fbfaf8; --fg:#1d1d1b; --muted:#6b6862; --line:#e3e0da; --card:#fff; --accent:#2f5d8a; --onaccent:#fff; --warn:#8a4b0f; --warnbg:#fdf3e7; --ok:#2e6b3a; --okbg:#eef6ef; --errbg:#fbecec; --err:#8a1f1f; --info:#1e3f60; --infobg:#dce7f3; --run:#43307a; --runbg:#e8e2f5; --ownerbg:#e7eef7; --ownerline:#cfdcec; }
-:root[data-theme=dark] { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; } }
+:root { color-scheme:light; --bg:#fbfaf8; --fg:#1d1d1b; --muted:#6b6862; --line:#e3e0da; --card:#fff; --accent:#2f5d8a; --onaccent:#fff; --warn:#8a4b0f; --warnbg:#fdf3e7; --ok:#2e6b3a; --okbg:#eef6ef; --errbg:#fbecec; --err:#8a1f1f; --lowbg:#fbf0a0; --low:#8a7a00; --info:#1e3f60; --infobg:#dce7f3; --run:#43307a; --runbg:#e8e2f5; --ownerbg:#e7eef7; --ownerline:#cfdcec; }
+:root[data-theme=dark] { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --lowbg:#38340f; --low:#e3d45a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --lowbg:#38340f; --low:#e3d45a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; } }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 /* The navigation stays at the top of the window however far a page scrolls (R-BRE9). Its background
@@ -130,9 +130,12 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .lock.unlocked:hover { filter:grayscale(1) brightness(1.1); }
 /* The battery before the padlock, while the quota-pace throttle is on (R-S53C, quota.go): 🔋 while
    nothing is held back, 🪫 (.held) while new worker runs wait because the usage dashboard doesn't
-   allow slack release. Hovering shows the dashboard's verdict and how each window stands. */
+   allow slack release. Hovering shows the dashboard's verdict and how each window stands. The
+   background is green, yellow (.low: not throttled, but a window is nearly depleted) or red while
+   throttled (I-MZGP); the yellow pair is its own, apart from the orange warning. */
 .quota { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; background:var(--okbg); border:1px solid var(--ok); box-sizing:border-box; margin-right:-12px; }
-.quota.held { background:var(--warnbg); border-color:var(--warn); }
+.quota.held { background:var(--errbg); border-color:var(--err); }
+.quota.low { background:var(--lowbg); border-color:var(--low); }
 .quota:hover { text-decoration:none; filter:brightness(1.1); }
 .quota[hidden] { display:none; }
 /* The floppy before the battery while the hub's data is over the owner's threshold (R-M5ZB,
@@ -949,6 +952,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     var on = !!(q && q.on), held = on && !!q.throttled;
     i.hidden = !on;
     i.classList.toggle("held", held);
+    i.classList.toggle("low", on && !held && !!q.low);
     var g = i.querySelector("span");
     if (g) g.textContent = held ? "🪫" : "🔋";
     i.title = on ? (q.title || "") : "";
