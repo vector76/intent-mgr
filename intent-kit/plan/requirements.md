@@ -315,7 +315,7 @@ what workers send up, built without stopping for the owner's questions.
   its latest state (with the commit for a committed item, and a few words on why for a
   failed or stopped one), only the latest change per item. A state change alone doesn't
   start a turn. The first turn of a new chat carries no such list. (I-BDR1)
-  *Status: not built.*
+  *Status: built by W-Z61R (audit AU-24).*
 - **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC, I-HHXT)
   *Status: built.*
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
@@ -428,7 +428,7 @@ what workers send up, built without stopping for the owner's questions.
   omits it) with its used share beside its allowed pace, falling back to the expected pace
   (labelled so) for a dashboard that doesn't report one, and while throttled the
   dashboard's time to slack release. The yellow warning and the red background while
-  throttled are not built.*
+  throttled are built by W-XFWE (audit AU-23).*
 
 ## A kit kept apart from the upstream
 
