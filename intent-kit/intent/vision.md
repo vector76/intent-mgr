@@ -143,6 +143,13 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   better than poor behaviour with no visible reason. (I-5JSM)
   An indicator in the UI, perhaps a robot icon at the upper right, shows whether any
   Claude run is going on, and so whether the hub is safe to stop and restart. (I-HCAP)
+  A stop button at the upper right, perhaps 🛑, is a toggle: while it is on, runs already
+  going finish, but no new runs start, except the steward's. It lets the owner restart
+  the hub without interrupting any `claude -p` run, rather than waiting for a queue of
+  items that wait on each other to drain, and lets the owner wind down the running
+  Claude instances on any project without aborting them. The stopped state survives a
+  restart: the hub comes back up still stopped, and the owner toggles it off to resume.
+  (I-07X2)
   The UI has no form for adding a work item: the only way a work item is created is
   through the steward. (I-VEWZ)
   The inbox can show a question shortened at first, but the owner can always expand it
