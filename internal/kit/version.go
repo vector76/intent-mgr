@@ -164,22 +164,31 @@ func (k *Kit) renderCommitHook() (bool, error) {
 // recordVersion records in the kit's config that its files are this imgr's (FilesVersion),
 // next to the Python kit's kit_version, saying whether it changed anything.
 func (k *Kit) recordVersion() (bool, error) {
-	p := k.abs(k.configName())
-	data, err := os.ReadFile(p)
-	if err != nil {
+	text, changed, err := k.versionedConfig()
+	if err != nil || !changed {
 		return false, err
+	}
+	return true, writeText(k.abs(k.configName()), text)
+}
+
+// versionedConfig is the kit's config.json naming this imgr's FilesVersion, and whether that
+// differs from what it says now.
+func (k *Kit) versionedConfig() (string, bool, error) {
+	data, err := os.ReadFile(k.abs(k.configName()))
+	if err != nil {
+		return "", false, err
 	}
 	v, err := pyLoads(data)
 	if err != nil {
-		return false, failf("%s is not valid JSON: %v", k.shown(k.configName()), err)
+		return "", false, failf("%s is not valid JSON: %v", k.shown(k.configName()), err)
 	}
 	cfg, ok := v.(*pyObj)
 	if !ok {
-		return false, failf("%s isn't a JSON object", k.shown(k.configName()))
+		return "", false, failf("%s isn't a JSON object", k.shown(k.configName()))
 	}
 	if have, ok := cfg.get(versionKey); ok {
 		if f, isNum := pyNumber(have); isNum && f == FilesVersion {
-			return false, nil
+			return "", false, nil
 		}
 	}
 	want := pyInt(fmt.Sprint(FilesVersion))
@@ -195,5 +204,5 @@ func (k *Kit) recordVersion() (bool, error) {
 		}
 		cfg = out
 	}
-	return true, writeText(p, pyDumps(cfg, true)+"\n")
+	return pyDumps(cfg, true) + "\n", true, nil
 }

@@ -176,7 +176,7 @@ const ExtractRefusedInRun = "imgr extract: refused inside a run the hub started:
 // for anything that would change the project or its branches: there the owner lands the work
 // and changes the kit's setup (R-PJP0). Checks and dry runs change nothing and are allowed.
 const KitRefusedInRun = "refused inside a run the hub started: only the owner changes the kit's setup, lands or syncs branches. " +
-	"imgr kit check, imgr kit retention and imgr kit whoami without --set, imgr kit attribute and imgr kit uninstall without --apply, " +
+	"imgr kit check, imgr kit retention and imgr kit whoami without --set, imgr kit attribute, imgr kit uninstall and imgr kit convert without --apply, " +
 	"and imgr land --dry-run change nothing and are allowed."
 
 // SecretsRefusedInRun is what imgr record-secrets says inside a run the hub started, when

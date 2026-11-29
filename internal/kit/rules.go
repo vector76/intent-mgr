@@ -627,6 +627,42 @@ func hookTimeoutShort(h *pyObj) bool {
 	return isNum && f < sessionEndTimeout
 }
 
+// claudeWant is CLAUDE.md's path, its text now (a heading alone if there is none) and the
+// text importing the rules.
+func (k *Kit) claudeWant(cfg *pyObj) (path, old, want string) {
+	path = filepath.Join(k.Project, "CLAUDE.md")
+	old = "# " + cfgOr(cfg, "project", "Project") + "\n"
+	if data, err := os.ReadFile(path); err == nil {
+		old = universal(data)
+	}
+	return path, old, k.withImport(old)
+}
+
+// settingsWant is a settings file's text with its capture hooks running imgr capture-session
+// and the SessionEnd one given time to commit, and whether that changes any of them. A file
+// that is missing or isn't JSON is left alone.
+func (k *Kit) settingsWant(sp string) (string, bool) {
+	settings, ok := readSettings(sp)
+	if !ok {
+		return "", false
+	}
+	fixed := 0
+	for _, ch := range captureHooks(settings) {
+		if cmd := k.hookCommand(ch.event); !pyEqual(ch.h.m["command"], cmd) {
+			ch.h.set("command", cmd)
+			fixed++
+		}
+		if ch.event == "SessionEnd" && hookTimeoutShort(ch.h) {
+			ch.h.set("timeout", pyInt(fmt.Sprint(sessionEndTimeout)))
+			fixed++
+		}
+	}
+	if fixed == 0 {
+		return "", false
+	}
+	return pyDumps(settings, true) + "\n", true
+}
+
 func writeText(path, text string) error {
 	return os.WriteFile(path, []byte(text), 0o644)
 }
@@ -650,12 +686,8 @@ func (k *Kit) Render(dir string, out io.Writer) error {
 		changed = true
 	}
 	if !k.Separate {
-		path := filepath.Join(k.Project, "CLAUDE.md")
-		old := "# " + cfgOr(cfg, "project", "Project") + "\n"
-		if data, err := os.ReadFile(path); err == nil {
-			old = universal(data)
-		}
-		if n := k.withImport(old); n != old {
+		path, old, n := k.claudeWant(cfg)
+		if n != old {
 			if err := writeText(path, n); err != nil {
 				return err
 			}
@@ -665,23 +697,8 @@ func (k *Kit) Render(dir string, out io.Writer) error {
 	}
 	for _, rel := range k.hookSettings() {
 		sp := filepath.Join(k.Project, filepath.FromSlash(rel))
-		settings, ok := readSettings(sp)
-		if !ok {
-			continue
-		}
-		fixed := 0
-		for _, ch := range captureHooks(settings) {
-			if cmd := k.hookCommand(ch.event); !pyEqual(ch.h.m["command"], cmd) {
-				ch.h.set("command", cmd)
-				fixed++
-			}
-			if ch.event == "SessionEnd" && hookTimeoutShort(ch.h) {
-				ch.h.set("timeout", pyInt(fmt.Sprint(sessionEndTimeout)))
-				fixed++
-			}
-		}
-		if fixed > 0 {
-			if err := writeText(sp, pyDumps(settings, true)+"\n"); err != nil {
+		if text, fixed := k.settingsWant(sp); fixed {
+			if err := writeText(sp, text); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "kit: %s hooks now run imgr capture-session, with %ds to commit at session end\n", rel, sessionEndTimeout)

@@ -20,6 +20,12 @@ const KitHelp = `imgr kit: keep this project's intent-kit setup honest. It works
   imgr kit render      regenerate METHOD-RULES.md from the kit's config.json, make sure
                        CLAUDE.md imports it, and have the capture hooks and the commit
                        hook run imgr (doing nothing where it isn't installed)
+  imgr kit convert [--apply]
+                       move a project set up with the Python kit onto imgr: what render
+                       does, and the kit's guides (README.md files, METHOD.md) pointed at
+                       imgr's commands. It lists what it would change; --apply changes it.
+                       The record (intent log, vision, plan, entries, record/) and the
+                       Python tools are left as they are. Run again, it finds nothing to do
   imgr kit cite SESSION --msg N [N ...] --keys visibility,layers
                        record which of the owner's messages set those choices
                        (numbered as imgr extract --list numbers them)
@@ -165,8 +171,8 @@ func (p parsed) val(name string) string {
 }
 
 // KitWrites says whether imgr kit with these arguments may change anything: everything but
-// its help, check, retention and whoami without --set, and attribute or uninstall without
-// --apply.
+// its help, check, retention and whoami without --set, and attribute, uninstall or convert
+// without --apply.
 func KitWrites(args []string) bool {
 	if len(args) == 0 {
 		return false
@@ -196,7 +202,7 @@ func KitWrites(args []string) bool {
 		return false
 	case "retention", "whoami":
 		return has("set")
-	case "attribute", "uninstall":
+	case "attribute", "uninstall", "convert":
 		return has("apply")
 	}
 	return true
@@ -300,14 +306,14 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 		specs = []option{{"msg", true, true}, {"keys", true, false}}
 	case "retention":
 		specs = []option{{"set", true, false}}
-	case "attribute", "uninstall":
+	case "attribute", "uninstall", "convert":
 		specs = []option{{"apply", false, false}}
 	case "whoami":
 		specs = []option{{"set", true, false}}
 	case "record":
 		specs = []option{{"remote", true, false}}
 	default:
-		return usageExit(stderr, "kit", fmt.Errorf("no command %q (check, render, cite, retention, attribute, uninstall, whoami, record)", cmd))
+		return usageExit(stderr, "kit", fmt.Errorf("no command %q (check, render, convert, cite, retention, attribute, uninstall, whoami, record)", cmd))
 	}
 	p, err := parseOpts(args, specs)
 	if errors.Is(err, errHelp) {
@@ -317,7 +323,7 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 	if err != nil {
 		return usageExit(stderr, "kit", err)
 	}
-	want := map[string]int{"check": 0, "render": 0, "cite": 1, "retention": 0, "attribute": 1, "uninstall": 0, "whoami": 0, "record": 0}[cmd]
+	want := map[string]int{"check": 0, "render": 0, "cite": 1, "retention": 0, "attribute": 1, "uninstall": 0, "convert": 0, "whoami": 0, "record": 0}[cmd]
 	if len(p.positional) > want {
 		return usageExit(stderr, "kit", fmt.Errorf("unrecognized arguments: %s", strings.Join(p.positional[want:], " ")))
 	}
@@ -408,6 +414,11 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 		return 0
 	case "uninstall":
 		if err := k.Uninstall(p.has("apply"), stdout); err != nil {
+			return reportErr(stderr, err)
+		}
+		return 0
+	case "convert":
+		if err := k.Convert(p.has("apply"), stdout); err != nil {
 			return reportErr(stderr, err)
 		}
 		return 0

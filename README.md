@@ -209,6 +209,18 @@ there says the files were written by a newer `imgr` and changes nothing in the r
 (R-NWN9). `go test ./internal/kit -run 'TestSwitched|TestHooksWith|TestNewerKit|TestRenderedRules'`
 checks this in both layouts, with no Python on the PATH.
 
+A project set up with the Python kit is moved onto `imgr` with `imgr kit convert` (R-M8ZR), in
+either layout. Run without options, it lists what it would change and changes nothing; with
+`--apply` it makes those changes: what `imgr kit render` does (rules, `CLAUDE.md`'s import, the
+capture hooks, the commit hook, `"imgr_kit_version"`), and the kit's guides (its `README.md`
+files and `METHOD.md`) pointed at `imgr`'s commands instead of the Python tools. The record is
+left exactly as it is: the intent log, the vision, the plan, every entry (an entry's own folder
+included) and the record repository. So are the Python tools, which nothing runs any more, and
+the owner's own rules (`CLAUDE.md`, or `PROJECT-RULES.md` in a kit of its own), which it names
+if they still mention a tool, for the owner to reword. It commits nothing. Run again, it says
+there is nothing to convert. `go test ./internal/kit -run 'TestConvert|TestToImgrCalls'` checks
+this in both layouts.
+
 ## Tests
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a
