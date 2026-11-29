@@ -455,3 +455,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Linux.** Running in a Linux container or driving a remote server is acceptable to the
   owner (I-4NF9), but not needed while the tool runs on Windows without a VM (I-2X5C).
   Whether Linux runners matter is open.
+- **Leftovers of the steward's turns and audits.** The hub now ends what a run started
+  when the run ends (I-SC6M, I-1R6D asked this for workers). As built, it also applies
+  to the steward's turns and audits, so a server or app the owner asks the steward to
+  start ends with the steward's turn. Whether that's wanted is open.

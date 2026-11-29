@@ -46,9 +46,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   Workers are told so: they leave cleanup to the hub, or stop only processes they started
   by their own PID, and never kill processes by name. A finished item is then not held
   for a refused cleanup command. (I-SC6M, I-1R6D)
-  *Status: not yet implemented: one Job Object holds all of the hub's runs and is closed
-  only when the hub ends; workers kill `imgr` by name, auto mode refuses it, and the item
-  is held after reporting done (W-VGT9, W-8EW3).*
+  *Status: built by W-C4D4 (audit AU-5), not yet committed. Off Windows a run's processes
+  are a process group, which a process can leave with setsid, and runs don't end with the
+  hub. It applies to the steward's turns and audits too, which no intent asks for or rules
+  out (open question).*
 - **R-KA7S** (hard) Every worker reviews its own changes before its work item counts as
   done, using the owner's review prompt in I-25ZF word for word, and fixes what the review
   finds. The hub sends the prompt as a further turn in the same session when the worker
