@@ -256,7 +256,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   and trim it by hand, by date or item by item, because what falls within the expiry
   window may still be large, or the owner may want to trim before it expires. A warning
   icon shows when the size passes a threshold set large enough, perhaps 200 MB, that it
-  isn't triggered often. (I-M0Y9)
+  isn't triggered often. (I-M0Y9) What matters is that storage doesn't grow
+  indefinitely without the owner knowing: chats, steward turns and their logs are kept
+  until the owner trims them, and the warning is what keeps their growth from being
+  silent. (I-MDBJ)
   The list of work items doesn't grow without end on screen either: an ended item (done,
   stopped, failed and so on) can be archived, and a checkbox shows or hides archived
   items. (I-XCM4) When the hub has only one project, the work item table has no project

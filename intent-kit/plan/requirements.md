@@ -141,11 +141,15 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   and act as the owner. Agents reading the browser's cookie store, console output or the
   hub process are out of scope. (I-FEZJ, I-1RZ7)
   *Status: built (audit AU-1).*
-- **R-25QW** (hard) The hub's state doesn't grow indefinitely: a work item that has
-  ended is deleted from it, with its runs, questions, decisions and history, a set time
-  after it ends, unless decisions made in it still wait for the owner to confirm them
-  (D-5J0K). The time is the owner's to set; the default is a provisional choice (D-5J0K). (I-HHXT)
-  *Status: partly built: ended work items are deleted, but chat messages, steward runs and their logs never are.*
+- **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
+  A work item that has ended is deleted automatically, with its runs, questions,
+  decisions and history, a set time after it ends, unless decisions made in it still
+  wait for the owner to confirm them (D-5J0K). The time is the owner's to set; the
+  default is a provisional choice (D-5J0K). Chats, steward turns and their logs are kept
+  until the owner purges them, since the steward looks things up in past chats (R-89EY).
+  What the hub keeps, and how much space it takes, is always shown on the Storage page,
+  and a warning shows once the total passes the threshold (R-M5ZB). (I-HHXT, I-MDBJ)
+  *Status: built.*
 - **R-M5ZB** (target) In addition to the automatic expiry (R-25QW), the UI shows what the
   hub keeps (chats, steward turns, ended work items, run logs, pasted images) with each
   one's size and date and the total, and the owner can purge selected entries one by one
