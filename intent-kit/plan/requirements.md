@@ -46,8 +46,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   finds. The hub sends the prompt as a further turn in the same session when the worker
   first reports done, and the item ends only on the worker's report after that turn.
   (I-25ZF, I-BBGK)
-  *Status: partly built: the review turn is sent, but the worker isn't told to report
-  again after it, so an item can end up held with "no report" (W-H3TW).*
+  *Status: built (audit AU-1).*
 - **R-8C50** (hard) A worker's blocking question returns at once; the worker stops, the
   item is parked, and when the owner answers, the same session is resumed with the
   answer. (I-Z63A, I-GH7J; E-GNFJ, E-S6F4)
@@ -74,13 +73,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-G0KR** (target) A worker's token is cleared when its work item ends, so the hub no
   longer accepts it; a worker whose item had already ended when the hub starts has its
   token cleared too. (I-NAQ0, I-A25N)
-  *Status: not yet implemented: an ended worker's token stays in the hub's state and
-  is still accepted, across restarts.*
+  *Status: built (audit AU-1).*
 - **R-G9EB** (target) A work item waiting for a file reserved by another worker shows as
   blocked, not running, with the file, who holds it and that holder's own state, so a
   deadlock or a held item sitting on a needed file can be seen. (I-79DD)
-  *Status: not yet implemented: the hub doesn't know when a worker is waiting for a
-  file, and the item shows as running.*
+  *Status: built (audit AU-1).*
 - **R-TSNS** (hard) Before doing anything, and before reserving any file, a work item
   records an estimate of the files it expects to touch. If those overlap another running
   item's expected or reserved files, or any current reservation, it waits for those items
@@ -92,7 +89,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   running item's claim. When what it waits for ends, it checks the claims again and
   starts only if none of its files are claimed or expected by a running item; otherwise
   it waits for those too. (I-76GF, I-CRHT, I-F97Q)
-  *Status: not yet implemented: items reserve files as they go, with no estimate.*
+  *Status: built (audit AU-1).*
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
   web UI on the same API: add a work item and approve its acceptance checks, read the
   inbox, answer, review the digest of provisional decisions, follow a run, and read the
@@ -102,21 +99,19 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   is readable in both. A switch in the UI chooses light, dark or the operating system's
   setting, overriding the system, and the browser remembers the choice. The switch's
   choices are icons: ☀️ light, 🌙 dark, 🖥️ follow the system. (I-7XDT, I-1PDX, I-Z5K4)
-  *Status: partly built: the switch exists but its choices are the words Light, Dark and Follow system; an earlier audit found some status labels keeping their light-mode colours in dark mode, not rechecked since.*
+  *Status: partly built: the switch shows ☀️ 🌙 🖥️ (audit AU-1); an earlier audit found some status labels keeping their light-mode colours in dark mode, not rechecked since.*
 - **R-N8PX** (target) Every page of the web UI shows whether any Claude run (a worker's or
   the steward's) is going on, so the owner can tell whether the hub is safe to stop and
   restart. (I-HCAP)
-  *Status: not yet implemented: runs show only on each item's page and the chat.*
+  *Status: built (audit AU-1).*
 - **R-BRE9** (target) The web UI's navigation stays on screen however far a page is
   scrolled, so the owner can move between the steward chat, the inbox and work items and
   the other pages without scrolling back to the top. (I-QHX4)
-  *Status: not yet implemented: the navigation is at the top of each page and scrolls
-  away with it.*
+  *Status: built (audit AU-1).*
 - **R-5NJS** (target) A work item is created only through the steward: the inbox and
   work page has no form for adding one, and the hub offers no other way to add one.
   (I-VEWZ)
-  *Status: not yet implemented: the inbox and work page has an "Add a work item" form,
-  and the hub's API has an owner route for adding an item.*
+  *Status: built (audit AU-1).*
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-QJMJ; E-QF07)
   *Status: built.*
@@ -127,13 +122,13 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   without waiting for the owner to finish, and leaves the text being typed, the cursor
   and attached images as they were. If the number of open tabs would degrade the UI,
   the UI warns the owner to close some rather than degrading silently. (I-5JSM)
-  *Status: partly built: while any text box holds text the page doesn't update and shows "Updated. Reload", and reloading loses the draft and its images.*
+  *Status: partly built (audit AU-1): the chat half keeps updating while the owner types and keeps its draft and images, but the right half waits while text is typed in it, showing "Updated. Show it", and showing the update loses what was typed there.*
 - **R-G1CD** (hard) The owner's authority reaches the browser through a link the hub
   prints when it starts; opening it sets a cookie, and no password or token is typed.
   The hub writes the owner's token to no file, so an agent on the machine can't read it
   and act as the owner. Agents reading the browser's cookie store, console output or the
   hub process are out of scope. (I-FEZJ, I-1RZ7)
-  *Status: not yet implemented: the owner's token is written to hub.json in the data folder, and the UI's forms take no token.*
+  *Status: built (audit AU-1).*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely: a work item that has
   ended is deleted from it, with its runs, questions, decisions and history, a set time
   after it ends, unless decisions made in it still wait for the owner to confirm them
@@ -145,7 +140,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   or everything of a kind older than a chosen date. Nothing in use is purged, and the
   private record is never touched. A warning icon at the upper right shows while the
   total is over a threshold, which defaults to 200 MB. (I-M0Y9)
-  *Status: not yet implemented.*
+  *Status: built (audit AU-1).*
 - **R-QQZ1** (target) The owner can archive an ended work item (done, stopped, failed or
   otherwise ended). Archived items are hidden from the work item lists unless a checkbox
   to show them is ticked. Archiving changes nothing else about the item. The archive
@@ -154,7 +149,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   size and make their rows taller than the others.*
 - **R-X38C** (target) When the hub has only one project, the table of work items shows no
   project column; with two or more projects it shows it. (I-PRM8)
-  *Status: not yet implemented.*
+  *Status: built (audit AU-1).*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
@@ -164,18 +159,18 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   a hub restart: a hub stopped before it was ended comes back up stopped. It covers every
   project, and the runs it holds include commits and resumes after the owner answers or
   replies. Its tooltip says, in either state, what clicking it will do. (I-07X2, I-GS0B)
-  *Status: not yet implemented.*
+  *Status: built (audit AU-1).*
 - **R-Y3DA** (target) The limit on how many runs go at once is a setting the owner can
   change on the settings page while the hub runs. It only gates new runs starting:
   raising it lets waiting items start at once, and lowering it stops no run already
   going. (I-AVA3)
-  *Status: not yet implemented: the limit is set only by `imgr serve --max-workers`, at startup.*
+  *Status: built (audit AU-1).*
 - **R-3B5K** (target) The UI shows the steward chat on the left, always visible, and on
   the right a panel that switches between Inbox & work, Decided for you, and Projects &
   settings. The halves start about evenly split, scroll independently, and the owner can
   drag the divider between them to change the split. When the window is too narrow for
   both, tabs switch between the steward and the others. (I-G0WG, I-KYDV)
-  *Status: not yet implemented: each is a separate tab.*
+  *Status: partly built (audit AU-1): the split view is built, but there is no divider to drag, and a narrow window stacks the halves instead of switching between them with tabs.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
@@ -196,40 +191,40 @@ what workers send up, built without stopping for the owner's questions.
   resumable; one chat per project is current at a time. (I-GVWH) The New chat button is
   near the bottom of the steward page, in reach after a long chat without scrolling up.
   (I-MWWC)
-  *Status: built but not yet committed; the New chat button is at the top of the page.*
+  *Status: built (audit AU-1).*
 - **R-89EY** (target) The steward can list, read and search the project's past chats on
   demand, so when the owner refers to an older feature or chat it can find what they mean.
   Past chats aren't loaded into its context automatically. (I-FEM2)
-  *Status: not yet implemented: listing and reading chats is open to the owner only.*
+  *Status: built (audit AU-1).*
 - **R-A4XN** (target) The owner can paste images into the steward chat's text box in the
   UI, and the steward receives them with the message. (I-GY1Z)
-  *Status: not yet implemented: the chat takes text only.*
+  *Status: built (audit AU-1).*
 - **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
   intent entry made from chat is written by the hub from those stored words, never
   retyped by the steward; the steward only chooses which messages state, refine or
   change intent, and which of its own words they answer. (I-5DAC, I-VE32)
-  *Status: partly built: the hub side is built, but the UI's forms take no token, so an agent on the machine could post to the chat as the owner.*
+  *Status: built (audit AU-1).*
 - **R-5PVE** (target) The steward keeps the vision, requirements and decisions current
   and commits them through the kit's tools. It never edits an intent entry. (I-5DAC)
-  *Status: partly built: never editing an intent entry rests on the steward's instructions alone, and it has no command for recording a new decision.*
+  *Status: partly built (audit AU-1): the steward records decisions with `imgr decide`; never editing an intent entry rests on the steward's instructions alone.*
 - **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
   decisions made from it land in one commit, not one for the entry and another for the
   documents. (I-1XZX) The change is made in this project's copy of intent-kit and,
   independently, in intent-kit itself. (I-RMSW)
-  *Status: not yet implemented: each capture commits its entry at once, and the documents follow in a second commit.*
+  *Status: built in this project (audit AU-1); the same change in intent-kit itself can't be checked from this repository, and was set aside here as FU-5 to be made there.*
 - **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
   owner approves the checks. (I-5DAC, I-NY4J)
-  *Status: partly built: the API is owner-only, but the UI's approve form takes no token, so an agent on the machine could approve checks.*
+  *Status: built (audit AU-1).*
 - **R-YHG0** (target) Until the owner approves a proposed item's checks, the steward can
   revise its goal, checks or title, and the item's history records each revision. A
   proposed item can be dropped, by the owner from the UI or by the steward with a
   reason. Beside the approve button, a proposed item's page says to ask the steward in
   the chat to change the goal or checks. (I-2AGK)
-  *Status: not yet implemented: a proposed item can only be approved.*
+  *Status: built (audit AU-1).*
 - **R-8T7F** (target) The inbox may show a shortened question or hold reason at first,
   so long ones don't flood the page, but the owner can expand each to its full text,
   with Markdown rendered, before answering. (I-GEZ7)
-  *Status: not yet implemented: the inbox cuts long text off with no way to see the rest.*
+  *Status: built (audit AU-1).*
 - **R-PW58** (target) The steward handles what workers send up: a proposed follow-up
   becomes a proposed work item or is set aside with a reason; a question that repeats
   another is merged with it so one answer reaches both workers; a question can carry the
@@ -253,15 +248,14 @@ what workers send up, built without stopping for the owner's questions.
   right, next to the robot (R-N8PX): locked 🔒 on a green background when the guard is on,
   unlocked 🔓 on a dark red background when it is off, dark red in both the light and
   dark themes. (I-R2F1, I-J843)
-  *Status: built but not yet committed; the unlocked padlock's background is the theme's error red, which is light red in dark mode.*
+  *Status: built (audit AU-1).*
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
   *Status: built.*
 - **R-5XFT** (target) The owner can let a held work item go on without their words being
   recorded as intent, from the command line or a button in the UI. (I-8FYT, I-D0CZ)
-  *Status: not yet implemented: the only way to resume a held item is a reply, which is
-  always recorded as intent.*
+  *Status: built (audit AU-1).*
 
 ## Committing work
 
@@ -273,11 +267,11 @@ what workers send up, built without stopping for the owner's questions.
   review turn when the hub says it's time, never earlier, and the worker makes the commit
   at the hub's direction. The commit is linked to the item's worker session. The hub
   checks it holds nothing reserved by another item. (I-GBXE, I-JH6P, I-FFT4, I-00FX)
-  *Status: not yet implemented: nothing commits a worker's changes.*
+  *Status: built (audit AU-1).*
 - **R-BBA1** (target) A work item's commit turn starts as soon as the item is ready for
   it, without waiting for a free worker slot: the limit on how many workers run at once
   doesn't hold it back. (I-WGE3)
-  *Status: not yet implemented: the commit turn waits for a free slot like any other run.*
+  *Status: built (audit AU-1).*
 - **R-8HK1** (target) Committing per item is a per-project setting, on by default. With it
   off, done items wait as done but not committed, and the owner commits them together
   from the UI; that commit lists every session that contributed to it, worked out by the
@@ -286,7 +280,7 @@ what workers send up, built without stopping for the owner's questions.
   changes the items' own commits missed (I-1R68), but only while no runs are working: the
   hub refuses to start a hand commit while any run is going, and the UI shows the commit
   button disabled, with the reason beside it, until none are. (I-Y0ZD)
-  *Status: partly built but not yet committed: the per-project setting and the "Commit them together" button exist, but the button shows only while done items are waiting to be committed, so there's no way to commit by hand otherwise, and it can be pressed while runs are working.*
+  *Status: built (audit AU-1).*
 
 ## Keeping the layers in sync
 
@@ -299,13 +293,13 @@ what workers send up, built without stopping for the owner's questions.
   session that only reads; the item's own worker fixes the item's findings in one
   further turn, and the item is then committed with no second audit. (I-7GCR, I-CE6N,
   I-V6FZ, I-W4BT)
-  *Status: not yet implemented.*
+  *Status: built (audit AU-1).*
 - **R-7RQ2** (target) A button in the UI, and the same operation from the command line,
   starts a global audit of the whole project: a read-only run in a fresh session that
   checks the implementation against the requirements, the requirements against the
   vision and the vision against the intent, including the requirements' status lines.
   Its findings go to the steward. (I-CE6N, I-W4BT, I-V6FZ, I-G4SX)
-  *Status: built (W-08ZH, not yet audited).*
+  *Status: built (audit AU-1).*
 - **R-HGS2** (target) Inbox & work is the main dashboard of what is running: every run the
   hub starts shows there, a global audit included, with its state and a link to its run.
   The steward's turns are the only exception. (I-9JXD)
@@ -328,6 +322,4 @@ what workers send up, built without stopping for the owner's questions.
   🔋 while not, and hovering over either shows the quota and pace information the
   dashboard gives. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
   I-7EDS, I-YF83, I-HZW0, I-8P4A)
-  *Status: partly built: following release_recommended and letting commits and resumes
-  through are built (W-VJ97, W-NDNF, not yet audited); only 🪫 shows, and nothing shows
-  while not throttled.*
+  *Status: built (audit AU-1).*
