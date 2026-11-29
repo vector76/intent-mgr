@@ -60,6 +60,16 @@ func (w quotaWindow) String() string {
 	return fmt.Sprintf("%s %.1f%% used, %.1f%% expected by now", w.Window, *w.Used, w.Expected)
 }
 
+// line is the window's line in the icon's tooltip: its name, then its used share and its expected pace
+// side by side (R-S53C, I-G4X0).
+func (w quotaWindow) line() string {
+	name := strings.ToUpper(w.Window[:1]) + w.Window[1:]
+	if w.Used == nil {
+		return fmt.Sprintf("%s: not measured yet, %.1f%% expected pace", name, w.Expected)
+	}
+	return fmt.Sprintf("%s: %.1f%% used, %.1f%% expected pace", name, *w.Used, w.Expected)
+}
+
 // quotaReading is the dashboard's last answer, kept in memory only.
 type quotaReading struct {
 	At          time.Time     // when it was read; zero before the first reading
@@ -134,33 +144,37 @@ func (h *Hub) quotaView() QuotaView {
 		return v
 	}
 	// The windows the dashboard reports, to explain the verdict; one it leaves out isn't listed.
-	var parts []string
+	// The reason an item that waits gives is one sentence; the tooltip is in lines, the verdict
+	// first, then one line per window with its used share and its expected pace, then the pause (I-G4X0).
+	var parts, lines []string
 	for _, w := range h.quota.Windows {
 		if !w.Absent {
 			parts = append(parts, w.String())
+			lines = append(lines, w.line())
 		}
 	}
-	windows := ""
-	if len(parts) > 0 {
-		windows = ": " + strings.Join(parts, "; ")
+	pause := "Pause: off"
+	if h.quota.Paused {
+		pause = "Pause: on"
+	}
+	tip := func(verdict string, after ...string) string {
+		all := append(append(append([]string{verdict}, lines...), pause), after...)
+		return strings.Join(all, "\n")
 	}
 	if !h.quota.Held {
-		pause := " The dashboard's pause is off."
-		if h.quota.Paused {
-			pause = " The dashboard's pause is on."
-		}
-		v.Title = free + "the usage dashboard allows slack release" + windows + "." + pause
+		v.Title = tip("Nothing is held back (the usage dashboard allows slack release)")
 		return v
 	}
 	v.Throttled = true
 	v.Reason = "the usage dashboard doesn't allow slack release"
-	pause := " The dashboard's pause is off." // the reason says so when it is on
 	if h.quota.Paused {
-		v.Reason, pause = v.Reason+" (its pause is on)", ""
+		v.Reason += " (its pause is on)"
 	}
-	v.Reason += windows
-	v.Title = "New worker runs wait: " + v.Reason + "." + pause +
-		" They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back."
+	if len(parts) > 0 {
+		v.Reason += ": " + strings.Join(parts, "; ")
+	}
+	v.Title = tip("New worker runs wait (the usage dashboard doesn't allow slack release)",
+		"They start once the dashboard allows slack release; runs already going carry on, and commits, resumes after your answers or replies, and the steward aren't held back.")
 	return v
 }
 

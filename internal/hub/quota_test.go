@@ -266,6 +266,11 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 	if !strings.Contains(home, "It waits because "+html.EscapeString(why)) || iconShown(home) != "🪫" {
 		t.Errorf("the inbox page doesn't show the wait or the icon")
 	}
+	// W-NTSD check 1: the rendered tooltip keeps its line breaks, which the browser shows as lines
+	if tip := `title="New worker runs wait (the usage dashboard doesn&#39;t allow slack release)` + "\n5-hour session: 52.5% used, 40.0% expected pace\nWeekly: 20.0% used, 40.0% expected pace\nPause: off\n"; !strings.Contains(home, tip) {
+		i := strings.Index(home, `id="quota-icon"`)
+		t.Errorf("the icon's tooltip isn't in lines:\n%s", home[i:i+400])
+	}
 	if item := th.quotaPage("/items/" + id); !strings.Contains(item, "It waits because "+html.EscapeString(why)) || iconShown(item) != "🪫" {
 		t.Errorf("the item's page doesn't show the wait or the icon")
 	}
@@ -275,7 +280,8 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 		}
 	}
 	q := th.versionQuota()
-	if !q.Throttled || !strings.Contains(q.Title, why) || q.Reason != why {
+	tipHeld := "New worker runs wait (the usage dashboard doesn't allow slack release)\n5-hour session: 52.5% used, 40.0% expected pace\nWeekly: 20.0% used, 40.0% expected pace\nPause: off\nThey start"
+	if !q.Throttled || !strings.HasPrefix(q.Title, tipHeld) || q.Reason != why {
 		t.Errorf("the icon's tooltip: %+v", q)
 	}
 	if a := th.Activity(); a.Throttled != 1 || len(a.Soon) != 0 || !a.Safe {
@@ -296,7 +302,7 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 	v0 := th.version
 	th.mu.Unlock()
 	d.set(slackBody(-0.1, -0.05, false))
-	th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Title, "5-hour session 50.0% used") })
+	th.waitQuota(func(v QuotaView) bool { return strings.Contains(v.Title, "5-hour session: 50.0% used") })
 	th.mu.Lock()
 	v1 := th.version
 	th.mu.Unlock()
@@ -310,8 +316,7 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 	th.waitStatus(id, StRunning, StHeld)
 	// W-Q6TK checks 2, 4 and 6: the battery turns to 🔋, its tooltip still says how each window stands
 	q = th.waitQuota(func(v QuotaView) bool { return !v.Throttled && v.Unavailable == "" })
-	if !q.On || !strings.Contains(q.Title, "the usage dashboard allows slack release: 5-hour session -20.0% used, 40.0% expected by now; weekly 40.6% used, 40.0% expected by now.") ||
-		!strings.Contains(q.Title, "pause is off") {
+	if !q.On || q.Title != "Nothing is held back (the usage dashboard allows slack release)\n5-hour session: -20.0% used, 40.0% expected pace\nWeekly: 40.6% used, 40.0% expected pace\nPause: off" {
 		t.Errorf("after the dashboard allows slack release: %+v", q)
 	}
 	for _, p := range []string{"/", "/projects", "/digest", "/chat", "/items/" + id} {
@@ -650,14 +655,17 @@ func TestQuotaIconTitle(t *testing.T) {
 	wins := []quotaWindow{{Window: "5-hour session", Absent: true}, {Window: "weekly", Used: &used, Expected: 30}}
 	h.quota = quotaReading{At: time.Now(), Windows: wins}
 	v := h.quotaView()
-	if want := "Nothing is held back: the usage dashboard allows slack release: weekly 12.5% used, 30.0% expected by now. The dashboard's pause is off."; v.Throttled || v.Title != want {
+	if want := "Nothing is held back (the usage dashboard allows slack release)\nWeekly: 12.5% used, 30.0% expected pace\nPause: off"; v.Throttled || v.Title != want {
 		t.Errorf("released:\n got %q\nwant %q", v.Title, want)
 	}
 	h.quota = quotaReading{At: time.Now(), Held: true, Paused: true, Windows: wins}
 	v = h.quotaView()
-	if !v.Throttled || strings.Contains(v.Title, "5-hour") || strings.Count(v.Title, "pause") != 1 ||
-		!strings.HasPrefix(v.Title, "New worker runs wait: the usage dashboard doesn't allow slack release (its pause is on): weekly 12.5% used, 30.0% expected by now. They start") {
+	if !v.Throttled || strings.Contains(v.Title, "5-hour") || v.Reason != "the usage dashboard doesn't allow slack release (its pause is on): weekly 12.5% used, 30.0% expected by now" ||
+		!strings.HasPrefix(v.Title, "New worker runs wait (the usage dashboard doesn't allow slack release)\nWeekly: 12.5% used, 30.0% expected pace\nPause: on\nThey start once") {
 		t.Errorf("held: %+v", v)
+	}
+	if got := (quotaWindow{Window: "weekly", Expected: 30}).line(); got != "Weekly: not measured yet, 30.0% expected pace" {
+		t.Errorf("not measured: %q", got)
 	}
 	h.quota = quotaReading{At: time.Now(), Unavailable: "the usage dashboard at http://x can't be reached"}
 	if v := h.quotaView(); v.Throttled || !v.On || !strings.Contains(v.Title, "can't be reached") {
