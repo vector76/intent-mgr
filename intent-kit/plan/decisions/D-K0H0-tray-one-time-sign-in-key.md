@@ -1,7 +1,7 @@
 ---
 id: D-K0H0
 date: 2026-11-29
-status: active
+status: replaced-by D-T2VB
 from: [I-JYAQ, I-FEZJ, I-1RZ7, R-G1CD, R-53W3]
 agreed_by: []
 ---
