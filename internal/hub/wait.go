@@ -242,7 +242,8 @@ func (h *Hub) waitViews(it *Item) []WaitView {
 	for _, x := range it.pendingWaits() {
 		v := WaitView{Path: x.Path, Holder: x.Holder, HolderItem: x.HolderItem}
 		how := "held"
-		if r := h.heldByOther(x.Key, it.Worker); r != nil {
+		r := h.heldByOther(x.Key, it.Worker)
+		if r != nil {
 			v.Holder, v.HolderItem = r.Holder, r.Item
 		} else if ex := h.expecters(it, x.Key); len(ex) > 0 {
 			v.Holder, v.HolderItem, how = ex[0].Worker, ex[0].ID, "expected"
@@ -255,12 +256,33 @@ func (h *Hub) waitViews(it *Item) []WaitView {
 			v.HolderTitle = hi.Title
 		}
 		v.Text = fmt.Sprintf("%s, %s by %s%s (%s)", v.Path, how, v.Holder, workingOn(v.HolderItem), statusLabel(state))
-		if v.NeedsOwner {
+		// Still reserved, but for an item that has ended or for none: nobody releases it but
+		// the owner (R-R7KW).
+		if r != nil && (hi == nil || hi.Ended()) {
+			v.NeedsOwner = true
+			if hi != nil {
+				v.Text = fmt.Sprintf("%s, held by %s, kept for %s (%s, %s), which has ended without releasing it; release it with imgr release %s",
+					v.Path, v.Holder, hi.ID, hi.Title, statusLabel(hi.Status), v.Holder)
+			} else {
+				v.Text = fmt.Sprintf("%s, held by %s outside any work item; release it with imgr release %s", v.Path, v.Holder, v.Holder)
+			}
+		} else if v.NeedsOwner {
 			v.Text = fmt.Sprintf("%s, %s by %s: waiting on %s, which %s", v.Path, how, v.Holder, v.HolderItem, needsOwnerText(state))
 		}
 		out = append(out, v)
 	}
 	return out
+}
+
+// needsOwnerWait says whether a file the item waits for won't be released without the owner,
+// so the inbox lists it as blocked. Callers hold h.mu.
+func (h *Hub) needsOwnerWait(it *Item) bool {
+	for _, v := range h.waitViews(it) {
+		if v.NeedsOwner {
+			return true
+		}
+	}
+	return false
 }
 
 // holderState is the state of the item holding a file, and whether it waits for the owner.

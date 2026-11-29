@@ -2,7 +2,7 @@
 <h1>Inbox</h1>
 {{/* The inbox, in collapsible sections by kind (R-ZYGD): a section with nothing in it isn't drawn.
      Each starts open; what the owner collapses is kept in this browser (layout.html, imgr-inbox-closed). */}}
-{{if not (or .Questions .Held .Proposed .Digest .Blocked .Deadlocks .Waiting .StopWaiting .QuotaWaiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
+{{if not (or .Questions .Held .Proposed .Digest .Blocked .Deadlocks .Waiting .Uncommitted)}}<p class="meta">Nothing waits for you.</p>{{end}}
 
 {{if .Questions}}
 <details class="sec" id="sec-questions" data-sec="questions" open>
@@ -104,35 +104,22 @@
 </div>
 {{end}}
 
+{{/* Only items whose wait won't end without the owner (R-R7KW): one waiting on work still on its
+     way, or held back by the stop or the quota throttle, shows on the work list alone. */}}
 {{range .Waiting}}
-{{if .PrereqStuck}}
 <div class="card held" data-part="waiting-{{.ID}}">
+  {{if .PrereqStuck}}
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start, on a prerequisite that will never be committed</div>
   <div class="text">It {{.StartWait}}.</div>
   <div class="row">{{$id := .ID}}{{range .StuckPrereqs}}<form method="post" action="/ui/items/{{$id}}/prereqs" style="display:inline"><input type="hidden" name="back" value="/"><input type="hidden" name="remove" value="{{.}}"><button>Remove {{.}}</button></form>{{end}}
   <form method="post" action="/ui/items/{{.ID}}/stop" style="display:inline" onsubmit="return confirm('Stop {{.ID}} for good?')"><input type="hidden" name="back" value="/"><button>Stop {{.ID}}</button></form>
   <span class="meta">Remove the prerequisite to let it start without that work, or stop the item.</span></div>
-</div>
-{{else}}
-<div class="card" data-part="waiting-{{.ID}}">
-  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
-  <div class="text">It {{.StartWait}}. It starts on its own when nothing holds it back.</div>
-  {{if .NotBlocking}}<div class="meta">{{.NotBlocking}}</div>{{end}}
-</div>
-{{end}}
-{{end}}
-
-{{range .StopWaiting}}
-<div class="card" data-part="stopwait-{{.ID}}">
-  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
-  <div class="text">It waits because {{.StopWait}}. It starts on its own once you turn the stop off (🛑 at the top right).</div>
-</div>
-{{end}}
-
-{{range .QuotaWaiting}}
-<div class="card" data-part="quotawait-{{.ID}}">
-  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start</div>
-  <div class="text">It waits because {{.QuotaWait}}. It starts on its own once the usage dashboard allows slack release.</div>
+  {{else}}
+  <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) is waiting to start, on files that won't be released without you</div>
+  <div class="text">It {{.StartStuck}}.</div>
+  <div class="row"><form method="post" action="/ui/items/{{.ID}}/stop" style="display:inline" onsubmit="return confirm('Stop {{.ID}} for good?')"><input type="hidden" name="back" value="/"><button>Stop {{.ID}}</button></form>
+  <span class="meta">Act on the item holding them, release them, or stop this item.</span></div>
+  {{end}}
 </div>
 {{end}}
 </details>
@@ -170,7 +157,7 @@
 {{range .Board}}{{with .Item}}
 <tr{{if .ArchivedAt}} class="archived"{{end}} data-part="row-{{.ID}}"><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{with .AuditGoing}} <span class="st {{if eq .State "queued"}}waiting{{else}}running{{end}}" title="The item's audit, a read-only run before its commit">audit {{.ID}} {{.State}}</span>{{end}}{{if .StopWait}} <span class="st waiting" title="It waits because {{.StopWait}}">hub stopped</span>{{end}}{{if .QuotaWait}} <span class="st waiting" title="It waits because {{.QuotaWait}}">no slack release</span>{{end}}{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
 <td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}
-{{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td>{{if gt (len $.Projects) 1}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">{{.Worker}}</td>
+{{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .StartWait}}<div class="meta">Waiting to start: it {{.StartWait}}.</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td>{{if gt (len $.Projects) 1}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">{{.Worker}}</td>
 <td class="row-action">{{if .ArchivedAt}}<form method="post" action="/ui/items/{{.ID}}/unarchive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Unarchive</button></form>
 {{else if .IsEnded}}<form method="post" action="/ui/items/{{.ID}}/archive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Archive</button></form>{{end}}</td></tr>
 {{end}}{{with .Audit}}

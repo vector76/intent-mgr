@@ -592,6 +592,13 @@ func (h *Hub) ItemsListText(project string, archived bool) string {
 		if it.Status == StWaiting {
 			extra += "\n    " + h.startWaitText(it)
 		}
+		// Held back by the stop or the quota throttle: said here, not in the inbox (R-R7KW).
+		if w := h.stopWaitText(it); w != "" {
+			extra += "\n    waits to start: " + w
+		}
+		if w := h.quotaWaitText(it); w != "" {
+			extra += "\n    waits to start: " + w
+		}
 		fmt.Fprintf(&b, "%s  %-8s  %s%s\n", it.ID, statusLabel(it.Status), it.Title, extra)
 	}
 	b.WriteString(h.deadlocksText())
@@ -782,29 +789,18 @@ func (h *Hub) InboxText() string {
 		if it.Status == StProposed {
 			fmt.Fprintf(&b, "%s (%s) waits for its acceptance checks to be approved: imgr approve %s\n\n", it.ID, it.Title, it.ID)
 		}
-		if it.Status == StWaiting {
+		// Waiting to start only when what it waits for won't end without the owner (R-R7KW):
+		// one waiting on work still on its way, or held back by the stop or the quota
+		// throttle, is on the work list (imgr items) alone. Deadlocks and blocked items
+		// follow, from waitInboxText.
+		if it.Status == StWaiting && h.deadlockOf(it.ID) == nil && !h.needsOwnerWait(it) {
 			if s := h.prereqStuckText(it); s != "" {
 				fmt.Fprintf(&b, "%s (%s) is blocked waiting to start: %s.\n  Remove the prerequisite with: imgr prereqs %s --remove %s   or stop the item: imgr stop %s\n\n",
 					it.ID, it.Title, s, it.ID, strings.Join(h.prereqsStuck(it), ","), it.ID)
-				continue
+			} else if s := h.startStuckText(it); s != "" {
+				fmt.Fprintf(&b, "%s (%s) is blocked waiting to start: %s.\n  Act on the item holding the files, release them, or stop the item: imgr stop %s\n\n",
+					it.ID, it.Title, s, it.ID)
 			}
-			note := ""
-			if it.waitsToStart() && len(it.Expected) > 0 {
-				note = " " + notBlockingText
-			}
-			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when nothing holds it back.%s\n\n", it.ID, it.Title, h.startWaitText(it), note)
-		}
-	}
-	if h.stopped() {
-		fmt.Fprintf(&b, "The hub is stopped: no new run starts but the steward's turns. %s Turn it off with: imgr stop-runs off\n\n",
-			h.stopStateLine(h.stopView()))
-	}
-	for _, it := range h.st.Items {
-		if w := h.stopWaitText(it); w != "" {
-			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. %s\n\n", it.ID, it.Title, w, stopWaitNote)
-		}
-		if w := h.quotaWaitText(it); w != "" {
-			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. %s\n\n", it.ID, it.Title, w, quotaWaitNote)
 		}
 	}
 	if v := h.quotaView(); v.Unavailable != "" {

@@ -107,7 +107,7 @@ func TestInboxSections(t *testing.T) {
 	// The other kinds: held, blocked or waiting (deadlock-free here), and waiting to be committed.
 	h.st.Items = append(h.st.Items,
 		&Item{ID: "W-HELD", Project: "P-1", Title: "held", Status: StHeld, HoldReason: "needs a word"},
-		&Item{ID: "W-WAIT", Project: "P-1", Title: "waits", Status: StWaiting})
+		&Item{ID: "W-WAIT", Project: "P-1", Title: "waits", Status: StWaiting, Prereqs: []string{"W-GONE"}}) // a prerequisite no longer in the hub: stuck (R-R7KW)
 	page = inboxPage(t, h, "/")
 	if got := strings.Join(sectionsOf(page), " "); got != "questions held proposed blocked" {
 		t.Errorf("sections drawn: %q", got)

@@ -81,10 +81,12 @@ func TestOverlapWaitsToStart(t *testing.T) {
 	}
 	mustHave(t, "imgr items", h.ItemsText(""), "W-BBBB  waiting to start", "W-AAAA (item W-AAAA, running) to end (x.go)")
 	mustHave(t, "imgr show", ok(t)(h.ItemText("W-BBBB")), "Status: waiting to start", "Expected files: x.go, y.go", "W-AAAA")
-	mustHave(t, "the inbox", h.InboxText(), "W-BBBB (item W-BBBB) is waiting to start", "W-AAAA", "x.go")
+	// W-AAAA is running, so the wait ends on its own: not in the inbox, only on the work list (R-R7KW).
+	notInInbox(t, h, "W-BBBB", "an item waiting on a running one")
 	rec := httptest.NewRecorder()
 	h.uiPage("home")(rec, httptest.NewRequest("GET", "/", nil))
-	mustHave(t, "the inbox page", rec.Body.String(), "is waiting to start", "W-AAAA (item W-AAAA, running) to end (x.go)")
+	_, list := splitHome(rec.Body.String())
+	mustHave(t, "the work list", list, "Waiting to start: it waits for W-AAAA (item W-AAAA, running) to end (x.go).")
 }
 
 // 3. The first approved goes first among items waiting on each other, and a waiting item
@@ -300,11 +302,9 @@ func TestWaitingToStartClaimsNothing(t *testing.T) {
 			t.Errorf("a running item's file is shown as not blocking: %s", l)
 		}
 	}
-	mustHave(t, "the inbox", h.InboxText(), "W-BBBB (item W-BBBB) is waiting to start", notBlockingText)
 	mustHave(t, "imgr show", ok(t)(h.ItemText("W-BBBB")), notBlockingText)
-	rec := httptest.NewRecorder()
-	h.uiPage("home")(rec, httptest.NewRequest("GET", "/", nil))
-	mustHave(t, "the inbox page", rec.Body.String(), "is waiting to start", "don&#39;t block any item that has started")
+	// The inbox no longer lists it (W-AAAA is live, R-R7KW); its page says so.
+	mustHave(t, "its page", prItemPage(h, "W-BBBB"), "not blocking any started item until it starts")
 	if strings.Contains(ok(t)(h.ItemText("W-AAAA")), notBlockingText) {
 		t.Error("a running item is said not to block")
 	}

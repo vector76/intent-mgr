@@ -158,8 +158,11 @@ func TestPrereqHoldsStartUntilCommitted(t *testing.T) {
 		t.Fatalf("with a free slot it is %s", s)
 	}
 	mustHave(t, "imgr show", ok(t)(h.ItemText("W-ITEM")), "Status: waiting to start", "waits for W-AAAA (item W-AAAA, running)")
-	mustHave(t, "the inbox", h.InboxText(), "W-ITEM (item W-ITEM) is waiting to start", "W-AAAA (item W-AAAA, running)")
-	mustHave(t, "the inbox page", prInbox(h), "is waiting to start", "W-AAAA (item W-AAAA, running) to be committed")
+	// A prerequisite still on its way: the work list says so, the inbox doesn't (R-R7KW).
+	notInInbox(t, h, "W-ITEM", "a running prerequisite")
+	mustHave(t, "imgr items", h.ItemsText(""), "W-ITEM  waiting to start", "waits for W-AAAA (item W-AAAA, running) to be committed")
+	_, list := splitHome(prInbox(h))
+	mustHave(t, "the work list", list, "Waiting to start: it waits for W-AAAA (item W-AAAA, running) to be committed.")
 
 	// Done but not committed (commit per item off): still waiting.
 	h.mu.Lock()
@@ -171,6 +174,9 @@ func TestPrereqHoldsStartUntilCommitted(t *testing.T) {
 		t.Fatalf("with W-AAAA done but not committed it is %s", s)
 	}
 	mustHave(t, "imgr show", ok(t)(h.ItemText("W-ITEM")), "W-AAAA (item W-AAAA, done, not committed)")
+	notInInbox(t, h, "W-ITEM", "a done but uncommitted prerequisite")
+	_, list = splitHome(prInbox(h))
+	mustHave(t, "the work list", list, "W-AAAA (item W-AAAA, done, not committed) to be committed")
 
 	// Committed (as a commit task's settle does): it starts with no action by the owner.
 	h.mu.Lock()

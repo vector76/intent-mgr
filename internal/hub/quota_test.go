@@ -256,8 +256,12 @@ func TestQuotaNoReleaseHoldsNewRuns(t *testing.T) {
 		t.Fatalf("it started while the dashboard doesn't allow slack release: %s", it.Status)
 	}
 	why := "the usage dashboard doesn't allow slack release: 5-hour session 52.5% used, 40.0% expected by now; weekly 20.0% used, 40.0% expected by now"
-	if inbox := th.InboxText(); !strings.Contains(inbox, id+" (Add export) is waiting to start: "+why) {
+	// Held back only by the throttle: on the work list, not in the inbox (R-R7KW).
+	if inbox := th.InboxText(); strings.Contains(inbox, id) {
 		t.Errorf("inbox:\n%s", inbox)
+	}
+	if items := th.ItemsText(""); !strings.Contains(items, "waits to start: "+why) {
+		t.Errorf("imgr items:\n%s", items)
 	}
 	if show, _ := th.ItemText(id); !strings.Contains(show, "Waiting to start: "+why) {
 		t.Errorf("show:\n%s", show)

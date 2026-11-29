@@ -100,6 +100,7 @@ type uiItem struct {
 	PrereqEditable bool
 	PrereqStuck    string
 	StuckPrereqs   []string
+	StartStuck     string // when waiting to start, the file waits that won't end without the owner (expect.go, R-R7KW)
 }
 
 // uncommittedGroup is one project's done items that aren't committed, and the commit task
@@ -121,8 +122,8 @@ type page struct {
 	Active          string
 	Questions       []uiQuestion
 	Held, Proposed  []uiItem
-	Blocked         []uiItem // blocked on a file held by an item that waits for the owner
-	Waiting         []uiItem // waiting to start: their expected files overlap other work (expect.go)
+	Blocked         []uiItem // blocked on a file that won't be released without the owner (wait.go)
+	Waiting         []uiItem // waiting to start on something that won't end without the owner: a stuck prerequisite or stuck files (R-R7KW)
 	Deadlocks       []string // cycles of waits, named (wait.go)
 	Items           []uiItem
 	Board           []boardRow         // Inbox & work's list: the work items and global audits, newest first (R-HGS2)
@@ -131,7 +132,7 @@ type page struct {
 	ArchivedCount   int                // archived items and global audits, listed only when "Show archived" is ticked
 	Projects        []Project
 	Digest          []uiDecision // decisions made on the owner's behalf: the inbox's Decided for you (R-ZYGD)
-	BlockedCount    int          // the inbox's Blocked or waiting section: deadlocks, blocked and waiting items
+	BlockedCount    int          // the inbox's Blocked or waiting section: deadlocks, blocked and stuck waiting items
 	CommitCount     int          // the inbox's Waiting to be committed section: done items and commit tasks listed
 	Item            *uiItem
 	ItemQuestions   []Question
@@ -169,8 +170,6 @@ type page struct {
 	Quota           QuotaView                   // the quota-pace throttle's state: the header's icon, the notes (quota.go)
 	QuotaURL        string                      // the usage dashboard's address in force
 	QuotaDefaultURL string
-	QuotaWaiting    []uiItem          // ready items held back while quota use is ahead of pace
-	StopWaiting     []uiItem          // ready items held back while the hub is stopped (stop.go)
 	ItemAudit       *Audit            // the item's audit, after its review (audit.go, R-H0WT)
 	ProjectAudits   map[string]*Audit // per project name: its latest global audit (R-7RQ2)
 	ProjectAuditOK  map[string]bool   // per project name: it keeps a record to audit against
@@ -506,6 +505,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		ui.PrereqList, ui.Dependents, ui.PrereqEditable = h.prereqViews(it.Prereqs), h.dependentViews(it.ID), it.notStarted()
 		if it.Status == StWaiting {
 			ui.PrereqStuck, ui.StuckPrereqs = h.prereqStuckText(it), h.prereqsStuck(it)
+			ui.StartStuck = h.startStuckText(it)
 		}
 		if c := h.deadlockOf(it.ID); c != nil {
 			ui.Deadlock = h.cycleText(c)
@@ -551,14 +551,13 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 				p.Held = append(p.Held, mkItem(it))
 			case StProposed:
 				p.Proposed = append(p.Proposed, mkItem(it))
-			case StReady:
-				if ui := mkItem(it); ui.StopWait != "" {
-					p.StopWaiting = append(p.StopWaiting, ui)
-				} else if ui.QuotaWait != "" {
-					p.QuotaWaiting = append(p.QuotaWaiting, ui)
-				}
 			case StWaiting:
-				p.Waiting = append(p.Waiting, mkItem(it))
+				// Only when what it waits for won't end without the owner (R-R7KW); an item
+				// waiting on work still on its way, or held back by the stop or the quota
+				// throttle, shows on the work list alone.
+				if ui := mkItem(it); (ui.PrereqStuck != "" || ui.StartStuck != "") && ui.Deadlock == "" && !ui.NeedsOwner {
+					p.Waiting = append(p.Waiting, ui)
+				}
 			}
 			if ui := mkItem(it); !it.Ended() && ui.NeedsOwner && ui.Deadlock == "" {
 				p.Blocked = append(p.Blocked, ui)
@@ -597,7 +596,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 				}
 			}
 		}
-		p.BlockedCount = len(p.Deadlocks) + len(p.Blocked) + len(p.Waiting) + len(p.StopWaiting) + len(p.QuotaWaiting)
+		p.BlockedCount = len(p.Deadlocks) + len(p.Blocked) + len(p.Waiting)
 	case "projects":
 		p.Title = "Projects"
 		p.CommitBlocked = h.handCommitBlocked()

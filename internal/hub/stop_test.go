@@ -45,10 +45,12 @@ func TestStopHoldsEveryKindThenLetsThemStart(t *testing.T) {
 			t.Errorf("%s doesn't say it waits because the hub is stopped:\n%s", id, show)
 		}
 	}
-	if inbox := h.InboxText(); !strings.Contains(inbox, "W-FRSH (waiting) is waiting to start: the hub is stopped.") ||
-		!strings.Contains(inbox, "The hub is stopped: no new run starts but the steward's turns.") {
+	// The stop is the owner's own doing, not something to address item by item: the inbox
+	// doesn't list what it holds back (R-R7KW), the work list does.
+	if inbox := h.InboxText(); strings.Contains(inbox, "W-FRSH") || strings.Contains(inbox, "the hub is stopped") {
 		t.Errorf("inbox:\n%s", inbox)
 	}
+	mustHave(t, "imgr items", h.ItemsText(""), "waits to start: the hub is stopped")
 	if a := h.Activity(); a.Stopped != len(ids) || len(a.Soon) != 0 || !a.Safe {
 		t.Errorf("activity while stopped: stopped %d, soon %v, safe %v", a.Stopped, a.Soon, a.Safe)
 	}
@@ -220,8 +222,9 @@ func TestStopThroughTheHub(t *testing.T) {
 	if it := th.item(id); it.Status != StReady || len(th.messages("start")) != 0 {
 		t.Fatalf("an approved item started while stopped: %s", it.Status)
 	}
-	if home := th.quotaPage("/"); !strings.Contains(home, "It waits because the hub is stopped.") {
-		t.Errorf("the home page doesn't say the item waits because the hub is stopped")
+	if inbox, list := splitHome(th.quotaPage("/")); strings.Contains(inbox, id) || strings.Contains(inbox, "Blocked or waiting") ||
+		!strings.Contains(inbox, "Nothing waits for you.") || !strings.Contains(list, `title="It waits because the hub is stopped">hub stopped</span>`) {
+		t.Errorf("the home page lists the item in the inbox, or the work list doesn't say it waits because the hub is stopped:\n%s", inbox)
 	}
 	if page := th.quotaPage("/items/" + id); !strings.Contains(page, "It waits because the hub is stopped.") {
 		t.Errorf("the item's page doesn't say it waits because the hub is stopped")

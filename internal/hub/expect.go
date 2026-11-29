@@ -374,6 +374,55 @@ func (h *Hub) startWaitText(it *Item) string {
 	return "waits for " + strings.Join(parts, "; ")
 }
 
+// startStuckParts are the parts of what a waiting-to-start item waits for that won't end
+// without the owner (R-R7KW): files an item holds or expects while it waits for the owner
+// (held, after a failed or interrupted run, parked on a question, or proposed), and files
+// still reserved for an item that has ended or for no item, which nobody releases but the
+// owner. Files a live item holds while it works aren't among them: that wait ends on its own.
+// Callers hold h.mu.
+func (h *Hub) startStuckParts(it *Item) []string {
+	if it.Status != StWaiting {
+		return nil
+	}
+	var parts []string
+	for _, s := range it.StartWaits {
+		files := strings.Join(s.Paths, ", ")
+		if s.Item != "" {
+			o := h.st.item(s.Item)
+			if o == nil || o.Ended() {
+				continue // over: its files are released, and the item starts on its own
+			}
+			if state, needs := h.holderState(o.Worker, o.ID); needs {
+				parts = append(parts, fmt.Sprintf("%s (%s, %s) to end (%s), which %s", o.ID, o.Title, statusLabel(state), files, needsOwnerText(state)))
+			}
+			continue
+		}
+		for _, r := range h.st.Reservations {
+			if r.Holder != s.Holder || !containsID(s.Keys, r.Key) {
+				continue
+			}
+			if ri := h.st.item(r.Item); ri != nil {
+				parts = append(parts, fmt.Sprintf("%s to release %s, kept for %s (%s, %s), which has ended without releasing them; release them with imgr release %s",
+					s.Holder, files, ri.ID, ri.Title, statusLabel(ri.Status), s.Holder))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s to release %s, reserved outside any work item; release them with imgr release %s", s.Holder, files, s.Holder))
+			}
+			break
+		}
+	}
+	return parts
+}
+
+// startStuckText says, for the inbox, which of a waiting-to-start item's file waits won't end
+// without the owner; empty when none. Callers hold h.mu.
+func (h *Hub) startStuckText(it *Item) string {
+	parts := h.startStuckParts(it)
+	if len(parts) == 0 {
+		return ""
+	}
+	return "it waits for " + strings.Join(parts, "; ")
+}
+
 // notBlockingText says that a waiting-to-start item's expected files block no item that has
 // started (I-F97Q). They can still keep a later-approved item waiting to start (startOverlaps).
 const notBlockingText = "While it waits to start, its expected files don't block any item that has started; before it starts it checks them again."
