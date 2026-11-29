@@ -73,16 +73,16 @@
 <h2 id="guard">Command guard</h2>
 <form method="post" action="/ui/guard" class="card">
   <input type="hidden" name="back" value="/projects">
-  {{if .GuardOff}}
-  <p><span class="st held">off</span> <strong>The command guard is off{{if .GuardSince}} (since {{when .GuardSince}}){{end}}.</strong> No agent's shell commands are checked, in any project, the steward's included. Auto mode still applies.</p>
-  {{if .GuardMissing}}<p class="flash err">The guard can't be installed ({{.GuardMissing}}). Runs started while it is off have no guard at all, and turning it back on reaches them only when they next start.</p>{{end}}
-  <input type="hidden" name="guard" value="on">
-  {{else}}
-  <p><span class="st done">on</span> The command guard is on{{if .GuardSince}} (since {{when .GuardSince}}){{end}}: destructive shell commands of every agent are blocked, in every project.</p>
+  {{if .GuardOn}}
+  <p><span class="st done">on</span> The command guard is on{{if .GuardSince}} (since {{when .GuardSince}}){{end}}: destructive shell commands of every agent are blocked, in every project, the steward's included. A command it can't analyze is blocked too.</p>
   <input type="hidden" name="guard" value="off">
+  {{else}}
+  <p><span class="st">off</span> The command guard is off{{if .GuardSince}} (since {{when .GuardSince}}){{end}}, the default: agents' shell commands are left to Claude's auto mode.</p>
+  {{if .GuardMissing}}<p class="meta">The guard can't be installed now ({{.GuardMissing}}), so runs started while it is off have none, and turning it on reaches them only when they next start; while it is on, no run starts without it.</p>{{end}}
+  <input type="hidden" name="guard" value="on">
   {{end}}
-  <p class="meta">The switch is for the whole hub and takes effect at once: agents already running follow it from their next command, with no restart.</p>
-  <div class="row"><button class="primary">{{if .GuardOff}}Turn the guard on{{else}}Turn the guard off{{end}}</button></div>
+  <p class="meta">An optional backstop for harnesses or models without auto mode: while it is on, every agent's shell commands are checked against DCG's rules before they run, and destructive ones are blocked. The switch is for the whole hub and takes effect at once: agents already running follow it from their next command, with no restart.</p>
+  <div class="row"><button class="primary">{{if .GuardOn}}Turn the guard off{{else}}Turn the guard on{{end}}</button></div>
   {{if .GuardHistory}}<details><summary>Changes ({{len .GuardHistory}})</summary><ul>{{range .GuardHistory}}<li><span class="meta">{{when .At}}</span> {{.Text}}</li>{{end}}</ul></details>{{end}}
 </form>
 {{template "bottom" .}}

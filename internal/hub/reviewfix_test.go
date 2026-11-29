@@ -117,7 +117,7 @@ func TestWaitReleasedDuringRunParksWorker(t *testing.T) {
 func TestRefusalWithGuardOffIsNotAGuardBlock(t *testing.T) {
 	for _, off := range []bool{true, false} {
 		h := waitHub(t, "W-AAAA")
-		h.st.Settings.GuardOff = off
+		h.st.Settings.GuardOn = !off
 		start := h.startRun("W-AAAA")
 		r := h.settleRun(t, "W-AAAA", start, true, func(r *Run) {
 			r.Refusals = []Refusal{{Tool: "Bash", Input: `{"command":"git reset --hard"}`, Kind: "unknown"}}

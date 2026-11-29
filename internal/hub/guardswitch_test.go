@@ -100,8 +100,8 @@ func (th *testHub) page(path string) string {
 // on, let through while off, blocked again once back on.
 func TestGuardSwitchReachesARunningWorker(t *testing.T) {
 	th := newTestHub(t, "guardswitch")
-	if s := th.GuardState(); s != "on" {
-		t.Fatalf("a fresh hub's guard is %s", s)
+	if s := th.GuardState(); s != "on" { // newTestHub turns it on for the guard's modes
+		t.Fatalf("the guard is %s", s)
 	}
 	id := th.addItem(makeProject(t, false))
 	th.waitStatus(id, StRunning)
@@ -142,6 +142,10 @@ func TestGuardSwitchReachesTheSteward(t *testing.T) {
 	t.Setenv("IMGR_URL", th.URL())
 	t.Setenv("IMGR_TOKEN", "steward-token")
 	t.Setenv("IMGR_ROLE", "steward")
+	if d, out := hookDenies(); d {
+		t.Errorf("guard off by default: the steward's command was blocked: %s", out)
+	}
+	th.must("POST", "/v1/settings", map[string]any{"guard": "on"})
 	if d, out := hookDenies(); !d {
 		t.Errorf("guard on: the steward's command wasn't blocked: %s", out)
 	}
@@ -163,6 +167,7 @@ func TestGuardSwitchOwnerOnly(t *testing.T) {
 	th.mu.Lock()
 	th.st.Workers = append(th.st.Workers, &Worker{Name: "amber-heron", Token: "worker-token", State: WRunning})
 	th.st.Stewards = append(th.st.Stewards, &Steward{Project: "P-1", Name: "steward-of-p", Token: "steward-token"})
+	th.st.Settings.GuardOn = true // as if the owner had turned it on before
 	th.mu.Unlock()
 
 	if p := th.page("/projects"); !strings.Contains(p, "The command guard is on") || !strings.Contains(p, "Turn the guard off") || !strings.Contains(p, `data-guard="on"`) {
@@ -196,7 +201,7 @@ func TestGuardSwitchOwnerOnly(t *testing.T) {
 	if !strings.Contains(loc, "msg=") || th.GuardState() != "off" {
 		t.Fatalf("owner's UI form: %s, guard %s", loc, th.GuardState())
 	}
-	if out := th.must("POST", "/v1/settings", map[string]any{}); !strings.Contains(out, "command guard: OFF since ") {
+	if out := th.must("POST", "/v1/settings", map[string]any{}); !strings.Contains(out, "command guard: off since ") {
 		t.Errorf("settings: %s", out)
 	}
 	th.mu.Lock()
@@ -255,10 +260,13 @@ func TestGuardSwitchFromTheCommandLine(t *testing.T) {
 	t.Setenv("IMGR_OWNER_TOKEN", th.OwnerToken())
 	t.Setenv("IMGR_TOKEN", "")
 	t.Setenv("IMGR_URL", "")
-	if out := client("settings"); !strings.HasPrefix(out, "exit 0") || !strings.Contains(out, "command guard: on") {
+	if out := client("settings"); !strings.HasPrefix(out, "exit 0") || !strings.Contains(out, "command guard: off (the default)") {
 		t.Errorf("show: %s", out)
 	}
-	if out := client("settings", "--guard", "off"); !strings.HasPrefix(out, "exit 0") || !strings.Contains(out, "command guard: OFF") {
+	if out := client("settings", "--guard", "on"); !strings.Contains(out, "command guard: on since") {
+		t.Errorf("on: %s", out)
+	}
+	if out := client("settings", "--guard", "off"); !strings.HasPrefix(out, "exit 0") || !strings.Contains(out, "command guard: off since") {
 		t.Errorf("off: %s", out)
 	}
 	if th.GuardState() != "off" {

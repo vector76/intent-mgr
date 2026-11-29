@@ -121,16 +121,15 @@ func TestThemePalette(t *testing.T) {
 	all := uiCSS(t)
 	light, dark := palettes(t, all)
 
-	// No colour is written into a template outside the palettes, except the unlocked padlock's
-	// dark red, which is the same in both modes on purpose (I-J843).
+	// No colour is written into a template outside the palettes. The padlock has none of its own:
+	// off is plain and muted, on is the palette's green (R-5YFH, I-6PKP, I-DDS6).
 	hexRe := regexp.MustCompile(`#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|\brgba?\(`)
 	for _, line := range strings.Split(all, "\n") {
 		if strings.HasPrefix(line, ":root") || strings.HasPrefix(line, "@media (prefers-color-scheme") {
 			continue
 		}
 		for _, m := range hexRe.FindAllString(line, -1) {
-			ok := (m == "#8a1f1f" && strings.Contains(line, ".lock.unlocked")) ||
-				(m == "rgba(" && strings.Contains(line, "box-shadow:0 4px 14px rgba(0,0,0,.12)"))
+			ok := m == "rgba(" && strings.Contains(line, "box-shadow:0 4px 14px rgba(0,0,0,.12)")
 			if !ok {
 				t.Errorf("a colour fixed for one mode (%s): %s", m, strings.TrimSpace(line))
 			}

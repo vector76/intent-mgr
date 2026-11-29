@@ -280,6 +280,11 @@ func newTestHub(t *testing.T, mode string) *testHub {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if strings.HasPrefix(mode, "guard") {
+		// The guard is off by default (I-6PKP); the fake workers that test its blocks run
+		// with it on, as if the owner had turned it on.
+		h.st.Settings.GuardOn = true
+	}
 	srv, err := h.Start()
 	if err != nil {
 		t.Fatal(err)
@@ -1055,6 +1060,7 @@ func TestNoGuardNoRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.st.Settings.GuardOn = true // R-ANHM holds while the owner has the guard on
 	srv, err := h.Start()
 	if err != nil {
 		t.Fatal(err)

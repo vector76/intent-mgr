@@ -39,7 +39,9 @@ One binary, `imgr`, is both the hub and its command-line client.
   is a port of Jeffrey Emanuel's Destructive Command Guard (DCG): its 2,048 rules, run
   through a re-implementation of its pipeline (wrappers, nested shells, here-documents,
   pipes into shells, PowerShell and cmd). It tells the agent which rule fired and what to
-  do instead, fails closed, and holds the item on a block. How closely it matches DCG is
+  do instead, fails closed, and holds the item on a block. It is off unless you turn it
+  on, under *Projects & settings*: it predates Claude's auto mode and is kept as a
+  backstop for harnesses or models without it. How closely it matches DCG is
   measured on DCG's own test cases (`go test ./internal/guard -run TestDCGCases -v`).
   The guard's rules and code are under DCG's licence, rider included
   (`internal/guard/dcg/LICENSE` and `NOTICE.md`), not this repository's.

@@ -120,8 +120,10 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .lock { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; margin-right:-12px; }
 .lock:hover { text-decoration:none; filter:brightness(1.1); }
 .lock.locked { background:var(--ok); }
-/* A fixed dark red, the same in both themes (not the theme's error red, which is light in dark mode). */
-.lock.unlocked { background:#8a1f1f; }
+/* Off is the normal state (I-6PKP, I-DYV8): plain and muted, like the theme buttons beside it, with no
+   background, in both themes. */
+.lock.unlocked { background:transparent; border:1px solid var(--line); box-sizing:border-box; filter:grayscale(1); }
+.lock.unlocked:hover { filter:grayscale(1) brightness(1.1); }
 /* The battery before the padlock, while the quota-pace throttle is on (R-S53C, quota.go): 🔋 while
    nothing is held back, 🪫 (.held) while new worker runs wait because the usage dashboard doesn't
    allow slack release. Hovering shows the dashboard's verdict and how each window stands. */

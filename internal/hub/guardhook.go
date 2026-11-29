@@ -47,14 +47,14 @@ func (h *Hub) writeGuardSettings() error {
 	return nil
 }
 
-// guardArgs are the claude arguments that install the guard. While the guard is on, no run
-// starts without it (R-ANHM): the error is the reason the run is refused. While the owner
-// has turned it off (R-5YFH), a run starts even when the guard can't be installed; when it
-// can, it is installed anyway, so turning the guard back on reaches the run at its next
+// guardArgs are the claude arguments that install the guard. While the owner has the guard on
+// (R-5YFH), no run starts without it (R-ANHM): the error is the reason the run is refused.
+// While it is off, the default (I-6PKP), a run starts even when the guard can't be installed;
+// when it can, it is installed anyway, so turning the guard on reaches the run at its next
 // command. Callers hold h.mu.
 func (h *Hub) guardArgs() ([]string, error) {
 	if h.guardSettings == "" {
-		if h.st.Settings.GuardOff {
+		if !h.st.Settings.GuardOn {
 			return nil, nil
 		}
 		why := h.guardMissing
@@ -68,11 +68,11 @@ func (h *Hub) guardArgs() ([]string, error) {
 
 // GuardState is what `imgr guard` asks the hub before each command: "on" or "off". The hook
 // checks the command unless the answer is exactly "off", so a hub it can't reach, or any
-// other answer, leaves the guard on (R-ANHM).
+// other answer, leaves the guard on (R-ANHM). It is "off" unless the owner turned it on.
 func (h *Hub) GuardState() string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return onOff(!h.st.Settings.GuardOff)
+	return onOff(h.st.Settings.GuardOn)
 }
 
 // guardChanged is when the command guard was last turned on or off, or "" if never.
@@ -103,13 +103,13 @@ func (h *Hub) guardStateText() string {
 	if at := h.guardChanged(); at != "" {
 		since = " since " + at
 	}
-	if !h.st.Settings.GuardOff {
+	if h.st.Settings.GuardOn {
 		return "command guard: on" + since + ". Destructive shell commands of every agent are blocked."
 	}
-	s := "command guard: OFF" + since + ". No agent's shell commands are checked, in any project; auto mode still applies."
+	s := "command guard: off" + since + " (the default). Agents' shell commands are left to auto mode; turn the guard on as a backstop for harnesses or models without it."
 	if h.guardMissing != "" {
 		s += " The guard can't be installed (" + h.guardMissing + "), so runs started while it is off have no guard, " +
-			"and turning it back on reaches them only when they next start."
+			"and turning it on reaches them only when they next start."
 	}
 	return s
 }

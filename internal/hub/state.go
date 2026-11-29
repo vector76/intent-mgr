@@ -306,8 +306,14 @@ type Settings struct {
 	RetainDays   int    `json:",omitempty"` // ended items are deleted this long after they end; 0 for the default
 	StewardModel string `json:",omitempty"` // the steward's model; empty for the default
 	StewardOff   bool   `json:",omitempty"` // workers' questions and follow-ups aren't sent to the steward
-	GuardOff     bool   `json:",omitempty"` // the command guard lets every command through (R-5YFH); on by default
-	MaxWorkers   int    `json:",omitempty"` // worker runs at once (R-Y3DA); 0 for the one imgr serve was given
+	// GuardOn: the owner has turned the command guard on (R-5YFH). It is off unless they have
+	// (I-6PKP). Always written, so a state file without it is from before the guard was off by
+	// default; loadState carries such a file's setting over (guardCarryOver).
+	GuardOn bool `json:"GuardOn"`
+	// GuardOff is the old form of the setting, kept only to read state files written before
+	// GuardOn; loadState clears it.
+	GuardOff   bool `json:",omitempty"`
+	MaxWorkers int  `json:",omitempty"` // worker runs at once (R-Y3DA); 0 for the one imgr serve was given
 	// ChatEnterNewline makes Enter add a line in the steward chat's box, and only Ctrl+Enter
 	// send (R-MV1P); off by default, when Enter sends and Shift+Enter adds a line.
 	ChatEnterNewline bool `json:",omitempty"`
@@ -359,7 +365,29 @@ func loadState(path string) (*State, error) {
 	if st.Seq == nil {
 		st.Seq = map[string]int{}
 	}
+	var probe struct{ Settings struct{ GuardOn *bool } }
+	if json.Unmarshal(data, &probe) == nil && probe.Settings.GuardOn == nil {
+		st.Settings.GuardOn = guardCarryOver(st)
+	}
+	st.Settings.GuardOff = false
 	return st, nil
+}
+
+// guardCarryOver is the command guard's setting for a state file written while the guard was
+// on by default, when the hub stored only the exception "guard off" (I-6PKP). A hub that had it
+// off stays off. One that didn't is on only if the owner had turned it on with the switch: the
+// last change of the switch in the hub's history says so (global events are never deleted).
+// A hub whose switch was never touched becomes off, the new default.
+func guardCarryOver(st *State) bool {
+	if st.Settings.GuardOff {
+		return false
+	}
+	for i := len(st.History) - 1; i >= 0; i-- {
+		if e := st.History[i]; e != nil && e.Item == "" && strings.Contains(e.Text, "turned the command guard ") {
+			return strings.Contains(e.Text, "turned the command guard on")
+		}
+	}
+	return false
 }
 
 func saveState(path string, st *State) error {

@@ -126,7 +126,7 @@ func TestUIFormsNeedOwnerCookie(t *testing.T) {
 	srv := ownerServer(t, h)
 	before, _ := os.ReadFile(h.statePath)
 	form := url.Values{"back": {"/"}, "path": {t.TempDir()}, "project": {"p"}, "title": {"t"}, "goal": {"g"}, "checks": {"c"},
-		"text": {"words"}, "answer": {"words"}, "guard": {"off"}, "model": {"haiku"}, "retain_days": {"5"}}
+		"text": {"words"}, "answer": {"words"}, "guard": {"on"}, "model": {"haiku"}, "retain_days": {"5"}}
 	for _, p := range uiPostPaths(t) {
 		for _, cookie := range []string{"", "worker-token", "steward-token", "made-up"} {
 			resp := postForm(t, srv.URL+p, form, cookie)
@@ -139,7 +139,7 @@ func TestUIFormsNeedOwnerCookie(t *testing.T) {
 	if after, _ := os.ReadFile(h.statePath); string(after) != string(before) {
 		t.Error("a refused form changed the hub's state")
 	}
-	if h.GuardState() != "on" || h.st.Items[0].Status != StHeld {
+	if h.GuardState() != "off" || h.st.Items[0].Status != StHeld {
 		t.Error("a refused form was carried out")
 	}
 	resp := postForm(t, srv.URL+"/ui/items/W-1/stop", url.Values{"back": {"/"}}, h.OwnerToken())

@@ -602,7 +602,7 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		// tells which it was. Auto mode's own refusals say so and are left alone. While the
 		// guard is off (R-5YFH) it blocked nothing, so a refusal is never read as its block.
 		hookLike := f.Kind == "unknown" || strings.Contains(f.Reason, "command guard")
-		if !known && hookLike && !h.st.Settings.GuardOff && (f.Tool == "Bash" || f.Tool == "PowerShell") {
+		if !known && hookLike && h.st.Settings.GuardOn && (f.Tool == "Bash" || f.Tool == "PowerShell") {
 			var in struct{ Command string }
 			if json.Unmarshal([]byte(f.Input), &in) == nil && in.Command != "" {
 				if v := guardCheck(in.Command, f.Tool); !v.Allow {

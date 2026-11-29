@@ -151,7 +151,7 @@ type page struct {
 	MaxWorkers      int // worker runs at once now (R-Y3DA)
 	ServeMaxWorkers int // the limit imgr serve was given
 	RetainDays      int
-	GuardOff        bool                        // every page says so (I-DYV8)
+	GuardOn         bool                        // every page's padlock shows it (R-5YFH); off by default
 	GuardSince      string                      // when it was last switched
 	GuardMissing    string                      // why the guard can't be installed, if it can't
 	GuardHistory    []Event                     // each change of the switch
@@ -465,7 +465,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 	p := &page{Title: "Intent Manager", Version: fmt.Sprintf("%s:%d", h.boot, h.version), DefaultModel: h.model(), ServeModel: h.cfg.Model, RetainDays: h.retainDays(),
 		MaxWorkers: h.maxWorkers(), ServeMaxWorkers: h.cfg.MaxWorkers,
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
-		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
+		GuardOn: h.st.Settings.GuardOn, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
 		Stop: h.stopView(), Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL,
 		StorageWarn: storageWarnFor(h.dataTotal(), h.storageWarnMB()), StorageWarnMB: h.storageWarnMB(),
 		EnterNewline: h.st.Settings.ChatEnterNewline}

@@ -233,8 +233,9 @@ var Commands = []Command{
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +
 			"confirmed are kept until you confirm or overturn them.\n" +
-			"With the guard off, no agent's shell commands are checked; auto mode still applies. Each change is\n" +
-			"kept in the hub's history. Only the owner can change it."},
+			"The guard is off unless you turn it on; agents' shell commands are then left to auto mode. It is a\n" +
+			"backstop for harnesses or models without auto mode; while it is on, no run starts without it.\n" +
+			"Each change is kept in the hub's history. Only the owner can change it."},
 	{Name: "storage", Role: "owner", Summary: "List what the hub keeps: chats, steward turns, work items, run logs and pasted images, with sizes and dates.",
 		Method: "GET", Path: "/v1/storage",
 		Flags: []Flag{

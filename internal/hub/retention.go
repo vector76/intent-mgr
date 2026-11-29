@@ -139,8 +139,8 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 	if chatEnter != "" && h.st.Settings.ChatEnterNewline != (chatEnter == "newline") {
 		h.st.Settings.ChatEnterNewline, changed = chatEnter == "newline", true
 	}
-	if guardSw != "" && h.st.Settings.GuardOff != (guardSw == "off") {
-		h.st.Settings.GuardOff, changed = guardSw == "off", true
+	if guardSw != "" && h.st.Settings.GuardOn != (guardSw == "on") {
+		h.st.Settings.GuardOn, changed = guardSw == "on", true
 		h.st.log("", "the owner turned the command guard "+guardSw+" (for every project and running agent, from their next command)")
 	}
 	if changed {
