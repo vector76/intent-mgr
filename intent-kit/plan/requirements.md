@@ -509,6 +509,11 @@ what workers send up, built without stopping for the owner's questions.
   private record stay as they are. (I-ANDC, I-H13T)
   *Status: built by W-NJDZ (audit AU-30) as `imgr kit convert`, listing what it would
   change before `--apply`. It leaves the Python tools' folder in place, unused.*
+- **R-XJZV** (target) This project's own kit carries none of the Python kit: no Python
+  tools in its folder, no Python kit's version key in its config, and nothing in the
+  project (code, tests, docs, ignore files) that depends on them or names them as current.
+  Past entries (intent, experiments, research) stay as they are. (I-3CW2, I-ANDC)
+  *Status: not built.*
 - **R-2C9H** (target) Onboarding a new project, with the kit integrated or separate,
   uses the kit's files built into the `imgr` executable, so setup needs no external
   source or download. (I-AXBX)
