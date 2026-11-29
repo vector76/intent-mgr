@@ -173,7 +173,8 @@ func quotaPasses(it *Item) bool {
 
 // quotaWaits says whether a ready item waits for the dashboard now. Callers hold h.mu.
 func (h *Hub) quotaWaits(it *Item) bool {
-	return it.Status == StReady && !quotaPasses(it) && h.quotaHolds()
+	// While the hub is stopped, that is the reason it waits (stop.go), not the dashboard.
+	return it.Status == StReady && !quotaPasses(it) && !h.stopped() && h.quotaHolds()
 }
 
 // quotaWaitText is what an item that would start now, but waits for the dashboard, shows; empty

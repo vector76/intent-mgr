@@ -32,10 +32,12 @@ type Activity struct {
 	// Queued counts ready items with no free slot: they start when a running worker ends.
 	Queued int `json:"queued"`
 	// Throttled counts ready items held back because the usage dashboard doesn't allow slack release (quota.go).
-	Throttled int    `json:"throttled"`
-	Safe      bool   `json:"safe"`
-	Line      string `json:"line"` // "Safe to restart: nothing is running" or "Not safe: N running"
-	Stop      string `json:"stop"` // what stopping the hub does to live runs (checked for W-H3TW)
+	Throttled int `json:"throttled"`
+	// Stopped counts ready items and queued audits held back by the stop toggle (stop.go).
+	Stopped int    `json:"stopped"`
+	Safe    bool   `json:"safe"`
+	Line    string `json:"line"` // "Safe to restart: nothing is running" or "Not safe: N running"
+	Stop    string `json:"stop"` // what stopping the hub does to live runs (checked for W-H3TW)
 }
 
 // stopNote says what happens to live runs when the hub stops. Ctrl+C and a closed window
@@ -86,7 +88,9 @@ func (h *Hub) activity(at time.Time) Activity {
 		if it.Status != StReady {
 			continue
 		}
-		if h.quotaWaits(it) {
+		if h.stopWaits(it) {
+			a.Stopped++
+		} else if h.quotaWaits(it) {
 			a.Throttled++
 		} else if it.AuditDue && free > 0 {
 			a.Soon = append(a.Soon, fmt.Sprintf("audit for %s: %s", it.ID, it.Title))
@@ -99,6 +103,13 @@ func (h *Hub) activity(at time.Time) Activity {
 			free--
 		} else {
 			a.Queued++
+		}
+	}
+	if h.stopped() {
+		for _, au := range h.st.Audits {
+			if au.Item == "" && au.State == AuQueued {
+				a.Stopped++
+			}
 		}
 	}
 	for _, s := range h.st.Stewards {
@@ -155,6 +166,9 @@ func (h *Hub) StatusText() string {
 	}
 	if a.Throttled > 0 {
 		fmt.Fprintf(&b, "\n%d ready, held back: the usage dashboard doesn't allow slack release.\n", a.Throttled)
+	}
+	if a.Stopped > 0 {
+		fmt.Fprintf(&b, "\n%d waiting to start: the hub is stopped (imgr stop-runs off lets them start).\n", a.Stopped)
 	}
 	if a.Stop != "" {
 		b.WriteString("\n" + a.Stop + "\n")

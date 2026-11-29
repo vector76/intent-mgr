@@ -600,6 +600,9 @@ func (h *Hub) ItemText(id string) (string, error) {
 	var b strings.Builder
 	p := h.st.project(it.Project)
 	fmt.Fprintf(&b, "%s: %s\nProject: %s\nStatus: %s\n", it.ID, it.Title, p.Name, statusLabel(it.Status))
+	if w := h.stopWaitText(it); w != "" {
+		fmt.Fprintf(&b, "Waiting to start: %s. %s\n", w, stopWaitNote)
+	}
 	if w := h.quotaWaitText(it); w != "" {
 		fmt.Fprintf(&b, "Waiting to start: %s. %s\n", w, quotaWaitNote)
 	}
@@ -761,7 +764,14 @@ func (h *Hub) InboxText() string {
 			fmt.Fprintf(&b, "%s (%s) is waiting to start: it %s. It starts on its own when they have. %s\n\n", it.ID, it.Title, h.startWaitText(it), notBlockingText)
 		}
 	}
+	if h.stopped() {
+		fmt.Fprintf(&b, "The hub is stopped: no new run starts but the steward's turns. %s Turn it off with: imgr stop-runs off\n\n",
+			h.stopStateLine(h.stopView()))
+	}
 	for _, it := range h.st.Items {
+		if w := h.stopWaitText(it); w != "" {
+			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. %s\n\n", it.ID, it.Title, w, stopWaitNote)
+		}
 		if w := h.quotaWaitText(it); w != "" {
 			fmt.Fprintf(&b, "%s (%s) is waiting to start: %s. %s\n\n", it.ID, it.Title, w, quotaWaitNote)
 		}

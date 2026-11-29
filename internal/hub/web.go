@@ -59,6 +59,7 @@ type uiItem struct {
 	IsEnded     bool          // done, stopped, failed or otherwise ended: it can be archived (R-QQZ1)
 	CommitText  string        // where its commit stands (commit.go)
 	QuotaWait   string        // why it waits to start while quota use is ahead of pace (quota.go)
+	StopWait    string        // why it waits to start while the hub is stopped (stop.go)
 }
 
 // uncommittedGroup is one project's done items that aren't committed, and the commit task
@@ -121,10 +122,12 @@ type page struct {
 	GuardHistory    []Event                     // each change of the switch
 	CommitTasks     map[string]uncommittedGroup // per project name: its commit task going and done items waiting (commit.go, R-8HK1)
 	CommitBlocked   string                      // why a hand commit can't start now: runs are working (handcommit.go, I-Y0ZD); "" when it can
+	Stop            StopView                    // the stop toggle's state: the header's 🛑 (stop.go)
 	Quota           QuotaView                   // the quota-pace throttle's state: the header's icon, the notes (quota.go)
 	QuotaURL        string                      // the usage dashboard's address in force
 	QuotaDefaultURL string
 	QuotaWaiting    []uiItem          // ready items held back while quota use is ahead of pace
+	StopWaiting     []uiItem          // ready items held back while the hub is stopped (stop.go)
 	ItemAudit       *Audit            // the item's audit, after its review (audit.go, R-H0WT)
 	ProjectAudits   map[string]*Audit // per project name: its latest global audit (R-7RQ2)
 	ProjectAuditOK  map[string]bool   // per project name: it keeps a record to audit against
@@ -196,6 +199,8 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/guard", func(r *http.Request) (string, error) {
 		return h.ChangeSettings("", "", "", "", r.FormValue("guard"))
 	})
+	// The stop toggle in every page's header (stop.go, R-99RZ).
+	post("/ui/stop", func(r *http.Request) (string, error) { return h.SetStopped(r.FormValue("stop")) })
 	post("/ui/quota", func(r *http.Request) (string, error) {
 		return h.ChangeQuota(r.FormValue("quota_throttle"), r.FormValue("quota_url"))
 	})
@@ -422,7 +427,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		MaxWorkers: h.maxWorkers(), ServeMaxWorkers: h.cfg.MaxWorkers,
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
 		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
-		Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL,
+		Stop: h.stopView(), Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL,
 		StorageWarn: storageWarnFor(h.dataTotal(), h.storageWarnMB()), StorageWarnMB: h.storageWarnMB()}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
@@ -437,6 +442,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 			ui.NotBlocking = notBlockingText
 		}
 		ui.QuotaWait = h.quotaWaitText(it)
+		ui.StopWait = h.stopWaitText(it)
 		if c := h.deadlockOf(it.ID); c != nil {
 			ui.Deadlock = h.cycleText(c)
 		}
@@ -484,7 +490,9 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 			case StProposed:
 				p.Proposed = append(p.Proposed, mkItem(it))
 			case StReady:
-				if ui := mkItem(it); ui.QuotaWait != "" {
+				if ui := mkItem(it); ui.StopWait != "" {
+					p.StopWaiting = append(p.StopWaiting, ui)
+				} else if ui.QuotaWait != "" {
 					p.QuotaWaiting = append(p.QuotaWaiting, ui)
 				}
 			case StWaiting:
@@ -662,12 +670,13 @@ func (h *Hub) uiVersion(w http.ResponseWriter, r *http.Request) {
 	v := h.version
 	a := h.activity(time.Now())
 	q := h.quotaView()
+	st := h.stopView()
 	warnMB := h.storageWarnMB()
 	h.mu.Unlock()
 	sw := storageWarnFor(h.dataTotal(), warnMB) // walked without the hub's lock, at most every few seconds
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a, "quota": q, "storage": sw})
+	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a, "quota": q, "stop": st, "storage": sw})
 }
 
 // uiRunLines sends a run's readable lines from the index the page already has, and whether

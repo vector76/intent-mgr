@@ -259,6 +259,19 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) { return h.Reply(c.id, c.str("text")) }},
 	{"POST", "/v1/items/{id}/continue", "Let a held work item's worker carry on with no new instructions; nothing is recorded as intent.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.Continue(c.id) }},
+	{"POST", "/v1/stop", "Show the stop toggle, or turn it on or off: while on, no new run starts but the steward's turns; runs going finish.", "owner",
+		[]Field{f("state", "array", "on or off; leave it out to only show how the stop stands", false)},
+		func(h *Hub, c *call) (string, error) {
+			args := c.list("state")
+			if len(args) > 1 {
+				return "", refuse(400, "give on or off, not %d words", len(args))
+			}
+			sw := ""
+			if len(args) == 1 {
+				sw = args[0]
+			}
+			return h.SetStopped(sw)
+		}},
 	{"GET", "/v1/status", "Whether any Claude run is going on, which, and whether the hub is safe to restart.", "owner,steward", nil,
 		func(h *Hub, c *call) (string, error) { return h.StatusText(), nil }},
 	{"GET", "/v1/inbox", "What waits for the owner.", "owner,steward", nil,

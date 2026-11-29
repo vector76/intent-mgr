@@ -115,6 +115,13 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .storage-warn { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; background:var(--warnbg); border:1px solid var(--warn); box-sizing:border-box; margin-right:-12px; }
 .storage-warn:hover { text-decoration:none; filter:brightness(1.1); }
 .storage-warn[hidden] { display:none; }
+/* The stop toggle before the robot (R-99RZ, stop.go): off, dimmed and greyed; on, at full strength on a
+   highlighted red ground, while no new run starts but the steward's. Clicking it switches. */
+.stopform { align-self:center; display:inline-flex; margin:0 -12px 0 0; }
+.stop { display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; padding:0; border-radius:6px; border:1px solid transparent; background:transparent; font-size:15px; line-height:1; box-sizing:border-box; opacity:.4; filter:grayscale(.7); }
+.stop:hover { opacity:.8; filter:none; border-color:var(--line); }
+.stop.on { opacity:1; filter:none; background:var(--errbg); border-color:var(--err); box-shadow:0 0 0 1px var(--err); }
+.stop.on:hover { filter:brightness(1.1); }
 /* The robot at the right of the header: whether any Claude run is going on (R-N8PX). */
 .bot { position:relative; align-self:center; }
 .bot > button { display:inline-flex; align-items:center; gap:4px; border:1px solid transparent; background:transparent; padding:2px 6px; color:var(--muted); opacity:.6; }
@@ -167,6 +174,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 {{template "storageicon" .}}
 {{template "quotaicon" .}}
 {{template "guardlock" .}}
+{{template "stopicon" .}}
 <span class="bot" id="bot"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Claude runs: checking" title=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="5.5"/><circle cx="12" cy="2.5" r="0.6" fill="currentColor"/><rect x="4" y="5.5" width="16" height="12" rx="3"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/><line x1="9" y1="14.5" x2="15" y2="14.5"/><line x1="2" y1="10" x2="2" y2="13"/><line x1="22" y1="10" x2="22" y2="13"/><line x1="8" y1="17.5" x2="8" y2="21"/><line x1="16" y1="17.5" x2="16" y2="21"/></svg><span class="n"></span></button><span class="pop"><span class="line">Checking whether anything is running…</span></span></span>
 </header>
 <div class="split">
@@ -312,6 +320,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       pop.appendChild(us);
     }
     if (a.queued) pop.appendChild(el("div", "meta", a.queued + " ready, waiting for a worker slot."));
+    if (a.stopped) pop.appendChild(el("div", "meta", a.stopped + " waiting to start: the hub is stopped (🛑)."));
     if (a.throttled) pop.appendChild(el("div", "meta", a.throttled + " ready, held back: the usage dashboard doesn't allow slack release."));
     if (a.stop) pop.appendChild(el("div", "meta", a.stop));
   };
@@ -581,6 +590,21 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     i.title = on ? (q.title || "") : "";
     i.setAttribute("aria-label", i.title);
   }
+  // The stop toggle in the header (R-99RZ): the poll keeps it current, so a change made with
+  // imgr stop-runs shows without a reload; the form goes back to the page it was sent from.
+  var stopForm = document.getElementById("stop-form");
+  if (stopForm) stopForm.addEventListener("submit", function () {
+    stopForm.elements.back.value = location.pathname;
+  });
+  function showStop(s) {
+    var b = document.getElementById("stop-icon");
+    if (!b || !s) return;
+    b.classList.toggle("on", !!s.on);
+    b.setAttribute("aria-pressed", s.on ? "true" : "false");
+    b.title = s.title || "";
+    b.setAttribute("aria-label", b.title);
+    if (stopForm) stopForm.elements.stop.value = s.next || (s.on ? "off" : "on");
+  }
   // The floppy in the header (R-M5ZB): shown while the hub's data is over the owner's threshold.
   function showStorage(s) {
     var i = document.getElementById("storage-icon");
@@ -594,6 +618,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     fetch("/ui/version", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (d) {
       if (window.imgrShowActivity) window.imgrShowActivity(d.activity);
       showQuota(d.quota);
+      showStop(d.stop);
       showStorage(d.storage);
       if (seen !== null && d.version !== seen) refresh();
       seen = d.version;

@@ -47,6 +47,13 @@ One binary, `imgr`, is both the hub and its command-line client.
   holds runs back and 🔋 while it doesn't; hovering over either shows the dashboard's
   verdict, how much of each window is used against what is expected, and whether its pause
   is on, or why the dashboard can't be reached.
+- **The stop toggle** (R-99RZ): 🛑 at the upper right of every page, or `imgr stop-runs on|off`,
+  winds the hub down without aborting anything, for instance before a restart. While it is
+  on, no new Claude run starts in any project except the steward's turns (no worker run,
+  review, audit, commit, or resume after your answer or reply); runs already going finish,
+  and what would start waits, saying the hub is stopped. Turning it off lets them start as
+  usual. It is kept across a restart. The robot beside it shows when nothing is going, so
+  the hub is safe to restart.
 - **Audits** (R-H0WT, R-7RQ2): after a work item's review, and before its commit, a separate
   read-only run in a fresh session checks what the item touched against the requirements it
   cites and the vision and intent they rest on. Findings about the item go back to its worker

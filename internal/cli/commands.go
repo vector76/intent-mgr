@@ -300,6 +300,15 @@ var Commands = []Command{
 		Method: "GET", Path: "/v1/status",
 		Notes: "Counts every live claude process the hub started: workers' runs and the steward's turns.\n" +
 			"Also lists what is about to start (a ready item with a free slot, a queued steward turn)."},
+	{Name: "stop-runs", Role: "owner", Summary: "Stop the hub starting new runs (runs going now finish), or let it start them again; or show how it stands.",
+		Method: "POST", Path: "/v1/stop", Positional: "[on|off]", ListField: "state",
+		Notes: "The same as the 🛑 toggle at the top right of every page. While it is on, no new Claude run starts in any\n" +
+			"project except the steward's turns: no worker run, review turn, audit, commit turn, commit task, or resume\n" +
+			"after your answer or reply. Runs already going are left to finish; none is interrupted. Items that would\n" +
+			"start wait, saying the hub is stopped. Turning it off lets them start as usual, within the limit on runs\n" +
+			"at once, the quota throttle and file claims. It is kept across a restart: a hub stopped when it ended\n" +
+			"comes back up stopped. With no argument it shows how it stands and how many runs are still going;\n" +
+			"imgr status shows which."},
 	{Name: "inbox", Role: "owner,steward", Summary: "Show what is waiting for you: questions and held work items.",
 		Method: "GET", Path: "/v1/inbox"},
 	{Name: "answer", Role: "owner", Summary: "Answer a worker's question. Your words are recorded as intent, then given to the worker.",

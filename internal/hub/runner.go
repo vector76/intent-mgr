@@ -70,7 +70,8 @@ func (h *Hub) scheduler() {
 	}
 }
 
-// schedule starts runs for ready items while slots are free. While the quota-pace throttle
+// schedule starts runs for ready items while slots are free. While the hub is stopped (stop.go,
+// R-99RZ), none starts, nor a queued global audit: only the stewards' turns. While the quota-pace throttle
 // holds runs back (quota.go), only the runs it lets through start (quotaPasses: commits, and
 // resumes with the owner's answer or reply); the stewards' turns start all the same.
 // A work item's commit turn starts even when every slot is taken (R-BBA1): the limit
@@ -83,6 +84,11 @@ func (h *Hub) schedule() {
 		return
 	default:
 	}
+	if h.stopped() {
+		h.scheduleStewards()
+		return
+	}
+	h.startQueuedAudits()
 	held := h.quotaHolds()
 	for _, it := range h.st.Items {
 		if it.Status != StReady || held && !quotaPasses(it) {

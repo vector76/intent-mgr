@@ -286,6 +286,9 @@ type Settings struct {
 	// StorageWarnMB is the size of the hub's data past which the header warns (storage.go,
 	// R-M5ZB); 0 for the default.
 	StorageWarnMB int `json:",omitempty"`
+	// Stopped is the stop toggle (stop.go, R-99RZ): no new run starts but the stewards' turns.
+	// Kept here so a hub stopped when it ended comes back up stopped.
+	Stopped bool `json:",omitempty"`
 }
 
 // State is everything the hub keeps. It is local and private, and losing it is acceptable

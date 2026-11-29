@@ -175,6 +175,11 @@ func (h *Hub) StartAudit(project string) (string, error) {
 	}
 	a := &Audit{ID: h.st.next("AU"), Project: p.ID, State: AuQueued}
 	h.st.Audits = append(h.st.Audits, a)
+	if h.stopped() { // it waits, queued, until the owner turns the stop off (stop.go, R-99RZ)
+		h.st.log("", fmt.Sprintf("the owner asked for global audit %s of project %s; it waits: %s", a.ID, p.Name, stopWaitReason))
+		h.changed()
+		return fmt.Sprintf("Audit %s of project %s waits to start: %s. %s", a.ID, p.Name, stopWaitReason, stopWaitNote), nil
+	}
 	if err := h.launchAudit(a, h.model()); err != nil {
 		a.State, a.Summary, a.EndedAt = AuFailed, "the audit run could not start: "+err.Error(), now()
 		h.changed()
@@ -183,6 +188,27 @@ func (h *Hub) StartAudit(project string) (string, error) {
 	h.st.log("", fmt.Sprintf("the owner started global audit %s of project %s (%s)", a.ID, p.Name, a.Run))
 	return fmt.Sprintf("Audit %s of project %s started (%s): a read-only run in a fresh session. Its findings go to the steward as follow-ups.",
 		a.ID, p.Name, a.Run), nil
+}
+
+// startQueuedAudits starts the global audits asked for while the hub was stopped (stop.go).
+// Like any global audit, each takes no worker slot. Callers hold h.mu.
+func (h *Hub) startQueuedAudits() {
+	for _, a := range h.st.Audits {
+		if a.Item != "" || a.State != AuQueued {
+			continue
+		}
+		if err := h.launchAudit(a, h.model()); err != nil {
+			a.State, a.Summary, a.EndedAt = AuFailed, "the audit run could not start: "+err.Error(), now()
+			h.st.log("", fmt.Sprintf("global audit %s could not start: %v", a.ID, err))
+			h.changed()
+			continue
+		}
+		name := a.Project
+		if p := h.st.project(a.Project); p != nil {
+			name = p.Name
+		}
+		h.st.log("", fmt.Sprintf("global audit %s of project %s started (%s), now that the hub isn't stopped", a.ID, name, a.Run))
+	}
 }
 
 // globalAuditOf is the global audit still going for a project, if any. Callers hold h.mu.
