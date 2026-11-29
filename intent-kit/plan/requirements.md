@@ -192,7 +192,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   while any agent other than the steward runs (worker runs, reviews, audits, global
   audits), green when none does, and grey instead of green when none runs only because
   the owner's stop on new runs or the quota throttle holds back work that would
-  otherwise run. The top and middle layers never turn grey. (I-SHR9, I-WGPA)
+  otherwise run. The top and middle layers never turn grey. (I-SHR9, I-WGPA, I-XC3W)
   *Status: built by W-FABV (audit AU-36) as `imgr tray`. The tray menu also has a Status item.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
