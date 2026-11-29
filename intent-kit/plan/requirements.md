@@ -46,7 +46,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   Workers are told so: they leave cleanup to the hub, or stop only processes they started
   by their own PID, and never kill processes by name. A finished item is then not held
   for a refused cleanup command. (I-SC6M, I-1R6D)
-  *Status: built by W-C4D4 (audit AU-5), not yet committed. Off Windows a run's processes
+  *Status: built by W-C4D4 (audit AU-5). Off Windows a run's processes
   are a process group, which a process can leave with setsid, and runs don't end with the
   hub. It applies to the steward's turns and audits too, which no intent asks for or rules
   out (open question).*
@@ -108,7 +108,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   is readable in both. A switch in the UI chooses light, dark or the operating system's
   setting, overriding the system, and the browser remembers the choice. The switch's
   choices are icons: ☀️ light, 🌙 dark, 🖥️ follow the system. (I-7XDT, I-1PDX, I-Z5K4)
-  *Status: built by W-KMAY (audit AU-7), not yet committed: every page was rechecked in both modes and in follow-the-system; every status label takes its colours from palettes complete in both modes, the Storage date field is now themed, and internal/hub/theme_test.go guards the palettes, the badges and their contrast. Archived rows are drawn faded, which takes the archived badge and muted text below the test's own contrast floor (AF-16); W-KMAY's fix turn is addressing it.*
+  *Status: built by W-KMAY (audit AU-7): every page was rechecked in both modes and in follow-the-system; every status label takes its colours from palettes complete in both modes, the Storage date field is themed, archived rows are set apart by muted text instead of a fade, and internal/hub/theme_test.go guards the palettes, the badges, faded text and contrast in both modes.*
 - **R-N8PX** (target) Every page of the web UI shows whether any Claude run (a worker's or
   the steward's) is going on, so the owner can tell whether the hub is safe to stop and
   restart. (I-HCAP)
@@ -182,7 +182,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   settings. The halves start about evenly split, scroll independently, and the owner can
   drag the divider between them to change the split. When the window is too narrow for
   both, tabs switch between the steward and the others. (I-G0WG, I-KYDV)
-  *Status: built by W-8EW3 (audit AU-4), not yet committed; the chosen split is remembered
+  *Status: built by W-8EW3 (audit AU-4); the chosen split is remembered
   per browser.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
@@ -318,7 +318,7 @@ what workers send up, built without stopping for the owner's questions.
   The steward's turns are the only exception. An item's own audit shows on its item's
   row, reached through the item's page. An ended global audit is archived and deleted
   after the retention period like an ended work item (R-QQZ1, R-25QW). (I-9JXD)
-  *Status: built by W-945B, not yet committed.*
+  *Status: built by W-945B.*
 
 ## Quota pace
 
@@ -338,8 +338,8 @@ what workers send up, built without stopping for the owner's questions.
   side, for every window the dashboard reports (session, weekly and fable_weekly). The pace shown beside each window's used share is the green zone's allowed pace
   (`allowed_pace` in the dashboard's report), not the linear expected pace. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
   I-7EDS, I-YF83, I-HZW0, I-8P4A, I-G4X0, I-N2VA, I-3MAM, I-NEAS)
-  *Status: partly built by W-XVV5 (audit AU-6), not yet committed. The hover shows each window's
-  used share beside its allowed pace, falling back to the expected pace (labelled so) for
-  a dashboard that doesn't report one, and while throttled the dashboard's time to slack
-  release. Only the session and weekly windows are shown; the dashboard's fable_weekly
-  window isn't read yet.*
+  *Status: built by W-XVV5 and W-CTMX (audits AU-6, AU-8). The hover shows each window the
+  dashboard reports (session, weekly and fable_weekly, the last left out when the dashboard
+  omits it) with its used share beside its allowed pace, falling back to the expected pace
+  (labelled so) for a dashboard that doesn't report one, and while throttled the
+  dashboard's time to slack release.*
