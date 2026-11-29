@@ -341,7 +341,7 @@ what workers send up, built without stopping for the owner's questions.
   whether it carries on by itself or needs the owner. Steps the item's project or kind
   skips (no commit turn when committing by hand) are left out, and an item that ended
   failed, stopped or dropped shows where it ended. The inbox doesn't show it. (I-VYT7)
-  *Status: not built.*
+  *Status: built by W-EWEG (audit AU-35).*
 - **R-8T7F** (target) The inbox may show a shortened question or hold reason at first,
   so long ones don't flood the page, but the owner can expand each to its full text,
   with Markdown rendered, before answering. (I-GEZ7)
@@ -548,13 +548,13 @@ what workers send up, built without stopping for the owner's questions.
   tools in its folder, no Python kit's version key in its config, and nothing in the
   project (code, tests, docs, ignore files) that depends on them or names them as current.
   Past entries (intent, experiments, research) stay as they are. (I-3CW2, I-ANDC)
-  *Status: built by W-FK1V (audit AU-32). Its kit tests are golden files until W-G4PZ replaces them (R-CB47).*
+  *Status: built by W-FK1V (audit AU-32).*
 - **R-CB47** (target) The kit's tests in `imgr` check its behaviour directly, against what
   the requirements ask, not by comparing with the Python tools or with frozen snapshots of
   output. Their coverage is at least what the parity tests gave: every scenario and
   assertion those tests made is checked, and line coverage of the kit's code is no lower
   than with the parity suite. (I-HXWN, R-PJP0)
-  *Status: not built. Until W-G4PZ is built, the kit is tested by golden files of imgr's output, which W-FK1V put in place of the parity tests; the owner chose to let W-FK1V finish that way and replace them after (I-HXWN).*
+  *Status: built by W-G4PZ (audit AU-34). Line coverage of internal/kit was 85.8% with the parity suite (at ce908b1) and is 85.9% with the new tests, as the worker reports.*
 - **R-2C9H** (target) Onboarding a new project, with the kit integrated or separate,
   uses the kit's files built into the `imgr` executable, so setup needs no external
   source or download. (I-AXBX)
