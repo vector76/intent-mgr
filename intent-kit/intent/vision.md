@@ -136,6 +136,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   & settings. The two halves start about evenly split, the owner can drag the divider to
   change the split, and each half scrolls on its own. (I-G0WG, I-KYDV) When the window is
   too narrow for both, tabs switch between the steward and the others. (I-KYDV)
+  Inbox & work is the main dashboard, where the owner sees what is running: every run
+  shows there, a global audit included, and only the steward's turns are the exception.
+  (I-9JXD)
   Pages update live without interrupting the owner: an update doesn't wait for the owner
   to stop typing, and doesn't disturb what they're typing or the images they've
   attached. The owner doesn't expect many tabs to be open, so a held-open connection per

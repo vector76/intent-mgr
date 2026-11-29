@@ -305,7 +305,12 @@ what workers send up, built without stopping for the owner's questions.
   checks the implementation against the requirements, the requirements against the
   vision and the vision against the intent, including the requirements' status lines.
   Its findings go to the steward. (I-CE6N, I-W4BT, I-V6FZ, I-G4SX)
-  *Status: not yet implemented.*
+  *Status: built (W-08ZH, not yet audited).*
+- **R-HGS2** (target) Inbox & work is the main dashboard of what is running: every run the
+  hub starts shows there, a global audit included, with its state and a link to its run.
+  The steward's turns are the only exception. (I-9JXD)
+  *Status: not yet implemented: a global audit shows only on Projects & settings and in
+  the robot icon's count.*
 
 ## Quota pace
 
