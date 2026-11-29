@@ -551,7 +551,7 @@ what workers send up, built without stopping for the owner's questions.
   output. Their coverage is at least what the parity tests gave: every scenario and
   assertion those tests made is checked, and line coverage of the kit's code is no lower
   than with the parity suite. (I-HXWN, R-PJP0)
-  *Status: not built.*
+  *Status: not built. Until W-G4PZ is built, the kit is tested by golden files of imgr's output, which W-FK1V put in place of the parity tests; the owner chose to let W-FK1V finish that way and replace them after (I-HXWN).*
 - **R-2C9H** (target) Onboarding a new project, with the kit integrated or separate,
   uses the kit's files built into the `imgr` executable, so setup needs no external
   source or download. (I-AXBX)
