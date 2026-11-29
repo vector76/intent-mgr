@@ -2,7 +2,7 @@
 """Add entries to the record of intent and the plan, and commit the current-view documents,
 on the branch you're working on.
 
-  python intent-kit/tools/entry.py decision   --slug short-name --file draft.md [-m "subject"]
+  python intent-kit/tools/entry.py decision   --slug short-name --file draft.md [-m "subject"] [--no-commit]
   python intent-kit/tools/entry.py lesson     --slug short-name --file draft.md [-m "subject"]
   python intent-kit/tools/entry.py intent     --slug short-name --file draft.md [-m "subject"] [--no-commit]
   python intent-kit/tools/entry.py research | concept | experiment ...   (when those layers are on)
@@ -50,7 +50,9 @@ intent entry with the documents, naming the entries first ("Add I-K7QM; Vision a
 ..."). `--entry PATH` (repeatable) limits that to the entries named, so no one else's
 uncommitted file goes in, `--entries-only` commits the waiting entries without the
 documents (no -m needed), and `--no-entries` commits the documents alone. Without
---no-commit an entry is committed at once, as before.
+--no-commit an entry is committed at once, as before. A decision takes --no-commit too: it
+waits like an intent entry, and `docs` names it after the intent entries ("Add I-K7QM,
+D-P3XA; ..."). A decision that `replaces:` another must name one that exists.
 
 Managed by intent-kit.
 """
@@ -173,20 +175,36 @@ def doc_pathspecs(cwd) -> list[str]:
     return [d for d in DOCS if (Path(cwd) / d).exists() or g("ls-files", "--", d, cwd=cwd).stdout.strip()]
 
 
+WAITING_KINDS = ("intent", "decision")  # the kinds whose entries can wait for `docs` (--no-commit)
+WAITING_WHO = {"intent": "author", "decision": "agreed_by"}  # what each says, according to whom
+
+
+def waiting_kind(rel: str) -> str:
+    """The kind of entry that can wait whose folder this repo-relative path is in, or ""."""
+    for kind in WAITING_KINDS:
+        if kind in kinds() and rel.startswith(kinds()[kind][0] + "/"):
+            return kind
+    return ""
+
+
 def entry_id(rel: str) -> str:
-    """The identifier an intent entry's file name gives it, or ""."""
-    prefix = kinds()["intent"][1]
+    """The identifier an intent entry's or a decision's file name gives it, or ""."""
+    prefix = kinds()[waiting_kind(rel) or "intent"][1]
     m = re.match(rf"({prefix}-[0-9A-Z]{{4}})-[a-z0-9][a-z0-9-]*\.md$", Path(rel).name)
     return m.group(1) if m else ""
 
 
 def waiting_entries(named: list[str] | None) -> list[str]:
-    """The new intent entries not yet committed (written with --no-commit), repo-relative:
-    the ones named (any already committed are skipped), or else every one in the log."""
-    folder = kinds()["intent"][0]
+    """The new intent entries and decisions not yet committed (written with --no-commit),
+    repo-relative, intent entries first: the ones named (any already committed are skipped),
+    or else every one in the log and the decisions folder."""
+    folders = [kinds()[k][0] for k in WAITING_KINDS if k in kinds()]
+    folder = folders[0]
     if named is None:
-        lines = g("status", "--porcelain", "-uall", "--", folder).stdout.splitlines()
+        lines = g("status", "--porcelain", "-uall", "--", *folders).stdout.splitlines()
         named = [ln[3:].strip().strip('"') for ln in lines if ln[:2] in ("??", "A ")]
+        # any other file in the decisions folder is a document, as it always was
+        named = [n for n in named if waiting_kind(n) == "intent" or entry_id(n)]
     out = []
     for n in named:
         p = Path(n)
@@ -196,8 +214,9 @@ def waiting_entries(named: list[str] | None) -> list[str]:
             except ValueError:
                 fail(f"{n} isn't in this checkout")
         rel = p.as_posix()
-        if not rel.startswith(folder + "/") or not entry_id(rel):
-            fail(f"{n} isn't an intent entry ({folder}/I-XXXX-slug.md)")
+        kind = waiting_kind(rel)
+        if not kind or not entry_id(rel):
+            fail(f"{n} isn't an intent entry ({folder}/I-XXXX-slug.md) or a decision")
         if g("cat-file", "-e", f"HEAD:{rel}", check=False).returncode == 0:
             continue  # committed already
         if not (REPO / rel).is_file():
@@ -205,11 +224,11 @@ def waiting_entries(named: list[str] | None) -> list[str]:
         fm = front_matter((REPO / rel).read_text(encoding="utf-8"))
         if not re.search(rf"(?m)^id:\s*{entry_id(rel)}\s*$", fm):
             fail(f"{rel}: its front matter's id: doesn't match its file name")
-        if not re.search(r"(?m)^author:\s*\S", fm):
-            fail(f"{rel} doesn't name its author:")
+        if not re.search(rf"(?m)^{WAITING_WHO[kind]}:\s*\S", fm):
+            fail(f"{rel} doesn't say {WAITING_WHO[kind]}:")
         if rel not in out:
             out.append(rel)
-    return out
+    return sorted(out, key=lambda r: WAITING_KINDS.index(waiting_kind(r)))  # intent entries first
 
 
 def commit_docs(subject: str | None, secrets: str = "stop", entries: list[str] | None = None,
@@ -218,8 +237,9 @@ def commit_docs(subject: str | None, secrets: str = "stop", entries: list[str] |
     committed (those named in entries, or all of them) in the same commit. entries_only
     commits the entries alone."""
     specs = [] if entries_only else doc_pathspecs(REPO)
-    changed = g("status", "--porcelain", "-uall", "--", *specs).stdout.strip() if specs else ""
     waiting = waiting_entries(entries)
+    status = g("status", "--porcelain", "-uall", "--", *specs).stdout.splitlines() if specs else []
+    changed = "\n".join(ln for ln in status if ln[3:].strip().strip('"') not in waiting)  # a decision is under plan/
     if not changed and not waiting:
         print(f"{TOOL}: " + ("no intent entries waiting" if entries_only else "no document changes"))
         return
@@ -299,6 +319,12 @@ def with_attribution(kind: str, draft: str) -> str:
         key, what = ATTRIBUTION[kind]
         if not re.search(rf"(?m)^{key}:\s*\S", fm):
             fail(f"a {kind} says {what}: add `{key}: [<name>, ...]` to the draft's front matter")
+    if kind == "decision":
+        folder, prefix = kinds()["decision"][:2]
+        for line in re.findall(r"(?m)^replaces:(.*)$", fm):
+            for old in re.findall(rf"\b{prefix}-[0-9A-Z]{{3,4}}\b", line):
+                if not list((REPO / folder).glob(f"{old}-*.md")):
+                    fail(f"the draft replaces {old}, and there is no such decision in {folder}/")
     return draft
 
 
@@ -317,11 +343,11 @@ def main():
     ap.add_argument("--file", help="draft with {ID} where the identifier goes")
     ap.add_argument("-m", "--message", help="commit subject; {ID} is filled in")
     ap.add_argument("--no-commit", action="store_true",
-                    help="intent: write and check the entry, but leave it for `docs` to commit with the documents")
+                    help="intent, decision: write and check the entry, but leave it for `docs` to commit with the documents")
     ap.add_argument("--entry", action="append", metavar="PATH",
-                    help="docs: commit only these waiting intent entries (default: every one waiting)")
+                    help="docs: commit only these waiting intent entries and decisions (default: every one waiting)")
     ap.add_argument("--entries-only", action="store_true",
-                    help="docs: commit the waiting intent entries, not the documents")
+                    help="docs: commit the waiting intent entries and decisions, not the documents")
     ap.add_argument("--no-entries", action="store_true",
                     help="docs: commit the documents only, leaving any waiting intent entries out")
     add_secret_options(ap)
@@ -330,14 +356,14 @@ def main():
         if a.secrets == "redact":
             fail("--redact-secrets is for entries; edit a secret out of a document yourself")
         if a.no_commit:
-            fail("--no-commit is for intent entries")
+            fail("--no-commit is for intent entries and decisions")
         if a.no_entries and (a.entry or a.entries_only):
             fail("--no-entries leaves the entries out; --entry and --entries-only put them in")
         return commit_docs(a.message, a.secrets, [] if a.no_entries else a.entry, a.entries_only)
     if a.entry or a.entries_only or a.no_entries:
         fail("--entry, --entries-only and --no-entries are for docs")
-    if a.no_commit and a.kind != "intent":
-        fail("--no-commit is for intent entries")
+    if a.no_commit and a.kind not in WAITING_KINDS:
+        fail("--no-commit is for intent entries and decisions")
     if not (a.slug and a.file):
         fail("an entry needs --slug and --file")
     draft = Path(a.file).read_text(encoding="utf-8")

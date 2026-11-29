@@ -152,9 +152,9 @@ func (h *Hub) commitWaitingEntries(steward string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err != nil {
-		h.addChat(s.Project, "hub", fmt.Sprintf("The owner's words in %s are written but could not be committed: %s. "+
+		h.addChat(s.Project, "hub", fmt.Sprintf("%s written but could not be committed: %s. "+
 			"The hub tries again at the next imgr commit-docs or the end of the steward's next turn.",
-			strings.Join(entryIDs(waiting), ", "), lastLines(strings.TrimSpace(string(out))+" "+err.Error(), 4)), "")
+			waitingWhat(waiting), lastLines(strings.TrimSpace(string(out))+" "+err.Error(), 4)), "")
 		h.changed()
 		return
 	}
@@ -162,15 +162,51 @@ func (h *Hub) commitWaitingEntries(steward string) {
 	h.changed()
 }
 
+// waitingIDRe is the identifier of an entry that can wait for commit-docs: an intent entry
+// or a decision (decide.go).
+var waitingIDRe = regexp.MustCompile(`\b[ID]-[0-9A-Z]{4}\b`)
+
 // entryIDs are the identifiers in entries' file names.
 func entryIDs(paths []string) []string {
 	var ids []string
 	for _, p := range paths {
-		if id := intentIDRe.FindString(filepath.Base(p)); id != "" {
+		if id := waitingIDRe.FindString(filepath.Base(p)); id != "" {
 			ids = append(ids, id)
 		}
 	}
 	return ids
+}
+
+// waitingWhat names waiting entries for the chat, with the verb that goes with them: "The
+// owner's words in I-K7QM are", "Decision D-P3XA is", or both.
+func waitingWhat(paths []string) string {
+	var intent, dec []string
+	for _, id := range entryIDs(paths) {
+		if strings.HasPrefix(id, "D-") {
+			dec = append(dec, id)
+		} else {
+			intent = append(intent, id)
+		}
+	}
+	var parts []string
+	if len(intent) > 0 {
+		parts = append(parts, "the owner's words in "+strings.Join(intent, ", "))
+	}
+	if len(dec) > 0 {
+		name := "decision "
+		if len(dec) > 1 {
+			name = "decisions "
+		}
+		parts = append(parts, name+strings.Join(dec, ", "))
+	}
+	w, verb := strings.Join(parts, " and "), "are"
+	if len(intent) == 0 && len(dec) == 1 {
+		verb = "is"
+	}
+	if w == "" {
+		w = "entries"
+	}
+	return strings.ToUpper(w[:1]) + w[1:] + " " + verb
 }
 
 func withoutPaths(list, drop []string) []string {

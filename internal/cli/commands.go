@@ -168,10 +168,21 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/questions/{id}/restate", Positional: "QUESTION [TEXT]", IDParam: true, TextField: "text"},
 	{Name: "flag-item", Role: "steward", Summary: "Flag a work item that new intent touches, saying how.",
 		Method: "POST", Path: "/v1/items/{id}/flag", Positional: "ITEM [REASON]", IDParam: true, TextField: "reason"},
+	{Name: "decide", Role: "steward", Summary: "Record a new decision (D-) from a draft in the kit's template; commit-docs commits it.",
+		Method: "POST", Path: "/v1/decide", Positional: "[DRAFT]", TextField: "draft",
+		Flags: []Flag{{Name: "slug", Arg: "NAME", Required: true, Desc: "short name for the decision, lower-case words joined by dashes"}},
+		Notes: "For a design choice settled in the chat that isn't the owner's own words (those you capture).\n" +
+			"The draft follows intent-kit/plan/decisions/README.md: front matter with id: {ID}, date, status,\n" +
+			"from (the IDs it rests on), agreed_by, and replaces: D-XXXX if it replaces a decision. The hub draws\n" +
+			"the identifier in place of {ID}. agreed_by is [] until the owner has agreed; name them once they have.\n" +
+			"The decision isn't committed yet: your next commit-docs commits it with the documents and any intent\n" +
+			"entries you captured, in one commit. If you don't run commit-docs this turn, the hub commits it when\n" +
+			"your turn ends. It never changes an existing decision: to change one, record a new one that replaces it."},
 	{Name: "commit-docs", Role: "steward", Summary: "Commit the vision, requirements and decisions you changed (through intent-kit).",
 		Method: "POST", Path: "/v1/commit-docs", Positional: "[MESSAGE]", TextField: "message",
-		Notes: "The intent entries you captured and haven't committed go in the same commit, named first\n" +
-			"(\"Add I-K7QM; Vision and R-...: ...\"). Say only what changed in the documents."},
+		Notes: "The intent entries you captured and the decisions you recorded with decide, not yet committed,\n" +
+			"go in the same commit, named first (\"Add I-K7QM, D-P3XA; Vision and R-...: ...\").\n" +
+			"Say only what changed in the documents."},
 
 	// --- for the owner -----------------------------------------------------------------
 	{Name: "chat", Role: "owner", Summary: "Talk to a project's steward; waits for its reply.",

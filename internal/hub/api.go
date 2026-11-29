@@ -158,6 +158,9 @@ var Routes = []Route{
 	{"POST", "/v1/commit-docs", "Commit the current-view documents through the kit.", "steward",
 		[]Field{f("message", "string", "commit message", true)},
 		func(h *Hub, c *call) (string, error) { return h.CommitDocs(c.worker, c.str("message")) }},
+	{"POST", "/v1/decide", "Record a new decision from a draft in the kit's template, uncommitted until commit-docs.", "steward",
+		[]Field{f("slug", "string", "short name for the decision", true), f("draft", "string", "the decision, with {ID} where its identifier goes", true)},
+		func(h *Hub, c *call) (string, error) { return h.Decide(c.worker, c.str("slug"), c.str("draft")) }},
 
 	{"POST", "/v1/chat", "Send the owner's message to a project's steward, in its current chat; or start a new chat, or resume a past one, first.", "owner",
 		[]Field{f("project", "string", "project name", true), f("text", "string", "the owner's words (may be left out when images are attached, or when starting or resuming a chat)", false),
