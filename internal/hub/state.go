@@ -356,6 +356,12 @@ type State struct {
 	Chat         []*ChatMessage
 	Chats        []*StewardChat // each project's chats with its steward, current and past (chats.go)
 	Audits       []*Audit       // items' and global audits (audit.go)
+	// Items' state changes (itemchanges.go, R-WP0R): each item's latest, by item ID; how many
+	// the hub has counted; and whether it has taken the items' states as they were when it
+	// began counting.
+	ItemStates    map[string]*ItemState `json:",omitempty"`
+	StateSeq      int                   `json:",omitempty"`
+	StatesTracked bool                  `json:",omitempty"`
 }
 
 func loadState(path string) (*State, error) {

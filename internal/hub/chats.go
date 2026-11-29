@@ -17,6 +17,7 @@ type StewardChat struct {
 	ID, Project, SessionID, StartedAt string
 	ClosedAt                          string `json:",omitempty"` // empty while it is current
 	Runs                              int    `json:",omitempty"` // the session's turns, kept while it is closed
+	SeenSeq                           int    `json:",omitempty"` // the hub's item change count at its last turn (itemchanges.go)
 }
 
 func (st *State) stewardChat(id string) *StewardChat {

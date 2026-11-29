@@ -174,7 +174,17 @@ func (h *Hub) launchSteward(s *Steward) error {
 	if p == nil {
 		return fmt.Errorf("its project is gone")
 	}
-	body := wrapHub(strings.Join(s.Inbox, "\n\n---\n\n"))
+	// Items whose state changed since this chat's previous turn come first (R-WP0R); the
+	// first turn of a chat carries none, and starts the count afresh.
+	h.trackItemStates()
+	c := h.ensureChat(s)
+	parts := s.Inbox
+	if s.Runs > 0 {
+		if changes := h.itemChanges(p.ID, c.SeenSeq); changes != "" {
+			parts = append([]string{changes}, s.Inbox...)
+		}
+	}
+	body := wrapHub(strings.Join(parts, "\n\n---\n\n"))
 	kind, message := "resume", body
 	if s.Runs == 0 {
 		kind, message = "start", StewardPacket(p, s.Name)+"\n\n"+body
@@ -195,6 +205,7 @@ func (h *Hub) launchSteward(s *Steward) error {
 	}
 	s.State, s.Inbox, s.Batch = "running", nil, batch
 	s.Runs++
+	c.SeenSeq = h.st.StateSeq
 	h.changed()
 	return nil
 }

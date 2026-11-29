@@ -161,6 +161,7 @@ func (h *Hub) save() error { return saveState(h.statePath, h.st) }
 
 // changed saves and tells the UI something changed; callers hold h.mu.
 func (h *Hub) changed() {
+	h.trackItemStates()
 	if err := h.save(); err != nil {
 		fmt.Fprintln(os.Stderr, "imgr serve: saving state:", err)
 	}
