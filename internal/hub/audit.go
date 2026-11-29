@@ -437,6 +437,8 @@ func (h *Hub) auditSettle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		a.State, why = AuInterrupted, "the hub stopped during the audit run"
 	case pr.notAuto != "":
 		why = fmt.Sprintf("the audit run reported permission mode %q, not %s, so it was stopped before it could change anything", pr.notAuto, auditMode)
+	case pr.noMode:
+		why = fmt.Sprintf("the audit run never reported which permission mode it was in (it must be %s), so it was stopped", auditMode)
 	case pr.timeout.Load():
 		why = fmt.Sprintf("the audit run went over the time limit (%s) and was ended", h.cfg.RunTimeout)
 	case !gotResult:

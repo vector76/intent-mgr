@@ -227,6 +227,10 @@ func (h *Hub) stewardSettle(r *Run, pr *proc, gotResult bool, errTail []string) 
 		from, text = "hub", fmt.Sprintf("The steward's run reported permission mode %q, not auto, so it was stopped. "+
 			"Check that its model (%s) supports auto mode: imgr settings --steward-model MODEL.", pr.notAuto, r.Model)
 		r.Outcome = "not auto mode"
+	case pr.noMode:
+		from, text = "hub", fmt.Sprintf("The steward's run never reported which permission mode it was in, so it was stopped. "+
+			"Check that its model (%s) supports auto mode: imgr settings --steward-model MODEL.", r.Model)
+		r.Outcome = "not auto mode"
 	case pr.timeout.Load():
 		from, text = "hub", fmt.Sprintf("The steward's run went over the time limit (%s) and was ended.", h.cfg.RunTimeout)
 		r.Outcome = "timed out"

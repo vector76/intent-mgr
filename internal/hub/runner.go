@@ -36,6 +36,7 @@ type proc struct {
 	timeout    atomic.Bool
 	mode       string // the permission mode the run must report: auto, or dontAsk for an audit (audit.go)
 	notAuto    string // the permission mode the run reported, when it wasn't the one it must
+	noMode     bool   // the run used a tool, or started, without reporting its permission mode
 	// job holds the run's process and everything it starts (job_windows.go, job_other.go);
 	// when the run ends the hub ends what is still in it (R-8KPS).
 	job *procJob
@@ -355,6 +356,7 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	var result map[string]any
 	var refusals []Refusal
 	tools := map[string][2]string{} // tool_use_id -> name, input
+	modes := modeCheck{want: pr.mode}
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 16<<20), 16<<20)
 	closed := false
@@ -373,20 +375,28 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		}
 		typ, _ := ev["type"].(string)
 		sub, _ := ev["subtype"].(string)
-		switch {
-		case typ == "system" && sub == "init":
-			mode, _ := ev["permissionMode"].(string)
+		// The mode is checked on every event that reports one, not only at start-up (R-PNKX).
+		mode, reported := modes.see(ev)
+		isInit := typ == "system" && sub == "init"
+		if reported || isInit {
 			ver, _ := ev["claude_code_version"].(string)
 			h.mu.Lock()
-			if r := h.st.run(runID); r != nil {
-				r.PermissionMode, r.Version = mode, ver
+			if r := h.st.run(runID); r != nil && (reported && r.PermissionMode != mode || isInit && r.Version != ver) {
+				if reported {
+					r.PermissionMode = mode
+				}
+				if isInit {
+					r.Version = ver
+				}
+				h.changed()
 			}
-			h.changed()
 			h.mu.Unlock()
-			if mode != pr.mode {
-				pr.notAuto = mode
-				pr.kill()
-			}
+		}
+		if modes.stop() && pr.notAuto == "" && !pr.noMode {
+			pr.notAuto, pr.noMode = modes.wrong, modes.never
+			pr.kill()
+		}
+		switch {
 		case typ == "assistant":
 			for _, b := range contentBlocks(ev) {
 				if b["type"] == "tool_use" {
@@ -605,6 +615,9 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	case pr.notAuto != "":
 		hold("not auto mode", fmt.Sprintf("the run reported permission mode %q, not auto, so it was stopped. "+
 			"Workers only run in auto mode; check that the model (%s) supports it.", pr.notAuto, r.Model))
+	case pr.noMode:
+		hold("not auto mode", fmt.Sprintf("the run never reported which permission mode it was in, so it was stopped. "+
+			"Workers only run in auto mode; check that the model (%s) and the Claude Code version support it.", r.Model))
 	// A block or refusal holds the item whatever the worker did next: asked a question or
 	// reported done (R-KVHS, R-SP1X). A question still waiting can be answered as usual.
 	case len(r.GuardBlocks) > 0:
@@ -793,3 +806,43 @@ func readRunLog(path string) []LogLine {
 	}
 	return out
 }
+
+// modeCheck follows the permission mode a run reports (R-PNKX, E-E79Q). Every event that
+// carries one (the start-up event of each turn and resume, status events) must report the
+// mode the run needs, and the run must have reported it before it uses a tool.
+type modeCheck struct {
+	want     string // auto, or dontAsk for an audit
+	reported bool   // some event has reported the mode the run needs
+	wrong    string // the first other mode an event reported
+	never    bool   // the run used a tool, or started up, without reporting a mode
+}
+
+// see checks one event. It returns the mode the event reported, and whether it reported one.
+func (m *modeCheck) see(ev map[string]any) (string, bool) {
+	typ, _ := ev["type"].(string)
+	sub, _ := ev["subtype"].(string)
+	v, has := ev["permissionMode"]
+	mode, _ := v.(string)
+	switch {
+	case has && mode != "":
+		if mode == m.want {
+			m.reported = true
+		} else if m.wrong == "" {
+			m.wrong = mode
+		}
+		return mode, true
+	case typ == "system" && sub == "init":
+		m.never = true // a start-up event that doesn't say which mode the run is in
+	case typ == "assistant" && !m.reported:
+		for _, b := range contentBlocks(ev) {
+			if b["type"] == "tool_use" {
+				m.never = true
+			}
+		}
+	}
+	return "", false
+}
+
+// stop says whether the run must be stopped: it reported another mode, or acted (or
+// started up) without reporting one.
+func (m *modeCheck) stop() bool { return m.wrong != "" || m.never }
