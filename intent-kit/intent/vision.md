@@ -344,6 +344,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   the throttle's state: 🪫 when throttling is in effect, 🔋 when the quota isn't
   depleted, and hovering over it shows quota and pace information. When the throttle
   isn't configured, neither icon shows. (I-BR2R, I-8P4A)
+  The hover text is broken into lines, so each window's used share and its pace sit
+  side by side and read at a glance. (I-G4X0)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 

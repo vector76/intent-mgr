@@ -320,6 +320,7 @@ what workers send up, built without stopping for the owner's questions.
   the dashboard can't be reached nothing is throttled. While the setting is on, every
   page shows the throttle's state with an icon at the upper right: 🪫 while throttled,
   🔋 while not, and hovering over either shows the quota and pace information the
-  dashboard gives. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
-  I-7EDS, I-YF83, I-HZW0, I-8P4A)
-  *Status: built (audit AU-1).*
+  dashboard gives, broken into lines so each window's used share and its pace sit side by
+  side. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
+  I-7EDS, I-YF83, I-HZW0, I-8P4A, I-G4X0)
+  *Status: partly built: the hover text is one run-on sentence.*
