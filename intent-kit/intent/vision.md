@@ -212,6 +212,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   later attempt at the same item is a new worker, so the history shows both: each starts
   with a fresh context, and a lasting name would suggest a memory that isn't there.
   (I-A25N)
+  A worker's token is cleared when its item ends. (I-NAQ0)
 - **Every worker reviews its own work** as part of its process, with the owner's own
   prompt: check the code for mistakes or a better way, without inventing problems, and
   fix what it finds. (I-25ZF) When a worker reports done, the hub sends that prompt, word
