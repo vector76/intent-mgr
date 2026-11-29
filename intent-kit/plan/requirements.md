@@ -189,7 +189,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   when it holds anything other than Decided for you (R-ZYGD), yellow when Decided for you
   is all it holds, green when it is empty. The middle layer shows the steward: yellow
   while a steward turn runs, green otherwise. The bottom layer shows the workers: yellow
-  while any agent other than the steward runs, green when none does. (I-SHR9)
+  while any agent other than the steward runs (worker runs, reviews, audits, global
+  audits), green when none does, and grey instead of green when none runs only because
+  the owner's stop on new runs or the quota throttle holds back work that would
+  otherwise run. The top and middle layers never turn grey. (I-SHR9, I-WGPA)
   *Status: built by W-FABV (audit AU-36) as `imgr tray`. The tray menu also has a Status item.*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,

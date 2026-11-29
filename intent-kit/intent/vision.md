@@ -402,7 +402,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   the bottom the workers: the top is red when something in the inbox needs the owner,
   yellow when all that waits is decisions made on the owner's behalf seeking approval, and
   green when nothing waits; the middle is yellow while the steward runs; the bottom is
-  yellow while any agent other than the steward runs, and green when none does. (I-SHR9)
+  yellow while any agent other than the steward runs, audits included, and green when none
+  does, or grey when none runs only because the owner's stop or the quota throttle holds
+  back work that would otherwise run; the middle layer is green while the steward is
+  idle, and only the bottom layer turns grey. (I-SHR9, I-WGPA)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
