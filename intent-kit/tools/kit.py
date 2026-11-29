@@ -55,6 +55,8 @@ HOOK = kp("githooks/prepare-commit-msg")
 HOOKS_PATH = kp("githooks")
 GIT = f"git -C {KIT_NAME}" if SEPARATE else "git"  # git run from the project folder, in the kit's repository
 IMPORT = "@" + shown(RULES_NAME)  # CLAUDE.md is in the project folder
+# A separate kit's project rules: the code repository's CLAUDE.md isn't the kit's to edit (R-K2X9).
+PROJECT_RULES = shown(kp("PROJECT-RULES.md"))
 BEGIN = "<!-- intent-kit:begin -->"  # an older kit inlined the rules in CLAUDE.md between these
 END = "<!-- intent-kit:end -->"
 MANAGED = ["kitlib.py", "capture_session.py", "extract_human_messages.py", "entry.py",
@@ -100,11 +102,15 @@ def render_rules(cfg: dict) -> str:
     cite = (f"Cite IDs wherever something is derived: requirements cite {sources} entries, "
             f"decisions cite {sources}/R-")
     cite += ", and experiments cite the question they answer." if "experiments" in layers else "."
+    if SEPARATE:
+        cite += (" They are cited inside the kit only: the code repository's code, comments, tests, docs and "
+                 "commit messages cite none (see *The code repository carries no record* below).")
 
     rules = [
         "**Intent is people's own words, verbatim and append-only.** Never paraphrase, summarize or "
         f"rewrite them, and never edit an entry already in `§/intent/log/`. Capture new intent with `{py} {t}/extract_human_messages.py <session-id> "
-        "--slug <name> --msg <n> [...]` (see `§/intent/README.md`); it commits the entry on the branch you're in. "
+        "--slug <name> --msg <n> [...]` (see `§/intent/README.md`); it commits the entry "
+        + ("in the kit's own repository, on the branch it is on. " if SEPARATE else "on the branch you're in. ") +
         "Intent about how the project is run and recorded is intent too, and goes in the same log. "
         "**When someone states, refines or changes intent, capture it as soon as it's clear**, "
         "normally in the turn where it's said or settled, then "
@@ -171,13 +177,16 @@ def render_rules(cfg: dict) -> str:
             "**Experiments close the loop.** Each experiment states its question (tied to a tension or "
             "requirement), what was done, the result, and what it changed. If it changed the intent, the "
             "owner confirms that and it becomes a new intent entry.")
+    rule_home = (f"`{PROJECT_RULES}`, the kit's own file of project rules ({shown(RULES_NAME)} is generated "
+                 "and would lose it, and the code repository's `CLAUDE.md` gets nothing of the kit's)" if SEPARATE else
+                 f"CLAUDE.md ({shown(RULES_NAME)} is generated and would lose it)")
     rules.append(
         "**Read `§/plan/lessons/` before related work.** When a mistake is found, write an L- entry: what "
         "happened, which session and commit, root cause, how to avoid it. If the fix is a rule, add it to "
-        f"CLAUDE.md ({shown(RULES_NAME)} is generated and would lose it).")
+        f"{rule_home}.")
     if cfg.get("visibility") == "publishable":
         rules.append(
-            "**Publishable.** This repository is meant to be shareable. Keep personal details, account "
+            "**Publishable.** " + ("The kit's repository" if SEPARATE else "This repository") + " is meant to be shareable. Keep personal details, account "
             "information, credentials and absolute paths under a home directory out of it. Anything too "
             "candid goes in the private record (`§/record/notes/`), with a neutral one-line pointer here.")
     else:
@@ -185,11 +194,27 @@ def render_rules(cfg: dict) -> str:
             "**Confidential.** This repository is never published: no public remote, no sharing. When "
             "searching the web or using outside services, ask generic questions about the subject, and "
             "never describe the project's concept, design or goals in a query or request.")
-    rules.append(
-        "**The record is private and separate.** `§/record/` is its own git repository, ignored by this "
-        "one. It holds raw transcripts (system prompts, file contents, personal details). Never copy its "
-        "raw content into this repo, never add it to this repo, and never push it anywhere the owner "
-        "hasn't set up. It may have its own private remote.")
+    if SEPARATE:
+        rules.append(
+            "**The record is private and separate.** `§/record/` is its own git repository, ignored by the "
+            "kit's. It holds raw transcripts (system prompts, file contents, personal details). Never copy its "
+            "raw content into the kit's repository or the code repository, never add it to either, and never "
+            "push it anywhere the owner hasn't set up. It may have its own private remote.")
+        rules.append(
+            f"**The code repository carries no record.** `{KIT_NAME}/` is its own repository inside the "
+            "project folder, and the project's repository (the code) ignores it through "
+            "`.git/info/exclude`. Read the kit for what is wanted, but put no references to intent, "
+            "requirements, decisions, lessons or work items (no I-, R-, D-, L- or W- identifiers) into the "
+            "code repository's code, comments, tests or docs. Its commits describe the change in plain "
+            "words, with no identifiers and no `Session:` line, and it gets no commit hook. Change none of "
+            "its tracked files to make room for the kit, and add nothing about the kit to it: no edit to its "
+            "`CLAUDE.md`, no `CLAUDE.local.md`.")
+    else:
+        rules.append(
+            "**The record is private and separate.** `§/record/` is its own git repository, ignored by this "
+            "one. It holds raw transcripts (system prompts, file contents, personal details). Never copy its "
+            "raw content into this repo, never add it to this repo, and never push it anywhere the owner "
+            "hasn't set up. It may have its own private remote.")
     numbered = "\n".join(f"{i}. {r}" for i, r in enumerate(rules, 1))
 
     entry_kinds = [n for n in k if n != "intent"]
@@ -199,7 +224,19 @@ def render_rules(cfg: dict) -> str:
     land = ("rebases it onto main and fast-forwards main, never a merge commit"
             if cfg.get("landing", "linear") == "linear" else "merges it into main with a merge commit")
     push = " Then it pushes main to every remote." if cfg.get("push_on_land", True) else ""
-    branches = [
+    if SEPARATE:
+        first = (
+            "**The kit's repository keeps its own history.** The code repository's branches carry only "
+            "code: nothing of the record travels or lands with them. `extract_human_messages.py` "
+            "commits an intent entry in the kit's repository, on the branch it is on, and "
+            f"`{py} {t}/entry.py <kind> --slug <name> --file <draft.md>` does the same "
+            f"for {kind_list} (kinds: {', '.join(entry_kinds)}). Write the draft outside tracked files (a "
+            "temp or scratch folder) with `{ID}` where the identifier goes. After editing "
+            f"`§/intent/vision.md`, anything under `§/plan/`, `{PROJECT_RULES}`, `{shown(CONFIG_NAME)}` or "
+            f"`{shown(RULES_NAME)}`, commit them with `{py} {t}/entry.py docs -m \"<what changed>\"`. It commits "
+            "in the kit's repository, never in the code repository.")
+    else:
+        first = (
         "**A change is its intent, its spec and its code, landed together.** Everything the record "
         "keeps travels with your branch. `extract_human_messages.py` commits an intent entry on the "
         f"branch you're in, and `{py} {t}/entry.py <kind> --slug <name> --file <draft.md>` does the same "
@@ -207,14 +244,16 @@ def render_rules(cfg: dict) -> str:
         "temp or scratch folder) with `{ID}` where the identifier goes. After editing "
         f"`§/intent/vision.md`, anything under `§/plan/`, `CLAUDE.md`, `{shown(CONFIG_NAME)}` or `{shown(RULES_NAME)}`, "
         f"commit them with `{py} {t}/entry.py docs -m \"<what changed>\"`. All of it reaches main when "
-        "the branch lands. A branch that never lands takes its intent with it; the words stay in the record.",
+        "the branch lands. A branch that never lands takes its intent with it; the words stay in the record.")
+    branches = [
+        first,
         "**Identifiers are random, not sequential:** a prefix and four characters (I-K7QM). Never make one "
         f"up: the tools draw them, and `{py} {t}/entry.py id R` gives one for a requirement written by hand. "
         "Each is checked against every branch that can be seen. If landing, syncing or `kit.py check` "
         "reports an identifier used twice, stop and tell the owner: a person decides which entry keeps it, "
         "gives the other a new one and fixes its citations. Never renumber anything automatically. Older "
         "entries keep their numbers.",
-        f"**Landing:** `{py} {t}/land.py [branch]` {land}.{push} Land when the owner asks. It checks the "
+        "**Landing" + (" the kit's branches" if SEPARATE else "") + f":** `{py} {t}/land.py [branch]` {land}.{push} Land when the owner asks. It checks the "
         "combined result for identifiers used twice before it changes anything.",
         f"At the start of a session in a worktree or on a branch other than main, run `{py} {t}/sync.py` "
         "to bring it up to date. On a conflict it changes nothing; tell the owner. Two branches that both "
@@ -226,13 +265,18 @@ def render_rules(cfg: dict) -> str:
     ]
     branch_text = "\n".join(f"- {b}" for b in branches)
 
+    trailer = ("The kit's commits get" if SEPARATE else "Commits here get") + (
+        " a `Session: <id>` trailer from `§/githooks/prepare-commit-msg` (enabled by "
+        f"`{GIT} config core.hooksPath {HOOKS_PATH}`), linking each commit to the session that made it; "
+        "don't remove it. ")
+    if SEPARATE:
+        trailer += "The code repository's commits get none: set no commit hook there. "
+    hook_file = ".claude/settings.local.json" if SEPARATE else ".claude/settings.json"
     capture = (
-        f"Hooks in `.claude/settings.json` run `{t}/capture_session.py`. It copies each session's "
+        f"Hooks in `{hook_file}` run `{t}/capture_session.py`. It copies each session's "
         "transcript into `§/record/sessions/` (worktree sessions included) and commits the record repo at "
         f"session start, every {cfg.get('record_commit_every', 10)} turns and at session end. Sweep by "
-        f"hand with `{py} {t}/capture_session.py --all --commit`. Commits here get a `Session: <id>` "
-        f"trailer from `§/githooks/prepare-commit-msg` (enabled by `{GIT} config core.hooksPath {HOOKS_PATH}`), "
-        "linking each commit to the session that made it; don't remove it. "
+        f"hand with `{py} {t}/capture_session.py --all --commit`. " + trailer +
         "If the session start says this clone doesn't know who is working in it, ask the person what to "
         f"call them before other work, suggest the name it offers, and run `{py} {t}/kit.py whoami --set "
         "\"<name>\"` with the name they give. "
@@ -267,7 +311,8 @@ def render_rules(cfg: dict) -> str:
     parts = [
         "# How this project keeps its record",
         "",
-        f"<!-- Generated from {shown(CONFIG_NAME)} by {t}/kit.py render, and imported by CLAUDE.md. Change the "
+        f"<!-- Generated from {shown(CONFIG_NAME)} by {t}/kit.py render"
+        + ("" if SEPARATE else ", and imported by CLAUDE.md") + ". Change the "
         "config and re-render; edits made here are overwritten. -->",
         "",
         "Intent is recorded verbatim, projected into a current vision and plan, and corrected by what "

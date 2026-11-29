@@ -105,6 +105,17 @@ imgr purge --kind turns --before 2026-11-01 --yes   # a kind older than a day; w
 imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 ```
 
+A project's intent-kit can be a folder its repository tracks (as here), or a repository of its
+own inside the project folder that the project's repository ignores through
+`.git/info/exclude`, for code whose repository isn't yours to change. The project list says which
+(`intent-kit`, `separate intent-kit` or `no intent-kit`). A separate kit gets the full record,
+committed in the kit's repository, while the code repository stays code-only: its commits get
+plain messages with no work item, intent, requirement or decision identifiers and no Session line
+(the hub finds a worker's commit by the hash in its report), workers are told to keep such
+references out of code, comments, tests and docs, and the hub sets no commit hook and writes
+nothing there (no `CLAUDE.local.md`, no edit to `CLAUDE.md`). A project with no kit keeps answers
+in the hub only.
+
 ## Tests
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a

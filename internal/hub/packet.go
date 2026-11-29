@@ -42,6 +42,14 @@ const packetRules = `## Rules
 - **After your first done report, you review your own work.** The hub sends one more turn in this session: a review prompt from the owner. Do the review, fix what it finds, then report again with ` + "`imgr report --status done`" + ` (or ` + "`blocked`" + ` or ` + "`failed`" + `), saying what the review found and what you changed. Your item ends only on that second report (followed, when the hub asks for it, by the commit turn and its report); if a turn ends without a report, the item is held for the owner as "no report".
 - **Then the item is audited** before its commit, by a separate read-only run that checks what it touched against the requirements it cites and the vision and intent they rest on. If the audit finds something about your item, the hub sends you one more turn with the findings: fix them, then report again. There is no second audit.`
 
+// separateKitBrief is what a worker is told when the project's intent-kit is a repository of
+// its own beside the code (R-P0TK): read the kit, but keep the code repository code-only.
+const separateKitBrief = "**The code repository carries no record.** This project's `intent-kit/` is a repository of its own, which the code repository ignores. " +
+	"Read the kit for what is wanted, as above, but put no references to intent, requirements, decisions, lessons or work items " +
+	"(no W-, I-, R-, D-, L- or other identifiers of the record, and no mention of the kit or the hub) into the code, its comments, tests or docs: " +
+	"name tests and explain code by what they do, not by the requirement behind them. " +
+	"Change no tracked file to make room for the kit, and add nothing about it to the project's `CLAUDE.md` (and no `CLAUDE.local.md`).\n\n"
+
 // maxRecordText is how much of the project's decisions a packet carries in full.
 const maxRecordText = 30000
 
@@ -74,6 +82,9 @@ func Packet(p *Project, it *Item, workerName string, after ...Prior) string {
 			"its decisions in `intent-kit/plan/decisions/` and its lessons in `intent-kit/plan/lessons/`. " +
 			"Read the decisions and lessons that bear on your work before you change anything. " +
 			"Don't edit the record yourself (the vision, requirements, decisions, lessons or intent log): propose changes through the hub.\n\n")
+		if separateKit(p.Path) {
+			b.WriteString(separateKitBrief)
+		}
 		b.WriteString(recordSection(p.Path, "decisions", "Decisions"))
 	} else {
 		b.WriteString("This project keeps no intent-kit record. Look at its README and docs for anything already decided.\n\n")

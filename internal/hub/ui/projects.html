@@ -1,8 +1,8 @@
 {{template "top" .}}
 <h1>Projects</h1>
 {{if .Projects}}
-<table><tr><th>Name</th><th>Folder</th><th>Commit by hand</th><th>Commit per item</th><th>Global audit</th></tr>
-{{range .Projects}}<tr data-part="proj-{{.Name}}"><td>{{.Name}}</td><td class="mono">{{.Path}}</td>
+<table><tr><th>Name</th><th>Folder</th><th>Record</th><th>Commit by hand</th><th>Commit per item</th><th>Global audit</th></tr>
+{{range .Projects}}<tr data-part="proj-{{.Name}}"><td>{{.Name}}</td><td class="mono">{{.Path}}</td><td>{{index $.ProjectKits .Name}}</td>
 <td>{{with index $.CommitTasks .Name}}{{if .Task}}<span class="st running">committing</span> commit task <a href="/items/{{.Task}}">{{.Task}}</a> is going
   <button class="small" disabled title="A commit task is already going for this project">Commit now</button>
   {{else}}<form method="post" action="/ui/projects/{{.Project}}/commit-done" class="inline">
@@ -24,6 +24,7 @@
   {{if $a}}<span class="meta">last: {{$a.ID}} {{$a.State}}{{if $a.Run}} (<a href="/runs/{{$a.Run}}">{{$a.Run}}</a>){{end}}, {{len $a.Findings}} finding(s){{range $a.Findings}}{{if .Followup}} {{.Followup}}{{end}}{{end}}</span>{{end}}
   {{else}}<span class="meta">no intent-kit record to audit</span>{{end}}</td></tr>{{end}}
 </table>
+<p class="meta">Record says how the project keeps its intent-kit: "intent-kit" when the project's repository tracks it, "separate intent-kit" when it is a repository of its own inside the project folder (the record is committed there, and the code repository's commits get plain messages with no identifiers or Session lines), or "no intent-kit" when the hub keeps answers only for itself.</p>
 <p class="meta">Commit per item is each project's own setting. With it off, done items show as done but not committed, and the Inbox has a button that commits them together in one commit.
 "Commit now" works either way: it starts a commit task that commits every uncommitted change in the project's folder in one commit (done items waiting, and changes nobody committed), leaving out what work items still going hold or changed. It can be started only while no runs are working (no worker run, commit task or steward turn).</p>
 <p class="meta">"Audit now" starts a global audit of the project: a read-only run in a fresh session that checks the implementation against the requirements (each one's status line included), the requirements against the vision, and the vision against the intent log. It changes no file and makes no commit; its findings go to the steward as follow-ups. Each work item also gets an audit of what it touched, after its review and before its commit.</p>

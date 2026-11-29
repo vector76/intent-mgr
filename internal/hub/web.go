@@ -174,6 +174,7 @@ type page struct {
 	ItemAudit       *Audit            // the item's audit, after its review (audit.go, R-H0WT)
 	ProjectAudits   map[string]*Audit // per project name: its latest global audit (R-7RQ2)
 	ProjectAuditOK  map[string]bool   // per project name: it keeps a record to audit against
+	ProjectKits     map[string]string // per project name: how it keeps its intent-kit (kitLayout)
 	StorageWarn     StorageWarn       // the header's size warning, on every page (storage.go, R-M5ZB)
 	StorageWarnMB   int               // the threshold in force, for the settings form
 	EnterNewline    bool              // in the chat's box, Enter adds a line and Ctrl+Enter sends (R-MV1P)
@@ -602,8 +603,9 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		p.CommitBlocked = h.handCommitBlocked()
 		p.GuardHistory = h.guardHistory()
 		p.CommitTasks = map[string]uncommittedGroup{}
-		p.ProjectAudits, p.ProjectAuditOK = map[string]*Audit{}, map[string]bool{}
+		p.ProjectAudits, p.ProjectAuditOK, p.ProjectKits = map[string]*Audit{}, map[string]bool{}, map[string]string{}
 		for _, pr := range h.st.Projects {
+			p.ProjectKits[pr.Name] = kitLayout(pr.Path)
 			if a := h.lastGlobalAudit(pr.ID); a != nil {
 				p.ProjectAudits[pr.Name] = a.snapshot()
 			}

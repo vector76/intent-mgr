@@ -238,6 +238,13 @@ func (h *Hub) auditPacket(p *Project, a *Audit, it *Item) string {
 	b.WriteString("<" + packetTag + ">\n")
 	fmt.Fprintf(&b, "You are auditor %s. The project is %s, in the current directory (%s).\n\n", a.ID, p.Name, p.Path)
 	b.WriteString(AuditInstructions + "\n\n")
+	if separateKit(p.Path) {
+		// The code can't point to the record beside a separate kit (R-P0TK): its absence is no finding.
+		b.WriteString("**This project's intent-kit is a repository of its own.** The code repository deliberately carries no references to the record: " +
+			"no requirement, intent, decision or work item identifiers in code, comments, tests, docs or commit messages. " +
+			"Find the code a requirement is about by what it does, not by a citation, and don't report a missing citation in the code as a finding; " +
+			"a reference to the record that did get into the code is one.\n\n")
+	}
 	if it != nil {
 		b.WriteString(itemAuditScope(p, it, h.itemFiles(it)))
 	} else {

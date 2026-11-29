@@ -22,6 +22,63 @@ func hasKit(root string) bool {
 	return err == nil
 }
 
+// separateKit says whether the project's intent-kit is a repository of its own inside the
+// project folder, which the project's repository doesn't track (ignored through
+// .git/info/exclude, R-VBWY), rather than a folder the project's repository tracks. With a
+// separate kit the kit's tools commit the record in the kit's repository, and the code
+// repository stays code-only: plain commit messages, no Session lines, no commit hook, no
+// references to the kit's entries (R-P0TK), and nothing about the kit added for Claude Code
+// (R-K2X9).
+func separateKit(root string) bool {
+	kit := filepath.Join(root, "intent-kit")
+	// A repository of its own has its .git there (a folder, or a file for a worktree); without
+	// one there is no need to ask git, so a tracked kit costs no git calls (page renders).
+	if _, err := os.Stat(filepath.Join(kit, ".git")); err != nil {
+		return false
+	}
+	top, err := git(kit, "rev-parse", "--show-toplevel")
+	if err != nil || !samePath(strings.TrimSpace(top), kit) {
+		return false // not a repository, or a folder of one further up (the project's)
+	}
+	if isGitRepo(root) {
+		if out, err := git(root, "ls-files", "--", "intent-kit"); err != nil || strings.TrimSpace(out) != "" {
+			return false // the project's repository tracks it (or can't say): not separate
+		}
+	}
+	return true
+}
+
+// samePath compares two folder paths as the file system would on Windows: slashes either
+// way, case aside, symbolic links resolved where they can be.
+func samePath(a, b string) bool {
+	norm := func(p string) string {
+		p = filepath.Clean(filepath.FromSlash(p))
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			p = r
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
+		return p
+	}
+	return strings.EqualFold(norm(a), norm(b))
+}
+
+// kitLayout names how a project keeps its intent-kit, as the project list shows it: a kit
+// the project's repository tracks reads as it always has, "intent-kit", and a project
+// without the kit's tools is "no intent-kit", as add-project says and as the hub treats it
+// (answers kept in the hub only).
+func kitLayout(root string) string {
+	switch {
+	case !hasKit(root):
+		return "no intent-kit"
+	case separateKit(root):
+		return "separate intent-kit"
+	default:
+		return "intent-kit"
+	}
+}
+
 // kitMu serializes the hub's own commits through the kit's tools, per process: two at once
 // would race for git's index lock.
 var kitMu sync.Mutex

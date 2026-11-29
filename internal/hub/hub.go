@@ -318,8 +318,12 @@ func (h *Hub) AddProject(path, name string) (string, error) {
 	h.st.Projects = append(h.st.Projects, p)
 	h.changed()
 	kit := ""
-	if !hasKit(abs) {
-		kit = "\nNote: it has no intent-kit, so answers will be kept only in the hub, not recorded as intent."
+	switch {
+	case !hasKit(abs):
+		kit += "\nNote: it has no intent-kit, so answers will be kept only in the hub, not recorded as intent."
+	case separateKit(abs):
+		kit += "\nIt has a separate intent-kit, a repository of its own: the record is committed there, and the code repository's commits " +
+			"get plain messages, with no identifiers or Session lines."
 	}
 	return fmt.Sprintf("Project %s added: %s%s", name, abs, kit), nil
 }
@@ -539,10 +543,7 @@ func (h *Hub) ProjectsText() string {
 	}
 	var b strings.Builder
 	for _, p := range h.st.Projects {
-		kit := "intent-kit"
-		if !hasKit(p.Path) {
-			kit = "no intent-kit"
-		}
+		kit := kitLayout(p.Path)
 		commit := "commit per item on"
 		if !commitPerItem(p) {
 			commit = "commit per item off"

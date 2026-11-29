@@ -145,6 +145,79 @@ func hasSession(c gitCommit, sid string) bool {
 	return false
 }
 
+// With a separate intent-kit (separateKit) the code repository's commits carry nothing of
+// the record (R-P0TK): no work item, intent, requirement or decision identifiers, and no
+// Session line. So the hub can't find a worker's commit by its trailer or by the item's ID
+// in its message; it finds it by the hash the worker gives in its report, among the commits
+// made since the turn began, and holds a commit whose message cites the record.
+
+// kitRefRe finds an identifier of the record or of a work item in a commit message: the
+// kit's random ones (W-MTDY, I-K7QM, ...) and the older numbered ones (I-0001, R-001).
+var kitRefRe = regexp.MustCompile(`\b[WIRDLENC]-[0-9A-Z]{4}\b|\b[IRDLE]-[0-9]{3,4}\b`)
+
+// hashRe finds what may be a commit hash in a worker's report.
+var hashRe = regexp.MustCompile(`\b[0-9a-fA-F]{7,40}\b`)
+
+// plainProblems says what in commit c's message a code repository beside a separate kit
+// may not carry: identifiers of the record or of work items, and Session lines.
+func plainProblems(c gitCommit) []string {
+	var out []string
+	if ids := kitRefRe.FindAllString(c.Message, -1); len(ids) > 0 {
+		seen := map[string]bool{}
+		var uniq []string
+		for _, id := range ids {
+			if !seen[id] {
+				seen[id] = true
+				uniq = append(uniq, id)
+			}
+		}
+		out = append(out, "identifiers "+strings.Join(uniq, ", "))
+	}
+	if len(c.Sessions) > 0 {
+		out = append(out, "a Session line")
+	}
+	return out
+}
+
+// plainHold is the hold reason for commits whose messages cite the record, or "".
+func plainHold(cs []gitCommit) string {
+	var problems []string
+	for _, c := range cs {
+		if pr := plainProblems(c); len(pr) > 0 {
+			problems = append(problems, fmt.Sprintf("commit %s's message has %s", c.short(), strings.Join(pr, " and ")))
+		}
+	}
+	if len(problems) == 0 {
+		return ""
+	}
+	return strings.Join(problems, "; ") + ". This project's intent-kit is a repository of its own, so commits in the code repository " +
+		"describe the change in plain words, with no work item, intent, requirement or decision identifiers and no Session line (R-P0TK)."
+}
+
+// reportedCommits are the commits of cs whose hash the report gives (in full or shortened).
+func reportedCommits(cs []gitCommit, report string) []gitCommit {
+	var out []gitCommit
+	toks := hashRe.FindAllString(report, -1)
+	for _, c := range cs {
+		for _, t := range toks {
+			if strings.HasPrefix(strings.ToLower(c.Hash), strings.ToLower(t)) {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// noHashHold is the hold reason when the report gives no hash of the commits made since base.
+func noHashHold(cs []gitCommit, since, after string) string {
+	var hs []string
+	for _, c := range cs {
+		hs = append(hs, c.short())
+	}
+	return fmt.Sprintf("the report gives no hash of a commit made since %s (%s were made). %s", since, strings.Join(hs, ", "), after)
+}
+
 // itemSessions are the sessions of every worker the item has had, the current one last.
 // Callers hold h.mu.
 func (h *Hub) itemSessions(it *Item) []string {
@@ -292,6 +365,15 @@ func (h *Hub) commitTurn(it *Item, w *Worker) string {
 	b.WriteString("- Other workers share this checkout. Never use `git commit -a`, `git add -A`, `git add .` or `git stash`; stage only your own paths (`git add -- PATH...`) or hunks.\n")
 	b.WriteString("- Check `git diff --cached --name-only` before you stage anything. If something you didn't stage is already staged, leave it staged: " +
 		"commit whole files of yours with `git commit --only -- PATH...` instead, leave out a file that also holds other changes, and say which in your report.\n")
+	if separateKit(h.st.project(it.Project).Path) {
+		b.WriteString("- Make one commit, in the code repository (this folder's own; `intent-kit/` is a separate repository the hub commits to itself, so commit nothing there). " +
+			"Its message describes the change in plain words, as for any other contributor to this code: " +
+			"no work item, intent, requirement or decision identifiers (W-, I-, R-, D- and the like) and no `Session:` line or other trailer.\n")
+		b.WriteString("- Don't push, amend or switch branches. If nothing of the item's is left to commit, make no commit and say so.\n\n")
+		b.WriteString("Then report with `imgr report --status done`, giving the commit's hash (the hub finds the commit by it) and anything you left out and why. " +
+			"The hub checks the commit's message is plain and that it holds nothing another work item has reserved, then ends the item and releases its files.")
+		return b.String()
+	}
 	fmt.Fprintf(&b, "- Make one commit. Its first line names the work item: `%s: %s`. End the message with the trailer `Session: %s` "+
 		"(for example `git commit -m \"...\" --trailer \"Session: %s\"`).\n", it.ID, oneLine(it.Title, 80), w.SessionID, w.SessionID)
 	b.WriteString("- Don't push, amend or switch branches. If nothing of the item's is left to commit, make no commit and say so.\n\n")
@@ -309,11 +391,21 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 		hold("commit not checked", "the hub couldn't read the commits made for it: "+err.Error()+". Its files stay reserved; reply once git works again.")
 		return
 	}
+	sep := separateKit(p.Path)
 	// The item's commits are those with one of its workers' sessions in their trailer: a
 	// commit that only mentions the item's ID may be another item's.
 	sessions := h.itemSessions(it)
 	// A kit entry the hub made for the worker isn't one of them.
 	var mine []gitCommit
+	if sep {
+		// Beside a separate kit: the ones whose hash the worker's report gives.
+		if mine = reportedCommits(all, it.Report); len(mine) == 0 && len(all) > 0 {
+			hold("commit check failed", noHashHold(all, "the commit turn began, by this or other work",
+				"Its files stay reserved. Reply to say how to go on (the worker can report its commit's hash), or stop the item."))
+			return
+		}
+		all = nil
+	}
 	for _, c := range all {
 		if isKitEntry(c) {
 			continue
@@ -336,7 +428,7 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 		return
 	}
 	if len(mine) == 0 {
-		for _, c := range all {
+		for _, c := range all { // none beside a separate kit
 			if first, _, _ := strings.Cut(c.Message, "\n"); strings.HasPrefix(first, it.ID) {
 				hold("commit check failed", fmt.Sprintf("commit %s names %s but has no Session trailer for this worker's session (%s). "+
 					"Its files stay reserved. Reply to say how to go on (the worker can fix the commit), or stop the item.", c.short(), it.ID, w.SessionID))
@@ -365,9 +457,13 @@ func (h *Hub) settleCommit(r *Run, it *Item, w *Worker, hold func(outcome, why s
 	// are stray, not the item's: a kit commit the hub made for the worker (an answer
 	// recorded as intent), or one the session's trailer reached by mistake. They don't hold
 	// the item.
+	if why := plainHold(mine); sep && why != "" {
+		hold("commit check failed", why+" Its files stay reserved. Reply to say how to go on (the worker can reword the commit), or stop the item.")
+		return
+	}
 	var named, stray []gitCommit
 	for _, c := range mine {
-		if strings.Contains(c.Message, it.ID) {
+		if sep || strings.Contains(c.Message, it.ID) {
 			named = append(named, c)
 		} else {
 			stray = append(stray, c)
@@ -739,14 +835,27 @@ func (h *Hub) commitTaskPacket(p *Project, t *Item, w *Worker) string {
 	b.WriteString("\n")
 	b.WriteString("4. Other workers share this checkout. Never use `git commit -a`, `git add -A`, `git add .` or `git stash`; stage only the paths or hunks you commit. " +
 		"Check `git diff --cached --name-only` first: if something is already staged that you aren't committing, leave it staged and commit with `git commit --only -- PATH...`.\n")
-	fmt.Fprintf(&b, "5. Make one commit. Its message lists every work item whose changes it holds (by ID and title; every waiting item above goes in) "+
-		"and every session that contributed to the changes in it: the items' worker sessions (%s) and every other session the transcripts show made part of them, "+
-		"each with what it did. End it with the trailer `Session: %s` (your own session: `git commit -F FILE --trailer \"Session: %s\"`).\n",
-		orNone(strings.Join(sessions, ", ")), w.SessionID, w.SessionID)
+	sep := separateKit(p.Path)
+	if sep {
+		b.WriteString("5. Make one commit, in the code repository (this folder's own; `intent-kit/` is a separate repository, so commit nothing there). " +
+			"Its message describes the changes in plain words, as for any other contributor to this code: no work item, intent, requirement or decision identifiers " +
+			"(W-, I-, R-, D- and the like), no session identifiers and no `Session:` line or other trailer. The hub keeps which items and sessions it holds.\n")
+	} else {
+		fmt.Fprintf(&b, "5. Make one commit. Its message lists every work item whose changes it holds (by ID and title; every waiting item above goes in) "+
+			"and every session that contributed to the changes in it: the items' worker sessions (%s) and every other session the transcripts show made part of them, "+
+			"each with what it did. End it with the trailer `Session: %s` (your own session: `git commit -F FILE --trailer \"Session: %s\"`).\n",
+			orNone(strings.Join(sessions, ", ")), w.SessionID, w.SessionID)
+	}
 	b.WriteString("6. Don't push, amend or switch branches. Don't change any file's content: this task only commits.\n")
-	b.WriteString("7. Report with `imgr report --status done`, giving the commit's hash and what you left out and why. " +
-		"If there turns out to be nothing to commit, make no commit and say so. If it can't be done, report `blocked` or `failed` saying why. " +
-		"The hub checks the commit's message names every waiting item and its sessions, and that it holds nothing work items still going have reserved, then marks the items committed.\n\n")
+	if sep {
+		b.WriteString("7. Report with `imgr report --status done`, giving the commit's hash (the hub finds the commit by it) and what you left out and why. " +
+			"If there turns out to be nothing to commit, make no commit and say so. If it can't be done, report `blocked` or `failed` saying why. " +
+			"The hub checks the commit's message is plain and that it holds nothing work items still going have reserved, then marks the items committed.\n\n")
+	} else {
+		b.WriteString("7. Report with `imgr report --status done`, giving the commit's hash and what you left out and why. " +
+			"If there turns out to be nothing to commit, make no commit and say so. If it can't be done, report `blocked` or `failed` saying why. " +
+			"The hub checks the commit's message names every waiting item and its sessions, and that it holds nothing work items still going have reserved, then marks the items committed.\n\n")
+	}
 	b.WriteString("Run each hub command as its own shell call: not chained, not piped. Write long text to a file outside the project's tracked files.\n")
 	b.WriteString("\n## Hub tools\n\nThe hub's command-line client is `imgr`; it is on the PATH. Report with `imgr report --status done|blocked|failed [--file PATH] [SUMMARY]`.\n")
 	b.WriteString("</" + packetTag + ">")
@@ -763,9 +872,20 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 	}
 	var c *gitCommit
 	var its []gitCommit
+	sep := separateKit(p.Path)
+	if sep {
+		// Beside a separate kit the commit carries no Session line: it is the one the report gives.
+		reported := reportedCommits(all, t.Report)
+		if len(reported) == 0 && len(all) > 0 {
+			hold("commit check failed", noHashHold(all, "the task began",
+				"The items stay not committed. Reply to say how to go on (the task can report its commit's hash), or stop the task."))
+			return
+		}
+		all = reported
+	}
 	for i := range all {
 		// A kit entry the hub made for the task (the owner's reply to it, held) isn't its commit.
-		if hasSession(all[i], w.SessionID) && !isKitEntry(all[i]) {
+		if (sep || hasSession(all[i], w.SessionID)) && !isKitEntry(all[i]) {
 			if c == nil {
 				c = &all[i]
 			}
@@ -790,6 +910,11 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 		h.st.log(t.ID, r.ID+" done; "+t.CommitNote)
 		return
 	}
+	if c == nil && sep {
+		hold("not committed", "the commit task reported done but made no commit. "+
+			"Reply to tell it how to go on, or stop it and start another.")
+		return
+	}
 	if c == nil {
 		hold("not committed", "the commit task reported done but no commit with its Session trailer ("+w.SessionID+") was made. "+
 			"Reply to tell it how to go on, or stop it and start another.")
@@ -797,6 +922,9 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 	}
 	var missing []string
 	for _, id := range t.CommitFor {
+		if sep {
+			break // the message names no items or sessions: the hub keeps them (R-P0TK)
+		}
 		if !strings.Contains(c.Message, id) {
 			missing = append(missing, id)
 		}
@@ -811,6 +939,9 @@ func (h *Hub) settleCommitTask(r *Run, t *Item, w *Worker, hold func(outcome, wh
 	var problems []string
 	if len(missing) > 0 {
 		problems = append(problems, fmt.Sprintf("commit %s's message doesn't list %s", c.short(), strings.Join(missing, ", ")))
+	}
+	if why := plainHold(its); sep && why != "" {
+		problems = append(problems, strings.TrimSuffix(why, "."))
 	}
 	if cl := h.clashes(p.Path, *c, h.othersReserved(t)); len(cl) > 0 {
 		problems = append(problems, fmt.Sprintf("commit %s holds files other work items have reserved: %s", c.short(), strings.Join(cl, ", ")))

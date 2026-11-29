@@ -350,8 +350,10 @@ def kinds(cfg=None) -> dict:
     return {name: (kp(folder), *rest) for name, (folder, *rest) in k.items()}
 
 
-# current-view documents (a separate kit's repository doesn't hold CLAUDE.md: the project's does)
-DOCS = [kp("intent/vision.md"), kp("plan"), CONFIG_NAME, *([] if SEPARATE else ["CLAUDE.md"]), kp("METHOD-RULES.md")]
+# current-view documents (a separate kit's repository doesn't hold CLAUDE.md: the project's does,
+# and the kit's own project rules are in PROJECT-RULES.md instead)
+DOCS = [kp("intent/vision.md"), kp("plan"), CONFIG_NAME, *([kp("PROJECT-RULES.md")] if SEPARATE else ["CLAUDE.md"]),
+        kp("METHOD-RULES.md")]
 
 
 # --- identifiers ------------------------------------------------------------------------

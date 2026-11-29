@@ -47,15 +47,24 @@ func fileSum(path string) string {
 // entry waiting with no sum (written before the hub kept sums) is taken as capture wrote it.
 // A project that isn't a git work tree has nothing to check.
 func intentLogProblems(root string, waiting []string, sums map[string]string) ([]string, error) {
-	if !isGitRepo(root) {
+	repo, logDir := root, intentLogDir
+	if separateKit(root) {
+		// The log is in the kit's own repository, which the code repository ignores (R-VBWY):
+		// asked there, status names its paths from the kit folder.
+		repo, logDir = filepath.Join(root, "intent-kit"), strings.TrimPrefix(intentLogDir, "intent-kit/")
+	}
+	if !isGitRepo(repo) {
 		return nil, nil
 	}
-	out, err := git(root, "status", "--porcelain", "-z", "-uall", "--", intentLogDir)
+	out, err := git(repo, "status", "--porcelain", "-z", "-uall", "--", logDir)
 	if err != nil {
 		return nil, err
 	}
-	prefix := repoPrefix(root)
+	prefix := repoPrefix(repo)
 	rel := func(p string) string { return strings.TrimPrefix(p, prefix) } // status names paths from the top folder
+	if repo != root {
+		rel = func(p string) string { return "intent-kit/" + p } // as the project folder, and Steward.Waiting, name them
+	}
 	fromCapture := map[string]bool{}
 	for _, w := range waiting {
 		fromCapture[filepath.ToSlash(w)] = true
