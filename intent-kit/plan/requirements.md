@@ -161,8 +161,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   otherwise ended). Archived items are hidden from the work item lists unless a checkbox
   to show them is ticked. Archiving changes nothing else about the item. The archive
   control fits the list without making its rows taller. (I-XCM4, I-2JJ7)
-  *Status: partly built: archiving works, but the Archive and Unarchive buttons are full
-  size and make their rows taller than the others.*
+  *Status: built: the Archive and Unarchive buttons are small and centred in their cell,
+  no taller than a line of text (internal/hub/ui/layout.html, button.small and
+  td.row-action).*
 - **R-X38C** (target) When the hub has only one project, the table of work items shows no
   project column; with two or more projects it shows it. (I-PRM8)
   *Status: built (audit AU-1).*
