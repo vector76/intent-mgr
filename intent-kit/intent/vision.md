@@ -123,10 +123,19 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   project, so the kit no longer needs Python. The record's format stays as it is. The
   standalone intent-kit, usable without Intent Manager, may diverge and become
   incompatible; no parity is kept, since it is a halfway step toward what Intent Manager
-  embodies and may become obsolete. A kit project then needs Intent Manager installed
-  even for plain Claude Code sessions, whose hooks call it. This comes after the three
-  separate-kit steps are done; the work isn't planned until then, since those steps may
-  change it. (I-GWQ9)
+  embodies and may become obsolete. Sessions are recorded and intent kept only where
+  `imgr` is installed; `imgr` is the preferred way to work, not a requirement. Without
+  it, an integrated kit's CLAUDE.md still points at the kit, but the chain is partly
+  missing, and that must cause the agent no problems: the rules have it check for `imgr`
+  and, finding none, attempt no transactions on the record, the hooks (session and
+  commit) quietly do nothing, and the person is told that `imgr` is the preferred way
+  to work. Reading the kit stays allowed and is a benefit, with low expectations, as
+  with a separate kit, where nothing points to it but an agent may find it and judge it
+  informative. This comes after the three separate-kit steps are done; the work isn't
+  planned until then, since those steps may change it. (I-GWQ9, I-AXBX)
+- Onboarding a new project, integrated or separate kit, may use the kit's markdown files
+  embedded in the `imgr` executable, so setup needs no external source or download. This
+  is onboarding work, apart from the layout and the move from Python. (I-AXBX)
 - Work items live on a server, not as data in the project's git repository, because git
   isn't built to coordinate that way, especially across machines. (I-4NF9)
 
