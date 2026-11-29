@@ -269,6 +269,16 @@ what workers send up, built without stopping for the owner's questions.
   button disabled, with the reason beside it, until none are. (I-Y0ZD)
   *Status: partly built but not yet committed: the per-project setting and the "Commit them together" button exist, but the button shows only while done items are waiting to be committed, so there's no way to commit by hand otherwise, and it can be pressed while runs are working.*
 
+## Keeping the layers in sync
+
+- **R-H0WT** (target) Each work item gets an audit after its review turn and before its
+  commit, scoped to what the item touched: its changed files, the requirements it cites,
+  and the vision and intent those rest on. It checks the layers against each other, not
+  the code for mistakes. Findings within the item, such as a misread objective, go back
+  to the item to be fixed before the commit; findings whose implications are for the
+  project go to the steward as follow-ups. (I-7GCR, I-V6FZ, I-W4BT)
+  *Status: not yet implemented.*
+
 ## Quota pace
 
 - **R-S53C** (expectation) An optional setting makes the hub hold back new runs while the

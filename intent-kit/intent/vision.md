@@ -67,6 +67,13 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
     lands; in full, in the background, when there is spare capacity; and in full before a
     push, as a recommendation and not a hard gate, because a full audit is intensive and
     a push may be a minor change. (I-V6FZ)
+  - The audit of a work item is somewhat like the item's review, with a different scope:
+    the intent, requirements and the rest related to the item, not everything. It runs
+    after the review and before the item's commit, so there is a chance to fix within the
+    item what it finds there, such as a misreading of the objective. Findings whose
+    implications are for the project rather than the item, such as another piece of
+    intent or a requirement that no longer makes sense, become follow-ups the steward
+    organizes. (I-7GCR)
 - While work is under way the layers are out of step. Before a push everything should
   settle, and the layers should be mutually consistent, so that what is pushed moves them
   forward in lockstep. This is the discipline of an outside submission applied to the
