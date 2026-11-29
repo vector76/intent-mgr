@@ -137,6 +137,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   with the Python kit are converted by an `imgr` command that swaps the tools and hooks
   for `imgr`; their record stays as it is. It builds on both kit layouts, integrated
   and separate. (I-GWQ9, I-AXBX, I-ANDC)
+  The reimplementation stands on its own: its tests hold it to conditions of its own, not to
+  matching the old Python or a frozen copy of its output. The parity kept is in coverage:
+  the new tests hold `imgr` to at least everything the parity tests held it to, and then
+  the old code and old tests go. This project's own kit keeps nothing of the Python kit.
+  (I-3CW2, I-HXWN)
 - Onboarding a new project, integrated or separate kit, may use the kit's markdown files
   embedded in the `imgr` executable, so setup needs no external source or download. This
   is onboarding work, apart from the layout and the move from Python. (I-AXBX)
