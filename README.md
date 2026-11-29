@@ -20,6 +20,12 @@ One binary, `imgr`, is both the hub and its command-line client.
   intent entry in the project's intent-kit, then the same session is resumed with it.
 - **Refusals, a run without a report, a blocked report or a run outside auto mode** hold
   the item for you. The hub never retries on its own; you reply or stop the item.
+- **Each run has a Windows Job Object of its own**, nested in the hub's, holding everything
+  it starts. When a run ends (done, held, failed or stopped), the hub ends whatever is still
+  in that run's job (a server or app a worker started to check its work) and names it in the
+  run's log; nothing outside the run is touched. Workers are told so: they leave cleanup to
+  the hub, stop something earlier only by its process ID, and never kill processes by name.
+  When the hub ends, however it ends, every run ends with it.
 
 ## Milestone 2
 

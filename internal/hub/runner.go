@@ -36,14 +36,20 @@ type proc struct {
 	timeout    atomic.Bool
 	mode       string // the permission mode the run must report: auto, or dontAsk for an audit (audit.go)
 	notAuto    string // the permission mode the run reported, when it wasn't the one it must
+	// job holds the run's process and everything it starts (job_windows.go, job_other.go);
+	// when the run ends the hub ends what is still in it (R-8KPS).
+	job *procJob
 }
 
+// kill ends the run: everything in its job, the run's own process with it.
 func (p *proc) kill() {
 	p.once.Do(func() {
 		if p.cmd.Process == nil {
 			return
 		}
-		if runtime.GOOS == "windows" {
+		if p.job != nil {
+			p.job.end()
+		} else if runtime.GOOS == "windows" {
 			_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(p.cmd.Process.Pid)).Run()
 		}
 		_ = p.cmd.Process.Kill()
@@ -245,16 +251,18 @@ func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, en
 		logf.Close()
 		return nil, err
 	}
+	var pj *procJob
 	if h.job != nil {
-		// A run that can't be put in the job isn't let run: it could outlive the hub.
-		if err := h.job.adopt(cmd.Process); err != nil {
+		// A run that can't be put in its jobs isn't let run: it could outlive the hub, or
+		// leave behind what it starts.
+		if pj, err = h.job.adopt(cmd.Process); err != nil {
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
 			logf.Close()
 			return nil, err
 		}
 	}
-	pr := &proc{cmd: cmd, item: item, mode: mode}
+	pr := &proc{cmd: cmd, item: item, mode: mode, job: pj}
 	h.procs[run.ID] = pr
 	h.st.Runs = append(h.st.Runs, run)
 	h.wg.Add(1)
@@ -315,6 +323,14 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		sent["images"] = n // the log says how many; the images themselves stay in chat-images
 	}
 	writeLog(sent)
+	if pr.job != nil {
+		if ch := pr.job.exited(); ch != nil {
+			// The run ends when its own process does: what it started is ended then, not
+			// when the hub has finished reading the run's output, which a leftover could
+			// hold open.
+			go func() { <-ch; pr.job.end() }()
+		}
+	}
 	first, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
 	if _, err := stdin.Write(append(first, '\n')); err != nil {
 		writeLog(map[string]any{"_hub": "error", "text": "writing the first turn: " + err.Error()})
@@ -406,6 +422,14 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 		werr = <-done
 	}
 	timer.Stop()
+	var leftovers []string
+	if pr.job != nil {
+		leftovers = pr.job.end()
+	}
+	if len(leftovers) > 0 {
+		writeLog(map[string]any{"_hub": "ended", "processes": leftovers,
+			"text": "When the run ended, the hub ended what it had started that was still running: " + strings.Join(leftovers, ", ")})
+	}
 	if result != nil {
 		for _, d := range anyList(result["permission_denials"]) {
 			m, _ := d.(map[string]any)
@@ -449,6 +473,9 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 	if result != nil {
 		r.Result, _ = result["result"].(string)
 		r.CostUSD, _ = result["total_cost_usd"].(float64)
+	}
+	if len(leftovers) > 0 {
+		h.st.log(r.Item, fmt.Sprintf("%s: ended %d process(es) the run left running: %s", r.ID, len(leftovers), strings.Join(leftovers, ", ")))
 	}
 	finish(r, pr, result != nil, errTail)
 	h.changed()

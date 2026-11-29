@@ -191,6 +191,9 @@ def main():
         print("E2E PASSED" if ok else "E2E FAILED")
         return 0 if ok else 1
     finally:
+        # Stop the hub this script started, by its own process; never kill imgr by name, which
+        # would end the owner's hub too. The hub's runs end with it (W-VGT9), and each run's
+        # leftovers were ended when that run ended (R-8KPS).
         hub.terminate()
         try:
             hub.wait(20)

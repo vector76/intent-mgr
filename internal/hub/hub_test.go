@@ -22,6 +22,10 @@ import (
 // The test binary doubles as a stand-in for `claude -p`: when FAKECLAUDE_MODE is set it
 // speaks just enough stream-json, and talks to the hub through the real client code.
 func TestMain(m *testing.M) {
+	if os.Getenv("IMGR_LEFTOVER") != "" { // a program a run starts and leaves running (leftover_test.go)
+		time.Sleep(2 * time.Minute)
+		os.Exit(0)
+	}
 	if mode := os.Getenv("FAKECLAUDE_MODE"); mode != "" {
 		os.Exit(fakeClaude(mode))
 	}
@@ -119,6 +123,9 @@ func fakeClaude(mode string) int {
 		default:
 			say(client("report", "--status", "done", "Reviewed: nothing to fix."))
 		}
+	// a run that starts a program and leaves it running (leftover_test.go)
+	case mode == "leftover":
+		denials = fakeLeftover(msg.Message.Content, resume, say)
 	// audit modes (audit_test.go): the worker's side
 	case strings.HasPrefix(mode, "audit") && !resume:
 		say(client("expect", "export.go"))

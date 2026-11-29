@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -19,6 +20,13 @@ import (
 //
 // A run is started suspended and resumed only once it is in the job, so it can't start
 // anything outside the job first.
+//
+// Each run also has a job of its own, nested inside the hub's (R-8KPS, W-C4D4), so
+// everything the run starts, however deep, is in that run's job and no other run's. When
+// the run's own process ends (or the hub ends the run), the hub lists what is still in the
+// run's job, ends it all and names it in the run's log. Nothing outside the run's job is
+// touched: the owner's programs, the hub, the steward and other runs are in other jobs or
+// none.
 
 var (
 	kernel32                     = syscall.NewLazyDLL("kernel32.dll")
@@ -29,9 +37,12 @@ var (
 	procThread32Next             = kernel32.NewProc("Thread32Next")
 	procOpenThread               = kernel32.NewProc("OpenThread")
 	procResumeThread             = kernel32.NewProc("ResumeThread")
+	procQueryInformationJob      = kernel32.NewProc("QueryInformationJobObject")
+	procTerminateJobObject       = kernel32.NewProc("TerminateJobObject")
 )
 
 const (
+	jobObjectBasicProcessIDList       = 3
 	jobObjectExtendedLimitInformation = 9
 	jobObjectLimitKillOnJobClose      = 0x2000
 	createSuspended                   = 0x00000004
@@ -39,6 +50,7 @@ const (
 	processTerminate                  = 0x0001
 	th32csSnapThread                  = 0x00000004
 	threadSuspendResume               = 0x0002
+	th32csSnapProcess                 = 0x00000002
 )
 
 type jobBasicLimitInformation struct {
@@ -85,9 +97,18 @@ type runJob struct {
 // newRunJob creates the hub's job. Its handle isn't inheritable, so no run can hold the
 // job open after the hub has gone.
 func newRunJob() (*runJob, error) {
+	h, err := newKillOnCloseJob()
+	if err != nil {
+		return nil, fmt.Errorf("creating the job object for runs: %v", err)
+	}
+	return &runJob{h: h}, nil
+}
+
+// newKillOnCloseJob creates a job that ends every process in it when its last handle closes.
+func newKillOnCloseJob() (syscall.Handle, error) {
 	r, _, err := procCreateJobObjectW.Call(0, 0)
 	if r == 0 {
-		return nil, fmt.Errorf("creating the job object for runs: %v", err)
+		return 0, err
 	}
 	h := syscall.Handle(r)
 	var info jobExtendedLimitInformation
@@ -96,9 +117,9 @@ func newRunJob() (*runJob, error) {
 		uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info))
 	if r == 0 {
 		syscall.CloseHandle(h)
-		return nil, fmt.Errorf("setting the job object for runs to end them with the hub: %v", err)
+		return 0, fmt.Errorf("setting it to end its processes when closed: %v", err)
 	}
-	return &runJob{h: h}, nil
+	return h, nil
 }
 
 // prepare makes cmd start suspended, so adopt can put it in the job before it runs.
@@ -109,18 +130,112 @@ func (j *runJob) prepare(cmd *exec.Cmd) {
 	cmd.SysProcAttr.CreationFlags |= createSuspended
 }
 
-// adopt puts a process started with prepare in the job, then lets it run. On an error the
-// process is still suspended; the caller kills it.
-func (j *runJob) adopt(p *os.Process) error {
-	ph, err := syscall.OpenProcess(processSetQuota|processTerminate, false, uint32(p.Pid))
+// adopt puts a process started with prepare in the hub's job and in a job of its own nested
+// inside it, then lets it run. On an error the process is still suspended; the caller kills it.
+func (j *runJob) adopt(p *os.Process) (*procJob, error) {
+	ph, err := syscall.OpenProcess(processSetQuota|processTerminate|syscall.SYNCHRONIZE, false, uint32(p.Pid))
 	if err != nil {
-		return fmt.Errorf("opening the run's process: %v", err)
+		return nil, fmt.Errorf("opening the run's process: %v", err)
 	}
-	defer syscall.CloseHandle(ph)
 	if r, _, err := procAssignProcessToJobObject.Call(uintptr(j.h), uintptr(ph)); r == 0 {
-		return fmt.Errorf("putting the run in the hub's job object: %v", err)
+		syscall.CloseHandle(ph)
+		return nil, fmt.Errorf("putting the run in the hub's job object: %v", err)
 	}
-	return resumeProcess(uint32(p.Pid))
+	// The run's own job: assigning a process that is already in the hub's job nests it
+	// there, so the hub's job still ends it with the hub.
+	rh, err := newKillOnCloseJob()
+	if err != nil {
+		syscall.CloseHandle(ph)
+		return nil, fmt.Errorf("creating the run's job object: %v", err)
+	}
+	if r, _, err := procAssignProcessToJobObject.Call(uintptr(rh), uintptr(ph)); r == 0 {
+		syscall.CloseHandle(rh)
+		syscall.CloseHandle(ph)
+		return nil, fmt.Errorf("putting the run in its own job object: %v", err)
+	}
+	pj := &procJob{h: rh, main: uint32(p.Pid), exit: make(chan struct{})}
+	if err := resumeProcess(uint32(p.Pid)); err != nil {
+		syscall.CloseHandle(ph)
+		pj.end()
+		return nil, err
+	}
+	go func() { // the run's own process ending is the run ending
+		syscall.WaitForSingleObject(ph, syscall.INFINITE)
+		syscall.CloseHandle(ph)
+		close(pj.exit)
+	}()
+	return pj, nil
+}
+
+// procJob is one run's own job: the run's process and everything it starts.
+type procJob struct {
+	h     syscall.Handle
+	main  uint32        // the run's own process
+	exit  chan struct{} // closed when the run's own process has ended
+	once  sync.Once
+	ended []string
+}
+
+// exited is closed when the run's own process has ended.
+func (pj *procJob) exited() <-chan struct{} { return pj.exit }
+
+// end ends every process still in the run's job and returns the ones other than the run's
+// own process, named for the run's log. Only the first call does anything; later calls
+// return what it ended.
+func (pj *procJob) end() []string {
+	pj.once.Do(func() {
+		names := processNames()
+		for _, pid := range pj.pids() {
+			if pid != pj.main {
+				pj.ended = append(pj.ended, describeProcess(names, pid))
+			}
+		}
+		procTerminateJobObject.Call(uintptr(pj.h), 1)
+		syscall.CloseHandle(pj.h) // the job ends anything that slipped in after the list, as it closes
+		pj.h = 0
+	})
+	return pj.ended
+}
+
+// pids lists the processes in the run's job.
+func (pj *procJob) pids() []uint32 {
+	var list struct {
+		Assigned, InList uint32
+		IDs              [4096]uintptr
+	}
+	r, _, _ := procQueryInformationJob.Call(uintptr(pj.h), jobObjectBasicProcessIDList,
+		uintptr(unsafe.Pointer(&list)), unsafe.Sizeof(list), 0)
+	if r == 0 {
+		return nil
+	}
+	out := make([]uint32, 0, list.InList)
+	for _, id := range list.IDs[:list.InList] {
+		out = append(out, uint32(id))
+	}
+	return out
+}
+
+// processNames maps process IDs to their program names, from a snapshot of all processes.
+func processNames() map[uint32]string {
+	names := map[uint32]string{}
+	snap, err := syscall.CreateToolhelp32Snapshot(th32csSnapProcess, 0)
+	if err != nil {
+		return names
+	}
+	defer syscall.CloseHandle(snap)
+	var pe syscall.ProcessEntry32
+	pe.Size = uint32(unsafe.Sizeof(pe))
+	for err = syscall.Process32First(snap, &pe); err == nil; err = syscall.Process32Next(snap, &pe) {
+		names[pe.ProcessID] = syscall.UTF16ToString(pe.ExeFile[:])
+	}
+	return names
+}
+
+func describeProcess(names map[uint32]string, pid uint32) string {
+	if n := names[pid]; n != "" {
+		return fmt.Sprintf("%s (PID %d)", n, pid)
+	}
+	return fmt.Sprintf("PID %d", pid)
 }
 
 // resumeProcess resumes the threads of a process started suspended (it has one).
