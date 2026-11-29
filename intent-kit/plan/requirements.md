@@ -302,9 +302,10 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built (audit AU-1).*
 - **R-HGS2** (target) Inbox & work is the main dashboard of what is running: every run the
   hub starts shows there, a global audit included, with its state and a link to its run.
-  The steward's turns are the only exception. (I-9JXD)
-  *Status: not yet implemented: a global audit shows only on Projects & settings and in
-  the robot icon's count.*
+  The steward's turns are the only exception. An item's own audit shows on its item's
+  row, reached through the item's page. An ended global audit is archived and deleted
+  after the retention period like an ended work item (R-QQZ1, R-25QW). (I-9JXD)
+  *Status: built by W-945B, not yet committed.*
 
 ## Quota pace
 
@@ -324,5 +325,5 @@ what workers send up, built without stopping for the owner's questions.
   side. The pace shown is the allowed pace of the green zone, once the dashboard reports
   it; until then, the expected pace it reports. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
   I-7EDS, I-YF83, I-HZW0, I-8P4A, I-G4X0, I-N2VA)
-  *Status: partly built: the hover text is one run-on sentence (W-NTSD under way); the
-  dashboard doesn't report the allowed pace yet.*
+  *Status: partly built: the hover text is in lines (W-NTSD); the dashboard doesn't
+  report the allowed pace yet.*
