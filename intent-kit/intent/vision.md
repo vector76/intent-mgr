@@ -443,6 +443,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   the green zone represents, not the linear expected pace (I-N2VA), and the hub uses the
   allowed pace the dashboard now reports for each window. (I-3MAM) The tooltip shows the
   fable_weekly window too, beside session and weekly. (I-NEAS)
+  The icon's background warns before throttling: green while there's room, yellow when
+  the quota is nearly depleted, red while throttled; the icon itself is unchanged by the
+  warning. Nearly depleted means a weekly window (weekly or fable_weekly) is within 2
+  percentage points of its allowed pace, or the 5-hour session window within 8. The
+  tooltip stays as it is. (I-MZGP)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 

@@ -416,13 +416,19 @@ what workers send up, built without stopping for the owner's questions.
   🔋 while not, and hovering over either shows the quota and pace information the
   dashboard gives, broken into lines so each window's used share and its pace sit side by
   side, for every window the dashboard reports (session, weekly and fable_weekly). The pace shown beside each window's used share is the green zone's allowed pace
-  (`allowed_pace` in the dashboard's report), not the linear expected pace. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
-  I-7EDS, I-YF83, I-HZW0, I-8P4A, I-G4X0, I-N2VA, I-3MAM, I-NEAS)
+  (`allowed_pace` in the dashboard's report), not the linear expected pace. With the setting off, neither icon shows. The icon's
+  background is green while not throttled, yellow while not throttled but nearly
+  depleted, and red while throttled. Nearly depleted means, for any window the dashboard
+  reports, its allowed pace minus its used share is at most 2 percentage points for
+  weekly or fable_weekly, or at most 8 for session. The icon and the hover text don't
+  change with the warning. (I-FH1N, I-4NF9, I-BR2R, I-7EDS, I-YF83, I-HZW0, I-8P4A,
+  I-G4X0, I-N2VA, I-3MAM, I-NEAS, I-MZGP)
   *Status: built by W-XVV5 and W-CTMX (audits AU-6, AU-8). The hover shows each window the
   dashboard reports (session, weekly and fable_weekly, the last left out when the dashboard
   omits it) with its used share beside its allowed pace, falling back to the expected pace
   (labelled so) for a dashboard that doesn't report one, and while throttled the
-  dashboard's time to slack release.*
+  dashboard's time to slack release. The yellow warning and the red background while
+  throttled are not built.*
 
 ## A kit kept apart from the upstream
 
