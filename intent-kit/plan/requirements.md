@@ -216,7 +216,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   when it proposes an item (and change them while it is proposed), and the owner sees them
   before approving. A prerequisite on the item itself, on an unknown identifier or one of
   another project, or one that would make a loop, is refused. (I-DSX3, I-XEWB)
-  *Status: not built.*
+  *Status: built by W-Q88S (audit AU-19).*
 - **R-CETB** (target) An approved item with a prerequisite whose work isn't committed yet
   doesn't start; it is waiting to start, the same state as an item waiting on
   overlapping files, and says which prerequisites it waits for and how each stands. It
@@ -225,7 +225,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   waiting, naming it, so the owner can remove the prerequisite or stop the item. An
   item's page shows its prerequisites and the items that wait on it, and a worker's brief
   lists the prerequisites its item came after. (I-DSX3, I-XEWB, I-FHHV)
-  *Status: not built.*
+  *Status: built by W-Q88S (audit AU-19).*
 - **R-ZYGD** (target) The inbox on Inbox & work is split into collapsible sections, in
   this order: Questions, Held items, Proposals to approve, Decided for you, Blocked or
   waiting, Waiting to be committed. Decided for you, the decisions made on the owner's
