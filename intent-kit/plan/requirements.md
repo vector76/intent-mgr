@@ -178,7 +178,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   settings. The halves start about evenly split, scroll independently, and the owner can
   drag the divider between them to change the split. When the window is too narrow for
   both, tabs switch between the steward and the others. (I-G0WG, I-KYDV)
-  *Status: partly built (audit AU-1): the split view is built, but there is no divider to drag, and a narrow window stacks the halves instead of switching between them with tabs.*
+  *Status: built by W-8EW3 (audit AU-4), not yet committed; the chosen split is remembered
+  per browser.*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
