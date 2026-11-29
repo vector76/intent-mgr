@@ -548,7 +548,7 @@ what workers send up, built without stopping for the owner's questions.
   tools in its folder, no Python kit's version key in its config, and nothing in the
   project (code, tests, docs, ignore files) that depends on them or names them as current.
   Past entries (intent, experiments, research) stay as they are. (I-3CW2, I-ANDC)
-  *Status: not built.*
+  *Status: built by W-FK1V (audit AU-32). Its kit tests are golden files until W-G4PZ replaces them (R-CB47).*
 - **R-CB47** (target) The kit's tests in `imgr` check its behaviour directly, against what
   the requirements ask, not by comparing with the Python tools or with frozen snapshots of
   output. Their coverage is at least what the parity tests gave: every scenario and
