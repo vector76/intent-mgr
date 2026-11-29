@@ -207,8 +207,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   halves start about evenly split, scroll independently, and the owner can
   drag the divider between them to change the split. When the window is too narrow for
   both, tabs switch between the steward and the others. (I-G0WG, I-KYDV, I-N4R2)
-  *Status: built by W-8EW3 (audit AU-4), with Decided for you still a tab of its own;
-  the chosen split is remembered per browser.*
+  *Status: built by W-8EW3 and W-MG0P (audits AU-4, AU-18); the chosen split is
+  remembered per browser.*
 - **R-HFT2** (target) A work item can have any number of prerequisites, other work items
   of the same project named by their identifiers. The owner adds and removes them in the
   UI on a proposed item and on any item that hasn't started yet, a waiting one included;
@@ -233,7 +233,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   items in it, collapsed or not. A section with no items isn't drawn. Each starts open;
   what the owner collapses is remembered per browser, and a collapsed section stays
   collapsed when new items arrive in it. (I-N4R2, I-MDVN)
-  *Status: not built.*
+  *Status: built by W-MG0P (audit AU-18).*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
   permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
   *Status: built.*
@@ -324,7 +324,9 @@ what workers send up, built without stopping for the owner's questions.
   isn't yet tuned against recorded sessions.*
 - **R-ANHM** (hard) While the guard is on, it fails closed: a command it can't analyze, or
   an error of its own, blocks the command. (I-DYV8, I-5DAC; on only by choice, I-6PKP)
-  *Status: partly built: no run starts without the guard, but what Claude Code does when the hook times out or can't start isn't verified.*
+  *Status: partly built: while the guard is on, no run starts without it (guardhook.go); while
+  it is off, the default, runs start without it, as intended. What Claude Code does when
+  the hook times out or can't start isn't verified.*
 - **R-5YFH** (target) A switch on the UI's settings page turns the command guard on or off
   for the whole hub, every project and every running agent, taking effect at once where
   possible. (I-GEAK) The guard is off unless the owner has turned it on; a hub that was
@@ -332,7 +334,7 @@ what workers send up, built without stopping for the owner's questions.
   padlock icon at the upper right, next to the robot (R-N8PX): locked 🔒 on a green
   background when the guard is on (I-R2F1), unlocked 🔓, plain and muted with no red, in
   both the light and dark themes when it is off, the normal state. (I-6PKP, I-DDS6)
-  *Status: partly built: the switch and padlock are built (audit AU-1); the guard is still on by default and shown on dark red when off.*
+  *Status: built by W-55B7 (audit AU-16), on the switch and padlock from audit AU-1.*
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
