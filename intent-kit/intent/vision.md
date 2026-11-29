@@ -198,7 +198,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   item never starts on code that hasn't landed. Prerequisites can be added to any item
   that hasn't started yet, a waiting one included. An item waiting on a prerequisite that
   has failed, been stopped or been dropped shows in the inbox, since it would otherwise
-  wait forever. A prerequisite on the item itself, or one that makes a loop, is refused.
+  wait forever. A prerequisite on the item itself, on an unknown identifier or an item of another
+  project, or one that makes a loop, is refused.
   The steward can set prerequisites when it proposes an item, for the owner to see before
   approving. An item's page shows what it waits for and which items wait on it, and a
   worker's brief lists the prerequisites its item came after. (I-XEWB)
