@@ -190,7 +190,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   not only for testing the hub. (I-1R6D) An audit is part of its work item, so what it
   leaves running is ended the same way, as a backstop for an agent's mistake. (I-BKP3)
   The steward is different: it can start
-  long-running servers that outlive its turn. (I-3RRX)
+  long-running servers that outlive its turn (I-3RRX), but not the hub: everything the
+  hub starts ends when the hub stops, so nothing lingers or piles up. (I-0DGK)
 - **File reservations are advisory.** They operate through the cooperation of the agents,
   not through a mechanical mechanism such as a hook. (I-MW5P, I-GH7J)
   A work item waiting for a file another worker holds shows as blocked, not running, so

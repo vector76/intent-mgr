@@ -53,7 +53,9 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   are a process group, which a process can leave with setsid, and runs don't end with the
   hub. It doesn't apply to the steward's turns (R-QD62).*
 - **R-QD62** (target) A server or other long-running process the steward starts during
-  its turn keeps running after the turn ends. (I-3RRX)
+  its turn keeps running after the turn ends. (I-3RRX) It ends when the hub stops: what
+  the hub starts is part of the hub, so nothing lingers or piles up once the hub is off.
+  (I-0DGK)
   *Status: built by W-ZGYF. A steward's turn is in the hub's job but has no job of its
   own, so what it starts keeps running and ends when the hub stops; the steward is told
   so, and to stop such a process by its own PID, never by name. Off Windows its processes
