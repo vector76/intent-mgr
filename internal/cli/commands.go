@@ -345,7 +345,7 @@ var Commands = []Command{
 			"Nothing is recorded as intent or committed, and the steward isn't told; the item's history says you let it continue.\n" +
 			"After a guard block or a refusal, the block still stands. A held item with a question waiting is\n" +
 			"refused: answer the question instead (imgr answer). To say how to go on, use imgr reply."},
-	{Name: "digest", Role: "owner", Summary: "Show the decisions workers made on your behalf, not yet confirmed.",
+	{Name: "digest", Role: "owner", Summary: "Show the decisions workers made on your behalf, not yet confirmed, and the items continued automatically.",
 		Method: "GET", Path: "/v1/digest"},
 	{Name: "confirm", Role: "owner", Summary: "Confirm a decision a worker made on your behalf.",
 		Method: "POST", Path: "/v1/decisions/{id}/confirm", Positional: "DECISION", IDParam: true},

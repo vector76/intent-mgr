@@ -119,6 +119,17 @@ type Item struct {
 	Audit       string `json:",omitempty"`
 	AuditFixDue bool   `json:",omitempty"`
 	AuditFixRun string `json:",omitempty"`
+	// Its one automatic continue for a refusal by Claude's auto mode (R-QVRA, continue.go):
+	// empty until it is used, then which run's refusals it continued, for the item's whole
+	// life, so the next refusal holds it for the owner.
+	AutoContinue *AutoContinue `json:",omitempty"`
+}
+
+// AutoContinue is the automatic continue a work item used (R-QVRA): the run whose refused
+// tool calls it continued past, when, and those calls with the reason auto mode gave.
+type AutoContinue struct {
+	Run, At  string
+	Refusals []Refusal
 }
 
 // isCommitTask says whether the item is a commit task (an older one has only CommitFor).

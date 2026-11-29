@@ -635,6 +635,8 @@ func (h *Hub) ItemText(id string) (string, error) {
 	if it.HoldReason != "" {
 		fmt.Fprintf(&b, "Held because: %s\n", it.HoldReason)
 	}
+	// Every work item has it, a commit task too (R-QVRA).
+	fmt.Fprintf(&b, "Automatic continue: %s\n", autoContinueText(it))
 	b.WriteString(h.waitText(it))
 	b.WriteString(h.prereqItemText(it))
 	b.WriteString(h.filesText(it))
@@ -824,9 +826,31 @@ func (h *Hub) DigestText() string {
 		fmt.Fprintf(&b, "%s by %s on %s (%s), %s:\n%s\n  imgr confirm %s   or   imgr overturn %s TEXT\n\n", d.ID, d.Worker, d.Item, title, d.At, indent(d.Text), d.ID, d.ID)
 	}
 	if b.Len() == 0 {
-		return "No decisions wait to be confirmed."
+		b.WriteString("No decisions wait to be confirmed.\n\n")
+	}
+	// The automatic continues the hub used on the owner's behalf (R-QVRA), for items not
+	// archived. Nothing waits on them, so they are listed apart from the decisions.
+	first := true
+	for _, it := range h.st.Items {
+		if it.AutoContinue == nil || it.ArchivedAt != "" {
+			continue
+		}
+		if first {
+			b.WriteString("Continued automatically after a refusal by auto mode (each item's one automatic continue; nothing was recorded as intent):\n")
+			first = false
+		}
+		fmt.Fprintf(&b, "  %s (%s), %s in %s: %s\n", it.ID, it.Title, it.AutoContinue.At, it.AutoContinue.Run, refusalsText(it.AutoContinue.Refusals))
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// autoContinueText says whether the item's one automatic continue (R-QVRA) is used, and on what.
+func autoContinueText(it *Item) string {
+	a := it.AutoContinue
+	if a == nil {
+		return "unused; the first run held only because auto mode refused a tool call goes on without you"
+	}
+	return fmt.Sprintf("used %s, in %s, past %s; the next refusal holds the item for you", a.At, a.Run, refusalsText(a.Refusals))
 }
 
 func (h *Hub) RunText(id string) (string, error) {

@@ -295,7 +295,7 @@ var Routes = []Route{
 	{"POST", "/v1/questions/{id}/answer", "Answer a question; recorded as intent, then given to the worker.", "owner",
 		[]Field{f("answer", "string", "the owner's words", true)},
 		func(h *Hub, c *call) (string, error) { return h.Answer(c.id, c.str("answer")) }},
-	{"GET", "/v1/digest", "Decisions made on the owner's behalf, not yet confirmed.", "owner", nil,
+	{"GET", "/v1/digest", "Decisions made on the owner's behalf, not yet confirmed, and the automatic continues the hub used after a refusal by auto mode.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.DigestText(), nil }},
 	{"POST", "/v1/decisions/{id}/confirm", "Confirm a provisional decision.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.Confirm(c.id) }},

@@ -659,11 +659,18 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 				also(c) + ". The hub doesn't retry; reply to say how to go on, or stop the item."
 		})
 	case len(r.Refusals) > 0:
+		// Judged before the hold, which clears the waits it looks at.
+		auto := h.autoContinuable(r, it, pr, gotResult, open)
 		f := r.Refusals[0]
 		holdCut("refused", func(c cutter) string {
 			return fmt.Sprintf("%d tool call(s) were refused (%s: %s %s)", len(r.Refusals), f.Kind, f.Tool, c(f.Input, 160, true)) +
 				also(c) + ". The hub doesn't retry; reply to say how to go on, or stop the item."
 		})
+		// The item's one automatic continue (R-QVRA, continue.go): held only because auto mode
+		// refused, and the allowance unused, it goes on as if the owner had clicked Continue.
+		if auto {
+			h.autoContinue(r, it)
+		}
 	case open > 0:
 		r.Outcome, r.Detail = "parked", fmt.Sprintf("%d question(s) wait for the owner", open)
 		it.Status, w.State = StParked, WParked

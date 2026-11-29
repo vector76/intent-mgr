@@ -141,7 +141,8 @@ func TestHubEndsWhatARunLeftRunning(t *testing.T) {
 	slowPID := pidOf("slow")
 
 	for _, c := range []struct{ tag, status string }{
-		{"done", StDone}, {"ask", StParked}, {"refuse", StHeld}, {"fail", StFailed}, {"stop", StStopped},
+		// [refuse] uses the item's one automatic continue (R-QVRA), then carries on to done
+		{"done", StDone}, {"ask", StParked}, {"refuse", StDone}, {"fail", StFailed}, {"stop", StStopped},
 	} {
 		id := add(c.tag)
 		pid := pidOf(c.tag)

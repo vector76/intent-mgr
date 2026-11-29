@@ -108,6 +108,8 @@ func fakeClaude(mode string) int {
 			say("Reviewed and fixed two things.")
 		case "reviewblocked":
 			say(client("report", "--status", "blocked", "The review found a bug I can't fix alone."))
+		case "refuse-review":
+			denials = fakeRefusal(mode, "review", say)
 		case "reviewfailed":
 			say(client("report", "--status", "failed", "The review showed it can't be done as asked."))
 		case "reviewguard":
@@ -155,6 +157,13 @@ func fakeClaude(mode string) int {
 			break
 		}
 		say(client("report", "--status", "done", "Export written as JSON Lines."))
+	// the automatic continue (autocontinue_test.go): a refusal of the kind the mode names
+	case strings.HasPrefix(mode, "refuse-") || mode == "refuseonce":
+		turn := "start"
+		if resume {
+			turn = "resume"
+		}
+		denials = fakeRefusal(mode, turn, say)
 	case mode == "refuse":
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "t1", "name": "Bash", "input": map[string]any{"command": "rm -rf data"}}}}})
 		emit(map[string]any{"type": "system", "subtype": "permission_denied", "tool_use_id": "t1", "decision_reason_type": "classifier", "decision_reason": "deletes data"})
@@ -170,7 +179,7 @@ func fakeClaude(mode string) int {
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "g1", "name": "Bash", "input": map[string]any{"command": "rm -rf /"}}}}})
 		denials = []any{map[string]any{"tool_use_id": "g1", "tool_name": "Bash", "tool_input": map[string]any{"command": "rm -rf /"}}}
 		say(client("report", "--status", "done", "Did it another way."))
-	case mode == "refusedone" && !resume:
+	case mode == "refusedone": // every turn: refused, then done anyway
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "t1", "name": "Bash", "input": map[string]any{"command": "rm -rf data"}}}}})
 		emit(map[string]any{"type": "system", "subtype": "permission_denied", "tool_use_id": "t1", "decision_reason_type": "classifier", "decision_reason": "deletes data"})
 		say(client("report", "--status", "done", "Worked around it."))
@@ -550,11 +559,17 @@ func TestRefusalIsHeldNotRetried(t *testing.T) {
 	}
 	time.Sleep(4 * time.Second) // a scheduler tick or more
 	th.mu.Lock()
-	n := len(th.runsOf(id))
-	r := *th.runsOf(id)[0]
+	runs := th.runsOf(id)
 	th.mu.Unlock()
-	if n != 1 || len(r.Refusals) != 1 {
-		t.Fatalf("%d runs, refusals %+v", n, r.Refusals)
+	// The first refusal used the item's one automatic continue (R-QVRA); the second holds
+	// it, and nothing more runs.
+	if len(runs) != 2 || len(runs[0].Refusals) != 1 || len(runs[1].Refusals) != 1 {
+		t.Fatalf("%d runs", len(runs))
+	}
+	for _, m := range th.resumes() {
+		if l := strings.ToLower(m); strings.Contains(l, "try again") || strings.Contains(l, "retry it") || !strings.Contains(m, "The block stands: don't run") {
+			t.Errorf("the resume repeats or retries the refused call:\n%s", m)
+		}
 	}
 }
 
@@ -1063,7 +1078,8 @@ func TestGuardBlockHoldsTheItem(t *testing.T) {
 	}
 }
 
-// A refusal holds the item even when the worker carried on and reported done (R-SP1X).
+// A refusal holds the item even when the worker carried on and reported done (R-SP1X): the
+// first one uses the item's automatic continue (R-QVRA), the second holds it.
 func TestRefusalThenDoneIsHeld(t *testing.T) {
 	th := newTestHub(t, "refusedone")
 	id := th.addItem(makeProject(t, false))
