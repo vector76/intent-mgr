@@ -321,8 +321,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   owner answers its question goes through too, as if the task were simply continuing:
   tasks aren't stopped mid-work for the quota, and a bit of overrun is expected. (I-YF83)
   So does a worker's resume after the owner replies to its held item. (I-HZW0)
-  If the dashboard isn't running, nothing is throttled. An icon at the upper right,
-  perhaps 🪫, shows when throttling is in effect. (I-BR2R)
+  If the dashboard isn't running, nothing is throttled. An icon at the upper right shows
+  the throttle's state: 🪫 when throttling is in effect, 🔋 when the quota isn't
+  depleted, and hovering over it shows quota and pace information. When the throttle
+  isn't configured, neither icon shows. (I-BR2R, I-8P4A)
 - **Work items can be moderately large** if each is a natural chunk of work, even though
   that may leave fewer independent tasks to run in parallel. (I-NY4J)
 

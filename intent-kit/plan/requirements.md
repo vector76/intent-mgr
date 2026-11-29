@@ -299,9 +299,11 @@ what workers send up, built without stopping for the owner's questions.
   Commits (an item's commit turn and a commit task) are never held back, and neither is
   a worker's resume after the owner answers its question or replies to its held item.
   Runs already going are not stopped, the steward's turns are never held back, and if
-  the dashboard can't be reached nothing is throttled. Every page shows the throttle's
-  state with an icon at the upper right, perhaps 🪫. (I-FH1N, I-4NF9, I-BR2R, I-7EDS,
-  I-YF83, I-HZW0)
-  *Status: partly built: the setting, the icon and holding back new runs work, but the
-  hub throttles whenever a window's linear slack is negative instead of following
-  release_recommended, and it holds back commits and resumes after an answer too.*
+  the dashboard can't be reached nothing is throttled. While the setting is on, every
+  page shows the throttle's state with an icon at the upper right: 🪫 while throttled,
+  🔋 while not, and hovering over either shows the quota and pace information the
+  dashboard gives. With the setting off, neither icon shows. (I-FH1N, I-4NF9, I-BR2R,
+  I-7EDS, I-YF83, I-HZW0, I-8P4A)
+  *Status: partly built: following release_recommended and letting commits and resumes
+  through are built (W-VJ97, W-NDNF, not yet audited); only 🪫 shows, and nothing shows
+  while not throttled.*
