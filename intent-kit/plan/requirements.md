@@ -451,3 +451,33 @@ what workers send up, built without stopping for the owner's questions.
   Claude Code in the project folder: no `CLAUDE.local.md`, no edit to the project's
   `CLAUDE.md`. (I-60Y1)
   *Status: built by W-MTDY (audit AU-20).*
+
+## The kit's tools inside Intent Manager
+
+- **R-PJP0** (target) The kit's tools are `imgr` commands, not Python scripts: entries
+  and IDs, commits of the record's documents, session recording, secret scanning,
+  intent capture from plain sessions, setup checks, rule rendering, landing and syncing.
+  They work locally, with no hub running, in either kit layout; the hub calls the same
+  code directly. Commands the hub controls in its own runs (the steward's capture,
+  decide, commit-docs) still go through the hub. What they write is in the record's
+  current format, the same as the Python tools write on the same input. The standalone
+  Python intent-kit may diverge; no parity with it is kept. (I-GWQ9, I-ANDC)
+  *Status: not built.*
+- **R-BY45** (target) A kit project's hooks (Claude Code's session hooks and the commit
+  hook) and its rules call `imgr`. Where `imgr` isn't installed, nothing breaks: the
+  hooks do nothing quietly, the rules have the agent check for `imgr` and, finding none,
+  attempt no transactions on the record while still free to read it, and the person is
+  told that `imgr` is the preferred way to work and that the record isn't being kept.
+  (I-GWQ9, I-AXBX, I-ANDC)
+  *Status: not built.*
+- **R-NWN9** (target) When a project's kit files were written by a newer `imgr` than the
+  one installed, `imgr` says so and does nothing to the record, instead of half-working.
+  (I-ANDC)
+  *Status: not built.*
+- **R-M8ZR** (target) An `imgr` command converts a project set up with the Python kit:
+  it swaps the tools and hooks for `imgr` and leaves the record as it is. (I-ANDC)
+  *Status: not built.*
+- **R-2C9H** (target) Onboarding a new project, with the kit integrated or separate,
+  uses the kit's files built into the `imgr` executable, so setup needs no external
+  source or download. (I-AXBX)
+  *Status: not built.*
