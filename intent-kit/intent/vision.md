@@ -186,9 +186,13 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   be committed. Each section's header shows how many items it holds, also while
   collapsed, and an empty section isn't drawn at all, since most sections are empty most
   of the time. The owner collapses what they don't want to deal with yet; the browser
-  remembers it, and a collapsed section stays collapsed when new items arrive. Letting a
-  proposal depend on another item, so one that can't be approved yet sits apart, may come
-  later; for now collapsing is enough. (I-N4R2, I-MDVN)
+  remembers it, and a collapsed section stays collapsed when new items arrive. (I-N4R2,
+  I-MDVN)
+  A work item can have prerequisites: other work items, any number of them, entered by
+  their identifiers in the UI. A proposed item allows adding and removing them; an item
+  approved while a prerequisite isn't done waits until it is. Removing a prerequisite
+  added by mistake is allowed beyond the proposed state too, for instance while the item
+  waits on it. (I-DSX3)
 - **The hub's interface is a REST API**, described by OpenAPI metadata that comes with
   the API so it can't get out of step with it. The hub is already a web server, and a REST
   API would allow use across a VM boundary. (I-43D4, I-F74Q)
@@ -495,6 +499,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (see *Keeping the record in sync with the work*); how each operates is still to be
   elaborated. (I-YK7Z)
 - **First kind of project.** All kinds, or a narrower first target (I-4NF9).
+- **Prerequisites, the details.** Whether prerequisites can also be added to an item
+  already waiting to start, and whether waiting on a prerequisite is the same state as
+  waiting to start or a state of its own, are open (I-DSX3).
 - **Setting up a separate kit.** Whether the hub creates the separate kit repository
   and its exclude line when a project is added, or the owner sets it up by hand, is open.
   So is whether the hub-only mode stays for a project with no kit at all, now that a
