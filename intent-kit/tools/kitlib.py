@@ -32,19 +32,49 @@ def _toplevel(path: Path) -> Path | None:
 
 
 REPO = _toplevel(TOOLS) or KIT_HOME.parent  # this checkout (may be a worktree)
-try:
-    KIT_DIR = KIT_HOME.relative_to(REPO).as_posix()  # the kit folder, relative to the repo: "intent-kit"
-except ValueError:
-    KIT_DIR = "intent-kit"
+# The kit is either a folder the project's repository tracks (REPO is the project's checkout)
+# or its own repository inside the project folder, which the project's repository ignores
+# (REPO is the kit folder itself). Either way the project folder, where Claude Code runs and
+# CLAUDE.md and .claude/ are, holds the kit folder.
+SEPARATE = REPO == KIT_HOME
+PROJECT = KIT_HOME.parent if SEPARATE else REPO  # the project folder (CLAUDE.md, .claude/)
+if SEPARATE:
+    KIT_DIR = "."  # the kit folder, relative to its repo: the repo itself
+else:
+    try:
+        KIT_DIR = KIT_HOME.relative_to(REPO).as_posix()  # the kit folder, relative to the repo: "intent-kit"
+    except ValueError:
+        KIT_DIR = "intent-kit"
+KIT_NAME = KIT_HOME.name if SEPARATE else KIT_DIR  # the kit folder, relative to the project folder
 
 
 def kp(rel: str) -> str:
     """A repo-relative path inside the kit folder."""
-    return f"{KIT_DIR}/{rel}"
+    return rel if SEPARATE else f"{KIT_DIR}/{rel}"
+
+
+def pp(rel: str) -> str:
+    """A path inside the kit folder relative to the project folder, where people and agents
+    work and run the tools from: the same as kp() when the project tracks the kit."""
+    return f"{KIT_NAME}/{rel}"
+
+
+def shown(rel: str) -> str:
+    """A repo-relative path inside the kit folder as it reads from the project folder."""
+    return pp(rel) if SEPARATE else rel
+
+
+def repo_rel(path: str) -> str:
+    """A path given on the command line as repo-relative: one relative to the project folder
+    (intent-kit/intent/log/...) is taken as such too, when the kit is its own repository."""
+    if SEPARATE and path.startswith(KIT_NAME + "/"):
+        return path[len(KIT_NAME) + 1:]
+    return path
 
 
 CONFIG_NAME = kp("config.json")
-TOOLS_REL = kp("tools")
+TOOLS_REL = pp("tools")  # as run from the project folder: python intent-kit/tools/...
+TOOLS_DIR = kp("tools")  # repo-relative
 
 
 def _main_checkout() -> Path:
@@ -87,10 +117,10 @@ def load_config(root: Path | None = None) -> dict:
 
 CFG = load_config()
 TARGET = CFG["main_branch"]
-RECORD = MAIN / KIT_DIR / "record"
+RECORD = MAIN / kp("record")
 SESSIONS = RECORD / "sessions"
 KNOWN_DIRS = RECORD / "transcript-dirs.txt"       # transcript folders seen by the hooks
-STATE = REPO / KIT_DIR / ".state"                  # ignored, per checkout
+STATE = REPO / kp(".state")                        # ignored, per checkout
 CURRENT = STATE / "current-session"                # each worktree tags its own commits
 TURNS = STATE / "record-turns"                     # per-session turn counts
 
@@ -180,10 +210,20 @@ def transcript_dirs() -> list[Path]:
     root = projects_root()
     if not root.is_dir():
         return []
-    main = mangle(MAIN)
-    names = {main} | {mangle(wt["path"]) for wt in worktrees()} | known_dir_names()
+    mains = [mangle(MAIN)]
+    names = {mangle(wt["path"]) for wt in worktrees()} | known_dir_names()
+    if SEPARATE:
+        # Claude Code runs in the project folder, not in the kit's own repository: its
+        # sessions are filed under the project folder and the project repository's checkouts.
+        mains.append(mangle(PROJECT))
+        if _toplevel(PROJECT) == PROJECT:  # not a repository further up that holds the project folder
+            r = _git(["worktree", "list", "--porcelain"], PROJECT)
+            names |= {mangle(Path(ln[len("worktree "):]).resolve()) for ln in r.stdout.splitlines()
+                      if r.returncode == 0 and ln.startswith("worktree ")}
+    names |= set(mains)
     dirs = {root / n for n in names}
-    dirs |= {d for d in root.glob(main + "--*") if d.is_dir()}
+    for main in mains:
+        dirs |= {d for d in root.glob(main + "--*") if d.is_dir()}
     return sorted(d for d in dirs if d.is_dir())
 
 
@@ -198,12 +238,13 @@ def record_problem(need_repo: bool = True) -> str | None:
     """None if record/ is safely private (ignored by this repo, not tracked by it) and, with
     need_repo, set up as its own git repository."""
     rec = kp("record")
+    where = "the kit's repository" if SEPARATE else "the project repository"
     if git("ls-files", "--", rec, cwd=MAIN).stdout.strip():
-        return f"{rec}/ is tracked by the project repository"
+        return f"{shown(rec)}/ is tracked by {where}"
     if git("check-ignore", "-q", "--no-index", kp("record/sessions/x.jsonl"), cwd=MAIN).returncode != 0:
-        return f"{rec}/ is not ignored ({KIT_DIR}/.gitignore should list /record/)"
+        return f"{shown(rec)}/ is not ignored ({shown('.gitignore')} should list /record/)"
     if need_repo and not (RECORD / ".git").exists():
-        return (f"{rec}/ is not set up as its own git repository (in the main checkout: "
+        return (f"{shown(rec)}/ is not set up as its own git repository (in the main checkout: "
                 f"python {TOOLS_REL}/kit.py record [--remote <private url>])")
     return None
 
@@ -309,7 +350,8 @@ def kinds(cfg=None) -> dict:
     return {name: (kp(folder), *rest) for name, (folder, *rest) in k.items()}
 
 
-DOCS = [kp("intent/vision.md"), kp("plan"), CONFIG_NAME, "CLAUDE.md", kp("METHOD-RULES.md")]  # current-view documents
+# current-view documents (a separate kit's repository doesn't hold CLAUDE.md: the project's does)
+DOCS = [kp("intent/vision.md"), kp("plan"), CONFIG_NAME, *([] if SEPARATE else ["CLAUDE.md"]), kp("METHOD-RULES.md")]
 
 
 # --- identifiers ------------------------------------------------------------------------
@@ -344,12 +386,12 @@ def removed_tool_mentions(root: Path) -> dict[str, list[str]]:
     starter READMEs, say), so those can go on telling agents to run a tool that's gone.
     Entries are left out: they're a record of what was true when they were written. So are
     the tools and the record."""
-    files = git("ls-files", "--cached", "--others", "--exclude-standard", "--", KIT_DIR, "CLAUDE.md",
-                cwd=root).stdout.splitlines()
+    files = git("ls-files", "--cached", "--others", "--exclude-standard", "--", KIT_DIR,
+                *([] if SEPARATE else ["CLAUDE.md"]), cwd=root).stdout.splitlines()
     out = {}
     for rel in files:
         parts = rel.split("/")
-        if not rel.endswith((".md", ".json")) or rel.startswith((TOOLS_REL + "/", kp("record") + "/")):
+        if not rel.endswith((".md", ".json")) or rel.startswith((TOOLS_DIR + "/", kp("record") + "/")):
             continue
         if any(ENTRY_PART.match(part) for part in parts):
             continue
@@ -359,7 +401,7 @@ def removed_tool_mentions(root: Path) -> dict[str, list[str]]:
             continue
         named = [tool for tool in REMOVED_TOOLS if tool in text]
         if named:
-            out[rel] = named
+            out[shown(rel)] = named
     return out
 
 

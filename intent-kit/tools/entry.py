@@ -65,7 +65,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kitlib import (CONFIG_NAME, DOCS, REPO, TARGET, TOOLS_REL, current_branch, git, kinds,  # noqa: E402
-                    my_name, new_id, with_trailer, yaml_str)
+                    my_name, new_id, repo_rel, shown, with_trailer, yaml_str)
 
 TOOL = "entry"
 
@@ -149,14 +149,14 @@ def add_entry(kind: str, slug: str, render, subject: str | None = None, secrets:
     branch = on_a_branch()
     eid = new_id(kinds()[kind][1])
     rel = entry_path(kind, eid, slug)
-    text = guard_secrets(render(eid), secrets, rel)
+    text = guard_secrets(render(eid), secrets, shown(rel))
     dest = REPO / rel
     if dest.exists():
-        fail(f"{rel} already exists")
+        fail(f"{shown(rel)} already exists")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(text, encoding="utf-8", newline="\n")
     if not commit:
-        print(f"{TOOL}: wrote {rel} ({eid}), not committed: `entry.py docs` commits it with the documents")
+        print(f"{TOOL}: wrote {shown(rel)} ({eid}), not committed: `entry.py docs` commits it with the documents")
         return rel
     msg = with_trailer((subject or f"Add {eid}: {slug}").replace("{ID}", eid))
     r = g_retry("add", "--", rel)
@@ -167,7 +167,7 @@ def add_entry(kind: str, slug: str, render, subject: str | None = None, secrets:
         dest.unlink(missing_ok=True)
         fail(f"commit on {branch}:\n{r.stderr.strip() or r.stdout.strip()}")
     sha = g("rev-parse", "--short=9", "HEAD").stdout.strip()
-    print(f"{TOOL}: committed {rel} on {branch} ({sha}){where_it_lands(branch)}")
+    print(f"{TOOL}: committed {shown(rel)} on {branch} ({sha}){where_it_lands(branch)}")
     return rel
 
 
@@ -213,19 +213,19 @@ def waiting_entries(named: list[str] | None) -> list[str]:
                 p = p.resolve().relative_to(REPO)
             except ValueError:
                 fail(f"{n} isn't in this checkout")
-        rel = p.as_posix()
+        rel = repo_rel(p.as_posix())
         kind = waiting_kind(rel)
         if not kind or not entry_id(rel):
-            fail(f"{n} isn't an intent entry ({folder}/I-XXXX-slug.md) or a decision")
+            fail(f"{n} isn't an intent entry ({shown(folder)}/I-XXXX-slug.md) or a decision")
         if g("cat-file", "-e", f"HEAD:{rel}", check=False).returncode == 0:
             continue  # committed already
         if not (REPO / rel).is_file():
-            fail(f"{rel} doesn't exist")
+            fail(f"{shown(rel)} doesn't exist")
         fm = front_matter((REPO / rel).read_text(encoding="utf-8"))
         if not re.search(rf"(?m)^id:\s*{entry_id(rel)}\s*$", fm):
-            fail(f"{rel}: its front matter's id: doesn't match its file name")
+            fail(f"{shown(rel)}: its front matter's id: doesn't match its file name")
         if not re.search(rf"(?m)^{WAITING_WHO[kind]}:\s*\S", fm):
-            fail(f"{rel} doesn't say {WAITING_WHO[kind]}:")
+            fail(f"{shown(rel)} doesn't say {WAITING_WHO[kind]}:")
         if rel not in out:
             out.append(rel)
     return sorted(out, key=lambda r: WAITING_KINDS.index(waiting_kind(r)))  # intent entries first
@@ -324,7 +324,7 @@ def with_attribution(kind: str, draft: str) -> str:
         for line in re.findall(r"(?m)^replaces:(.*)$", fm):
             for old in re.findall(rf"\b{prefix}-[0-9A-Z]{{3,4}}\b", line):
                 if not list((REPO / folder).glob(f"{old}-*.md")):
-                    fail(f"the draft replaces {old}, and there is no such decision in {folder}/")
+                    fail(f"the draft replaces {old}, and there is no such decision in {shown(folder)}/")
     return draft
 
 

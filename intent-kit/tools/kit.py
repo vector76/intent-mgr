@@ -42,26 +42,28 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kitlib import (CONFIG_NAME, DEFAULTS, KIT_DIR, MAIN, MIN_PYTHON, NAME_KEY, RECORD, REPO, TARGET,  # noqa: E402
-                    TOOLS_REL, checkout_of, current_branch, duplicate_ids, duplicate_problem, git, kp,
+from kitlib import (CONFIG_NAME, DEFAULTS, KIT_NAME, MAIN, MIN_PYTHON, NAME_KEY, PROJECT, RECORD, REPO,  # noqa: E402
+                    SEPARATE, TARGET, TOOLS_DIR, TOOLS_REL, checkout_of, current_branch, duplicate_ids,
+                    duplicate_problem, git, kp,
                     transcript_dirs,
                     kinds, load_config, main_file_text, main_tree_files, my_name, python_version,
                     record_problem, removed_tool_mentions, REMOVED_TOOLS, set_my_name, suggested_name,
-                    with_trailer, yaml_str)
+                    shown, with_trailer, yaml_str)
 
 RULES_NAME = kp("METHOD-RULES.md")  # repo-relative
 HOOK = kp("githooks/prepare-commit-msg")
 HOOKS_PATH = kp("githooks")
-IMPORT = "@" + RULES_NAME
+GIT = f"git -C {KIT_NAME}" if SEPARATE else "git"  # git run from the project folder, in the kit's repository
+IMPORT = "@" + shown(RULES_NAME)  # CLAUDE.md is in the project folder
 BEGIN = "<!-- intent-kit:begin -->"  # an older kit inlined the rules in CLAUDE.md between these
 END = "<!-- intent-kit:end -->"
 MANAGED = ["kitlib.py", "capture_session.py", "extract_human_messages.py", "entry.py",
            "sync.py", "land.py", "kit.py", "record_secrets.py"]
 CLAUDE_POINTER = (
     "## How this project keeps its record\n\n"
-    f"This project follows the intent-kit method. Everything the kit adds is in `{KIT_DIR}/`: "
-    f"`{KIT_DIR}/METHOD.md` explains the method, and the working rules below are generated into "
-    f"`{RULES_NAME}` from `{CONFIG_NAME}`. Project-specific rules belong in this file, not that one."
+    f"This project follows the intent-kit method. Everything the kit adds is in `{KIT_NAME}/`: "
+    f"`{KIT_NAME}/METHOD.md` explains the method, and the working rules below are generated into "
+    f"`{shown(RULES_NAME)}` from `{shown(CONFIG_NAME)}`. Project-specific rules belong in this file, not that one."
     "\n\n" + IMPORT + "\n")
 
 
@@ -172,7 +174,7 @@ def render_rules(cfg: dict) -> str:
     rules.append(
         "**Read `§/plan/lessons/` before related work.** When a mistake is found, write an L- entry: what "
         "happened, which session and commit, root cause, how to avoid it. If the fix is a rule, add it to "
-        f"CLAUDE.md ({RULES_NAME} is generated and would lose it).")
+        f"CLAUDE.md ({shown(RULES_NAME)} is generated and would lose it).")
     if cfg.get("visibility") == "publishable":
         rules.append(
             "**Publishable.** This repository is meant to be shareable. Keep personal details, account "
@@ -203,7 +205,7 @@ def render_rules(cfg: dict) -> str:
         f"branch you're in, and `{py} {t}/entry.py <kind> --slug <name> --file <draft.md>` does the same "
         f"for {kind_list} (kinds: {', '.join(entry_kinds)}). Write the draft outside tracked files (a "
         "temp or scratch folder) with `{ID}` where the identifier goes. After editing "
-        f"`§/intent/vision.md`, anything under `§/plan/`, `CLAUDE.md`, `{CONFIG_NAME}` or `{RULES_NAME}`, "
+        f"`§/intent/vision.md`, anything under `§/plan/`, `CLAUDE.md`, `{shown(CONFIG_NAME)}` or `{shown(RULES_NAME)}`, "
         f"commit them with `{py} {t}/entry.py docs -m \"<what changed>\"`. All of it reaches main when "
         "the branch lands. A branch that never lands takes its intent with it; the words stay in the record.",
         "**Identifiers are random, not sequential:** a prefix and four characters (I-K7QM). Never make one "
@@ -229,14 +231,14 @@ def render_rules(cfg: dict) -> str:
         "transcript into `§/record/sessions/` (worktree sessions included) and commits the record repo at "
         f"session start, every {cfg.get('record_commit_every', 10)} turns and at session end. Sweep by "
         f"hand with `{py} {t}/capture_session.py --all --commit`. Commits here get a `Session: <id>` "
-        "trailer from `§/githooks/prepare-commit-msg` (enabled by `git config core.hooksPath §/githooks`), "
+        f"trailer from `§/githooks/prepare-commit-msg` (enabled by `{GIT} config core.hooksPath {HOOKS_PATH}`), "
         "linking each commit to the session that made it; don't remove it. "
         "If the session start says this clone doesn't know who is working in it, ask the person what to "
         f"call them before other work, suggest the name it offers, and run `{py} {t}/kit.py whoami --set "
         "\"<name>\"` with the name they give. "
         f"`{py} {t}/kit.py check` verifies the whole setup. If the session start says the session is NOT "
-        "being recorded, tell the owner. On a fresh clone the fix is usually `git config core.hooksPath "
-        f"§/githooks` and `{py} {t}/kit.py record --remote <the record's private url>`."
+        f"being recorded, tell the owner. On a fresh clone the fix is usually `{GIT} config core.hooksPath "
+        f"{HOOKS_PATH}` and `{py} {t}/kit.py record --remote <the record's private url>`."
         "\n\n**How long Claude Code keeps sessions.** Claude Code deletes its own copy of a session's "
         f"transcript after `{RETENTION_KEY}` days, 30 unless the user's settings say otherwise, and a deleted "
         "session can't be resumed. Its cleanup covers every project on the machine, so the value belongs in the "
@@ -265,7 +267,7 @@ def render_rules(cfg: dict) -> str:
     parts = [
         "# How this project keeps its record",
         "",
-        f"<!-- Generated from {CONFIG_NAME} by {t}/kit.py render, and imported by CLAUDE.md. Change the "
+        f"<!-- Generated from {shown(CONFIG_NAME)} by {t}/kit.py render, and imported by CLAUDE.md. Change the "
         "config and re-render; edits made here are overwritten. -->",
         "",
         "Intent is recorded verbatim, projected into a current vision and plan, and corrected by what "
@@ -315,12 +317,12 @@ def render_rules(cfg: dict) -> str:
               "or requirement keeps its own for good. Entries from before random identifiers keep their "
               "numbers (I-0001, R-001).",
               "", "## Where the project's setup came from", "",
-              f"The choices in `{CONFIG_NAME}` cite what set them under `\"sources\"`. The owner's answers "
+              f"The choices in `{shown(CONFIG_NAME)}` cite what set them under `\"sources\"`. The owner's answers "
               "at onboarding are cited by session and message (the words are in the record), not captured "
               "as intent: setting the project up isn't intent about the project. A change the owner asks "
               "for later is captured as intent like anything else, then cited by its I- id: "
               f"`{py} {t}/kit.py cite <session-id> --msg <n> --keys <setting>` or edit the config by hand."]
-    return ("\n".join(parts) + "\n").replace("§/", KIT_DIR + "/")
+    return ("\n".join(parts) + "\n").replace("§/", KIT_NAME + "/")
 
 
 def with_import(text: str) -> str:
@@ -355,6 +357,18 @@ def capture_hooks(settings: dict):
                     yield event, h
 
 
+# The settings files the capture hooks may be in. With a separate kit, also the project's
+# untracked .claude/settings.local.json, so the hooks needn't change a file the project's
+# repository tracks.
+HOOK_SETTINGS = (".claude/settings.json", *([".claude/settings.local.json"] if SEPARATE else []))
+
+
+def project_dir(root: Path) -> Path:
+    """The project folder (CLAUDE.md, .claude/) for the kit checkout root: the same folder
+    unless the kit is its own repository inside the project folder."""
+    return PROJECT if SEPARATE and Path(root).resolve() == REPO else Path(root)
+
+
 def render(root: Path = REPO) -> bool:
     cfg = load_config(root)
     changed = False
@@ -362,21 +376,22 @@ def render(root: Path = REPO) -> bool:
     new_rules = render_rules(cfg)
     if not rules.is_file() or rules.read_text(encoding="utf-8") != new_rules:
         rules.write_text(new_rules, encoding="utf-8", newline="\n")
-        print(f"kit: {RULES_NAME} rendered")
+        print(f"kit: {shown(RULES_NAME)} rendered")
         changed = True
-    path = root / "CLAUDE.md"
-    old = path.read_text(encoding="utf-8") if path.is_file() else f"# {cfg.get('project') or 'Project'}\n"
-    new = with_import(old)
-    if new != old:
-        path.write_text(new, encoding="utf-8", newline="\n")
-        print(f"kit: CLAUDE.md now imports {RULES_NAME}")
-        changed = True
-    sp = root / ".claude" / "settings.json"
-    try:
-        settings = json.loads(sp.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        settings = None
-    if settings is not None:
+    if not SEPARATE:  # a separate kit adds nothing to the project's CLAUDE.md (R-K2X9)
+        path = project_dir(root) / "CLAUDE.md"
+        old = path.read_text(encoding="utf-8") if path.is_file() else f"# {cfg.get('project') or 'Project'}\n"
+        new = with_import(old)
+        if new != old:
+            path.write_text(new, encoding="utf-8", newline="\n")
+            print(f"kit: CLAUDE.md now imports {shown(RULES_NAME)}")
+            changed = True
+    for rel in HOOK_SETTINGS:
+        sp = project_dir(root) / rel
+        try:
+            settings = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
         want, fixed = hook_command(cfg), 0
         for event, h in capture_hooks(settings):
             if h.get("command") != want:
@@ -385,7 +400,7 @@ def render(root: Path = REPO) -> bool:
                 h["timeout"], fixed = SESSION_END_TIMEOUT, fixed + 1
         if fixed:
             sp.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8", newline="\n")
-            print(f"kit: .claude/settings.json hooks now run {want}, with {SESSION_END_TIMEOUT}s to commit at "
+            print(f"kit: {rel} hooks now run {want}, with {SESSION_END_TIMEOUT}s to commit at "
                   "session end")
     print(f"kit: commit with {TOOLS_REL}/entry.py docs" if changed else "kit: rules already current")
     return changed
@@ -408,7 +423,7 @@ def cite(session: str, msgs: list[int], keys: list[str], root: Path = REPO):
         have = sources.setdefault(k, [])
         have += [r for r in refs if r not in have]
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(f"kit: cited {len(refs)} message(s) for {', '.join(keys)} in {CONFIG_NAME} "
+    print(f"kit: cited {len(refs)} message(s) for {', '.join(keys)} in {shown(CONFIG_NAME)} "
           f"(commit with {TOOLS_REL}/entry.py docs)")
 
 
@@ -554,7 +569,7 @@ def retention_in_project(root: Path = REPO) -> list[str]:
     it, and project settings override the user's. So a value here doesn't protect this
     project, and it teaches that the value is a per-project matter; a low one in any project
     deletes the old sessions of all of them."""
-    return [rel for rel in PROJECT_SETTINGS if retention_in(root / rel) not in (None, "unreadable")]
+    return [rel for rel in PROJECT_SETTINGS if retention_in(project_dir(root) / rel) not in (None, "unreadable")]
 
 
 RETENTION_WHY = ("Sessions are meant to be kept for a long time, to learn from later, and a session Claude Code "
@@ -727,11 +742,11 @@ def check(root: Path = REPO) -> list[str]:
     problems, notes = [], []
     cfg_path = root / CONFIG_NAME
     if not cfg_path.is_file():
-        return [f"no {CONFIG_NAME}: this project isn't set up (run the kit's bootstrap.py)"]
+        return [f"no {shown(CONFIG_NAME)}: this project isn't set up (run the kit's bootstrap.py)"]
     try:
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        return [f"{CONFIG_NAME} is not valid JSON: {e}"]
+        return [f"{shown(CONFIG_NAME)} is not valid JSON: {e}"]
     cfg = load_config(root)
     t = TOOLS_REL
 
@@ -739,7 +754,7 @@ def check(root: Path = REPO) -> list[str]:
     if p:
         problems.append(p)
     elif record_attributes_missing():
-        problems.append(f"{kp('record')}/ has no .gitattributes telling git to merge transcript-dirs.txt by "
+        problems.append(f"{shown(kp('record'))}/ has no .gitattributes telling git to merge transcript-dirs.txt by "
                         "keeping both sides, so pulling another machine's record can conflict "
                         f"(python {t}/kit.py record adds it)")
     p = transcript_problem()
@@ -748,48 +763,51 @@ def check(root: Path = REPO) -> list[str]:
     py = cfg.get("python") or "python"
     v = python_version(py)
     if v is None:
-        problems.append(f"{py!r}, the Python command in {CONFIG_NAME}, doesn't run here, so the hooks "
+        problems.append(f"{py!r}, the Python command in {shown(CONFIG_NAME)}, doesn't run here, so the hooks "
                         "record nothing. Set \"python\" to one that does (python3, python, py -3 or a "
                         f"full path) and run python {t}/kit.py render")
     elif v < MIN_PYTHON:
         problems.append(f"{py!r} is Python {v[0]}.{v[1]}; the tools need {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or later")
     if git("config", "core.hooksPath", cwd=root).stdout.strip() != HOOKS_PATH:
         problems.append(f"core.hooksPath is not {HOOKS_PATH}, so commits get no Session: trailer "
-                        f"(git config core.hooksPath {HOOKS_PATH})")
+                        f"({GIT} config core.hooksPath {HOOKS_PATH})")
     if not (root / HOOK).is_file():
-        problems.append(f"{HOOK} is missing")
+        problems.append(f"{shown(HOOK)} is missing")
     mode = git("ls-files", "-s", "--", HOOK, cwd=root).stdout.split()
     if mode and mode[0] != "100755":
-        problems.append(f"{HOOK} is tracked as not executable, so git on macOS and Linux "
+        problems.append(f"{shown(HOOK)} is tracked as not executable, so git on macOS and Linux "
                         "skips it and commits there get no Session: trailer "
-                        f"(git update-index --chmod=+x {HOOK}, then commit)")
+                        f"({GIT} update-index --chmod=+x {HOOK}, then commit)")
     for name in MANAGED:
-        if not (root / t / name).is_file():
+        if not (root / TOOLS_DIR / name).is_file():
             problems.append(f"{t}/{name} is missing")
-    try:
-        hooks = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
-    except (OSError, json.JSONDecodeError):
-        hooks = {}
-    found = list(capture_hooks({"hooks": hooks}))
+    found = []
+    for rel in HOOK_SETTINGS:
+        try:
+            settings = json.loads((project_dir(root) / rel).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        found += capture_hooks({"hooks": settings.get("hooks", {})})
+    where = " or ".join(HOOK_SETTINGS)
     for event in HOOK_EVENTS:
         if not any(e == event for e, _ in found):
-            problems.append(f".claude/settings.json has no {event} hook running capture_session.py")
+            problems.append(f"{where} has no {event} hook running capture_session.py")
     if any(h.get("command") != hook_command(cfg) for _, h in found):
-        problems.append(f".claude/settings.json hooks don't run {hook_command(cfg)} (python {t}/kit.py render)")
+        problems.append(f"{where} hooks don't run {hook_command(cfg)} (python {t}/kit.py render)")
     if any(e == "SessionEnd" and h.get("timeout", 0) < SESSION_END_TIMEOUT for e, h in found):
         problems.append(f"the SessionEnd hook has Claude Code's default 1.5 s, too little to commit the record "
                         f"(python {t}/kit.py render sets {SESSION_END_TIMEOUT} s)")
-    claude = root / "CLAUDE.md"
+    claude = project_dir(root) / "CLAUDE.md"
     text = claude.read_text(encoding="utf-8") if claude.is_file() else ""
-    if with_import(text) != text:
-        problems.append(f"CLAUDE.md doesn't import {RULES_NAME} (python {t}/kit.py render)")
+    if not SEPARATE and with_import(text) != text:  # a separate kit adds nothing to it (R-K2X9)
+        problems.append(f"CLAUDE.md doesn't import {shown(RULES_NAME)} (python {t}/kit.py render)")
     rules = root / RULES_NAME
     if not rules.is_file():
-        problems.append(f"{RULES_NAME} is missing (python {t}/kit.py render)")
+        problems.append(f"{shown(RULES_NAME)} is missing (python {t}/kit.py render)")
     elif rules.read_text(encoding="utf-8") != render_rules(cfg):
-        problems.append(f"{RULES_NAME} is stale or was edited by hand (python {t}/kit.py render)")
+        problems.append(f"{shown(RULES_NAME)} is stale or was edited by hand (python {t}/kit.py render)")
     if not (root / kp("METHOD.md")).is_file():
-        problems.append(f"{kp('METHOD.md')} is missing (the kit's bootstrap.py upgrade restores it)")
+        problems.append(f"{shown(kp('METHOD.md'))} is missing (the kit's bootstrap.py upgrade restores it)")
     for rel, tools in removed_tool_mentions(root).items():
         problems.append(f"{rel} still names " + ", ".join(f"{n} (replaced by {REMOVED_TOOLS[n]})" for n in tools)
                         + ", which the kit no longer has: agents following it will fail. Update it; the kit's "
@@ -801,9 +819,9 @@ def check(root: Path = REPO) -> list[str]:
                         f"in the user's settings only (python {t}/kit.py retention)")
     vision = root / kp("intent/vision.md")
     if not vision.is_file():
-        problems.append(f"{kp('intent/vision.md')} is missing")
+        problems.append(f"{shown(kp('intent/vision.md'))} is missing")
     elif "Open questions and tensions" not in vision.read_text(encoding="utf-8"):
-        problems.append(f"{kp('intent/vision.md')} has no 'Open questions and tensions' section")
+        problems.append(f"{shown(kp('intent/vision.md'))} has no 'Open questions and tensions' section")
 
     # identifiers: none used twice, in this checkout or on main
     has_main = git("rev-parse", "--verify", "-q", TARGET, cwd=MAIN).returncode == 0
@@ -831,7 +849,7 @@ def check(root: Path = REPO) -> list[str]:
     if p:
         notes.append(p)
     if not cfg.get("sources"):
-        notes.append(f"{CONFIG_NAME} has no \"sources\": cite the owner's messages that set its choices "
+        notes.append(f"{shown(CONFIG_NAME)} has no \"sources\": cite the owner's messages that set its choices "
                      f"(python {t}/kit.py cite ...)")
     if (RECORD / ".git").is_dir():
         import record_secrets
@@ -865,7 +883,7 @@ def without_kit_hooks(settings: dict) -> dict:
 def uninstall(apply: bool, root: Path = REPO) -> int:
     """Take the kit out of this clone, leaving its folder. Changes files, never commits."""
     steps = []
-    claude = root / "CLAUDE.md"
+    claude = project_dir(root) / "CLAUDE.md"
     text = claude.read_text(encoding="utf-8") if claude.is_file() else ""
     if CLAUDE_POINTER in text:
         new = text.replace(CLAUDE_POINTER, "")
@@ -873,19 +891,21 @@ def uninstall(apply: bool, root: Path = REPO) -> int:
         new = "".join(ln for ln in text.splitlines(keepends=True) if ln.strip() != IMPORT)
     new = new.rstrip() + "\n" if new.strip() else ""
     if new != text:
-        steps.append((f"CLAUDE.md: remove the import of {RULES_NAME}"
+        steps.append((f"CLAUDE.md: remove the import of {shown(RULES_NAME)}"
                       + ("" if CLAUDE_POINTER in text else " (the text around it was edited; check what's left)"),
                       lambda: claude.write_text(new, encoding="utf-8", newline="\n")))
-    sp = root / ".claude" / "settings.json"
-    try:
-        settings = json.loads(sp.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        settings = None
-    if settings is not None and list(capture_hooks(settings)):
+    for rel in HOOK_SETTINGS:
+        sp = project_dir(root) / rel
+        try:
+            settings = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not list(capture_hooks(settings)):
+            continue
         rest = without_kit_hooks(settings)
-        steps.append((".claude/settings.json: remove the capture hooks" + ("" if rest else " (nothing else is in it, "
-                      "so delete it)"), lambda: sp.write_text(json.dumps(rest, indent=2) + "\n", encoding="utf-8",
-                                                               newline="\n") if rest else sp.unlink()))
+        steps.append((f"{rel}: remove the capture hooks" + ("" if rest else " (nothing else is in it, so delete it)"),
+                      lambda sp=sp, rest=rest: sp.write_text(json.dumps(rest, indent=2) + "\n", encoding="utf-8",
+                                                             newline="\n") if rest else sp.unlink()))
     if git("config", "core.hooksPath", cwd=root).stdout.strip() == HOOKS_PATH:
         steps.append((f"git config: unset core.hooksPath ({HOOKS_PATH})",
                       lambda: git("config", "--unset", "core.hooksPath", cwd=root, check=True)))
@@ -898,7 +918,7 @@ def uninstall(apply: bool, root: Path = REPO) -> int:
         if apply:
             do()
         print(f"kit: {'done' if apply else 'would'}: {what}")
-    rec = kp("record")
+    rec = shown(kp("record"))
     if (RECORD / ".git").is_dir():
         remote = git("remote", cwd=RECORD).stdout.strip()
         ahead = git("rev-list", "--count", "HEAD", "--not", "--remotes", cwd=RECORD).stdout.strip() or "?"
@@ -907,8 +927,10 @@ def uninstall(apply: bool, root: Path = REPO) -> int:
                         "its remote has every commit")
     else:
         record_state = "it isn't a repository here"
-    print(f"kit: left as it is: {KIT_DIR}/, which holds the project's intent, plan and tools, and {rec}/, the "
-          f"private record ({record_state}). To remove them too: git rm -r {KIT_DIR} (then commit), and delete "
+    remove = (f"delete {KIT_NAME}/, its own repository, by hand" if SEPARATE else
+              f"git rm -r {KIT_NAME} (then commit)")
+    print(f"kit: left as it is: {KIT_NAME}/, which holds the project's intent, plan and tools, and {rec}/, the "
+          f"private record ({record_state}). To remove them too: {remove}, and delete "
           f"{rec}/ by hand once nothing in it is needed. Other clones and worktrees keep their own git config "
           "until this is run there.")
     if apply and steps:
