@@ -143,7 +143,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   to stop typing, and doesn't disturb what they're typing or the images they've
   attached. The owner doesn't expect many tabs to be open, so a held-open connection per
   tab may be fine; if too many tabs would degrade the UI, a warning to close some is
-  better than poor behaviour with no visible reason. (I-5JSM)
+  better than poor behaviour with no visible reason. (I-5JSM) An update must never
+  move focus or do anything else that could turn the owner's typing into an
+  unintended action, such as submitting a form. The owner leans toward a held-open web
+  socket with targeted, single-page-style updates instead of refreshing the page, and
+  expects the number of connections not to be a problem in practice. (I-4R2J)
   An indicator in the UI, perhaps a robot icon at the upper right, shows whether any
   Claude run is going on, and so whether the hub is safe to stop and restart. (I-HCAP)
   A stop button at the upper right, perhaps 🛑, is a toggle: while it is on, runs already
