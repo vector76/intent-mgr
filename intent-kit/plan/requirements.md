@@ -384,3 +384,31 @@ what workers send up, built without stopping for the owner's questions.
   omits it) with its used share beside its allowed pace, falling back to the expected pace
   (labelled so) for a dashboard that doesn't report one, and while throttled the
   dashboard's time to slack release.*
+
+## A kit kept apart from the upstream
+
+- **R-VBWY** (target) The hub tells apart a project whose intent-kit is part of its own
+  git repository from one whose intent-kit is a separate repository inside the project
+  folder, ignored by the project's repository through `.git/info/exclude`. It shows which
+  in the project list, and a separate kit gets the full record (intent entries, vision,
+  requirements, decisions, audits, session record), not the hub-only mode. (I-TXT9, I-60Y1)
+  *Status: not built.*
+- **R-ZA6B** (target) With a separate kit, the kit's tools commit intent entries, the
+  vision, requirements, decisions and the session record into the kit's own repository,
+  never the code repository, and `kit.py check` passes there. (I-TXT9, I-60Y1)
+  *Status: not built.*
+- **R-P0TK** (target) With a separate kit, commits in the code repository describe the
+  change in plain words: no work item, intent, requirement or decision IDs, and no
+  Session lines; the hub sets no commit hook there. Workers are told to put no references
+  to the kit's entries or to work items into code, comments, tests or docs. Nothing the
+  hub does changes a tracked file of the upstream to make room for the kit. (I-TXT9,
+  I-60Y1)
+  *Status: not built.*
+- **R-9JK7** (target) With a separate kit, the link from record to code is kept in the
+  kit repository: each finished item's code commit and branch are noted there, and audits
+  find an item's code through that note. (I-60Y1)
+  *Status: not built.*
+- **R-K2X9** (target) With a separate kit, no guidance about the kit is added for plain
+  Claude Code in the project folder: no `CLAUDE.local.md`, no edit to the project's
+  `CLAUDE.md`. (I-60Y1)
+  *Status: not built.*
