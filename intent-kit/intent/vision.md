@@ -73,7 +73,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
     item what it finds there, such as a misreading of the objective. Findings whose
     implications are for the project rather than the item, such as another piece of
     intent or a requirement that no longer makes sense, become follow-ups the steward
-    organizes. (I-7GCR)
+    organizes. (I-7GCR) A fresh session does the audit, and there is a single round of
+    fixing. (I-CE6N)
+  - A button in the UI starts a global audit of the whole project. (I-CE6N)
 - While work is under way the layers are out of step. Before a push everything should
   settle, and the layers should be mutually consistent, so that what is pushed moves them
   forward in lockstep. This is the discipline of an outside submission applied to the

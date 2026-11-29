@@ -276,7 +276,16 @@ what workers send up, built without stopping for the owner's questions.
   and the vision and intent those rest on. It checks the layers against each other, not
   the code for mistakes. Findings within the item, such as a misread objective, go back
   to the item to be fixed before the commit; findings whose implications are for the
-  project go to the steward as follow-ups. (I-7GCR, I-V6FZ, I-W4BT)
+  project go to the steward as follow-ups. The audit is a separate run in a fresh
+  session that only reads; the item's own worker fixes the item's findings in one
+  further turn, and the item is then committed with no second audit. (I-7GCR, I-CE6N,
+  I-V6FZ, I-W4BT)
+  *Status: not yet implemented.*
+- **R-7RQ2** (target) A button in the UI, and the same operation from the command line,
+  starts a global audit of the whole project: a read-only run in a fresh session that
+  checks the implementation against the requirements, the requirements against the
+  vision and the vision against the intent, including the requirements' status lines.
+  Its findings go to the steward. (I-CE6N, I-W4BT, I-V6FZ, I-G4SX)
   *Status: not yet implemented.*
 
 ## Quota pace
