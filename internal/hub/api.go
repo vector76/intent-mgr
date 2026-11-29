@@ -30,8 +30,8 @@ type Route struct {
 }
 
 type call struct {
-	role    string // "owner", "worker" or "steward"
-	worker  string // the worker's or steward's name; "" for the owner
+	role    string // "owner", "worker", "steward" or "auditor"
+	worker  string // the worker's, steward's or auditor's name; "" for the owner
 	project string // the steward's project
 	id      string
 	body    map[string]any
@@ -90,7 +90,7 @@ var Routes = []Route{
 	{"POST", "/v1/read-intent", "Show requirements by ID, or the vision.", "worker",
 		[]Field{f("ids", "array", "requirement IDs; empty for the vision", false)},
 		func(h *Hub, c *call) (string, error) { return h.ReadIntent(c.worker, c.list("ids")) }},
-	{"GET", "/v1/whoami", "Who the caller is.", "owner,worker,steward", nil,
+	{"GET", "/v1/whoami", "Who the caller is.", "owner,worker,steward,auditor", nil,
 		func(h *Hub, c *call) (string, error) { return h.Whoami(c.worker) }},
 
 	{"POST", "/v1/blocks", "The command guard reports a command it refused (called by imgr guard, not the client).", "worker,steward",
@@ -99,8 +99,15 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) {
 			return h.RecordBlock(c.worker, GuardBlock{Tool: c.str("tool"), Command: c.str("command"), Rule: c.str("rule"), Reason: c.str("reason")})
 		}},
-	{"GET", "/v1/guard", "Whether the command guard is on or off (asked by imgr guard before each command, not the client).", "owner,worker,steward", nil,
+	{"GET", "/v1/guard", "Whether the command guard is on or off (asked by imgr guard before each command, not the client).", "owner,worker,steward,auditor", nil,
 		func(h *Hub, c *call) (string, error) { return h.GuardState(), nil }},
+	{"POST", "/v1/audit/findings", "Record one of the audit's findings: about the work item in scope, or about the project.", "auditor",
+		[]Field{f("about", "string", "item or project", true), f("text", "string", "the finding", true)},
+		func(h *Hub, c *call) (string, error) { return h.AuditFinding(c.worker, c.str("about"), c.str("text")) }},
+	{"POST", "/v1/audit/report", "The auditor's closing report; the hub acts on the findings when the run ends.", "auditor",
+		[]Field{f("summary", "string", "what was checked and found", true)},
+		func(h *Hub, c *call) (string, error) { return h.AuditDone(c.worker, c.str("summary")) }},
+
 	{"POST", "/v1/capture", "Record the owner's chat messages as one intent entry, from their stored words.", "steward",
 		[]Field{f("messages", "array", "message IDs", true), f("slug", "string", "short name for the entry", true),
 			f("questions", "array", "the steward's words they answer, quoted exactly", false), f("tags", "array", "tags", false)},
@@ -173,7 +180,9 @@ var Routes = []Route{
 	{"GET", "/v1/chat-search", "Messages in a project's chats, current and past, that have every one of the words.", "owner,steward",
 		[]Field{f("words", "array", "the words to find; each may be a phrase (a query parameter, given once per word)", true),
 			f("project", "string", "project name (the owner must give it; a steward searches its own)", false)},
-		func(h *Hub, c *call) (string, error) { return h.ChatSearch(c.project, c.str("project"), c.list("words")) }},
+		func(h *Hub, c *call) (string, error) {
+			return h.ChatSearch(c.project, c.str("project"), c.list("words"))
+		}},
 	{"GET", "/v1/chat/{id}/reply", "The steward's reply to a message; 202 while it is pending.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.ChatReply(c.id) }},
 	{"GET", "/v1/projects/{id}/chat", "The end of a project's current chat.", "owner", nil,
@@ -197,6 +206,8 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) { return h.SetCommitPerItem(c.id, c.str("commit_per_item")) }},
 	{"POST", "/v1/projects/{id}/commit-done", "Start a commit task for everything uncommitted in a project's folder (done items waiting, and changes nobody committed), in one commit.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.CommitDone(c.id) }},
+	{"POST", "/v1/projects/{id}/audit", "Start a global audit of a project: a read-only run in a fresh session; its findings go to the steward as follow-ups.", "owner", nil,
+		func(h *Hub, c *call) (string, error) { return h.StartAudit(c.id) }},
 	{"GET", "/v1/projects", "List projects.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.ProjectsText(), nil }},
 	{"GET", "/v1/items", "List work items; archived ones only when asked for.", "owner,steward",
@@ -314,6 +325,8 @@ func (h *Hub) serveRoute(r *Route, w http.ResponseWriter, req *http.Request) {
 			c.role, c.worker = "worker", wk.Name
 		} else if s := h.st.stewardByToken(tok); tok != "" && s != nil {
 			c.role, c.worker, c.project = "steward", s.Name, s.Project
+		} else if a := h.st.auditByToken(tok); tok != "" && a != nil {
+			c.role, c.worker, c.project = "auditor", a.ID, a.Project
 		}
 		h.mu.Unlock()
 		if c.role == "" {

@@ -103,6 +103,14 @@ type Item struct {
 	CommitFor   []string `json:",omitempty"`
 	CommitTask  bool     `json:",omitempty"`
 	CommitFiles []string `json:",omitempty"`
+	// The item's audit (audit.go, R-H0WT), after its review and before its commit. AuditDue:
+	// the audit run waits to start; Audit: the audit it got (AU-n), so it gets only one;
+	// AuditFixDue and AuditFixRun: the one fix turn its worker gets for the audit's findings
+	// about the item, queued, then the run that carried it.
+	AuditDue    bool   `json:",omitempty"`
+	Audit       string `json:",omitempty"`
+	AuditFixDue bool   `json:",omitempty"`
+	AuditFixRun string `json:",omitempty"`
 }
 
 // isCommitTask says whether the item is a commit task (an older one has only CommitFor).
@@ -170,6 +178,16 @@ type Note struct {
 type Followup struct {
 	ID, Item, Worker, Title, Body, At string
 	Status                            string `json:",omitempty"` // empty while open; what the steward did with it
+	// Project is set for a follow-up a global audit raised, which has no item (audit.go).
+	Project string `json:",omitempty"`
+}
+
+// projectOf is the project a follow-up belongs to: its item's, or its own. Callers hold the lock.
+func (st *State) followupProject(f *Followup) string {
+	if it := st.item(f.Item); it != nil {
+		return it.Project
+	}
+	return f.Project
 }
 
 type Reservation struct {
@@ -224,6 +242,35 @@ type ChatMessage struct {
 	Images                      []ChatImage `json:",omitempty"` // attached by the owner, kept in the hub's data folder (chatimages.go)
 }
 
+// Audit is one read-only audit run (audit.go): an item's (R-H0WT), scoped to what it touched,
+// or a global one of a whole project (R-7RQ2), when Item is empty. Its auditor is the audit
+// itself: Name is its ID, and Token is what its imgr calls carry.
+type Audit struct {
+	ID, Project, Item, Token, SessionID, Run, State string
+	StartedAt, EndedAt                              string          `json:",omitempty"`
+	Summary                                         string          `json:",omitempty"` // the auditor's closing report
+	Findings                                        []*AuditFinding `json:",omitempty"`
+	// FixReport is what the item's worker reported after its fix turn.
+	FixReport string `json:",omitempty"`
+}
+
+// AuditFinding is one finding: about the item (fixed in the item, before its commit) or about
+// the project (a follow-up for the steward, Followup).
+type AuditFinding struct {
+	ID, About, Text, At string
+	Followup            string `json:",omitempty"`
+}
+
+// Audit states.
+const (
+	AuQueued      = "queued"  // waiting to start (an item's audit waits for a slot, and the quota throttle)
+	AuRunning     = "running" // its run is going
+	AuDone        = "done"    // it reported
+	AuFailed      = "failed"  // its run ended without a report, or couldn't start
+	AuStopped     = "stopped" // the owner stopped its item
+	AuInterrupted = "interrupted"
+)
+
 // Settings are the owner's choices for this hub, changed with `imgr settings` or the UI.
 type Settings struct {
 	Model        string `json:",omitempty"` // worker model; empty for the one imgr serve was given
@@ -256,6 +303,7 @@ type State struct {
 	Stewards     []*Steward
 	Chat         []*ChatMessage
 	Chats        []*StewardChat // each project's chats with its steward, current and past (chats.go)
+	Audits       []*Audit       // items' and global audits (audit.go)
 }
 
 func loadState(path string) (*State, error) {
@@ -396,6 +444,24 @@ func (st *State) stewardByName(name string) *Steward {
 	for _, s := range st.Stewards {
 		if s.Name == name {
 			return s
+		}
+	}
+	return nil
+}
+
+func (st *State) audit(id string) *Audit {
+	for _, a := range st.Audits {
+		if strings.EqualFold(a.ID, id) {
+			return a
+		}
+	}
+	return nil
+}
+
+func (st *State) auditByToken(tok string) *Audit {
+	for _, a := range st.Audits {
+		if a.Token != "" && a.Token == tok {
+			return a
 		}
 	}
 	return nil

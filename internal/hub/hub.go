@@ -111,6 +111,7 @@ func New(cfg Config) (*Hub, error) {
 			}
 		}
 	}
+	recoverAudits(st) // audits whose run died with the hub (audit.go)
 	for _, r := range st.Runs {
 		if r.EndedAt == "" {
 			r.EndedAt, r.Outcome, r.Detail = now(), "interrupted", "the hub stopped during the run"
@@ -426,6 +427,9 @@ func (h *Hub) StopItem(id string) (string, error) {
 			p.kill()
 		}
 	}
+	if a := h.st.audit(it.Audit); a != nil && a.State == AuQueued {
+		a.State, a.EndedAt = AuStopped, now() // its audit never started
+	}
 	h.endItem(it, StStopped)
 	h.st.log(it.ID, "stopped by the owner")
 	h.changed()
@@ -630,6 +634,7 @@ func (h *Hub) ItemText(id string) (string, error) {
 		}
 		fmt.Fprintf(&b, "\n%s (%s):\n%s\n", label, it.ShownStatus(), indent(rep))
 	}
+	b.WriteString(h.auditText(it))
 	if c := h.commitText(it); c != "" {
 		b.WriteString("\n" + c)
 	}

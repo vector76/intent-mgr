@@ -34,7 +34,8 @@ type proc struct {
 	// free worker slot and takes none, so it never keeps another item waiting.
 	commitTurn bool
 	timeout    atomic.Bool
-	notAuto    string // the permission mode the run reported, when it wasn't auto
+	mode       string // the permission mode the run must report: auto, or dontAsk for an audit (audit.go)
+	notAuto    string // the permission mode the run reported, when it wasn't the one it must
 }
 
 func (p *proc) kill() {
@@ -128,6 +129,9 @@ func (h *Hub) workerRuns() int {
 // launch starts a run for a ready item: a resume of its worker's session when a message
 // is pending, otherwise a fresh worker with the goal packet. Callers hold h.mu.
 func (h *Hub) launch(it *Item) error {
+	if it.AuditDue { // the item's audit, a run of its own in a fresh session (audit.go, R-H0WT)
+		return h.launchItemAudit(it)
+	}
 	p := h.st.project(it.Project)
 	model := it.Model
 	if model == "" {
@@ -168,6 +172,10 @@ func (h *Hub) launch(it *Item) error {
 		it.ReviewDue, it.ReviewRun = false, run.ID
 		h.st.log(it.ID, run.ID+": review turn sent (the owner's prompt, I-25ZF, then the hub's line asking for a new report)")
 	}
+	if it.AuditFixDue && kind == "resume" {
+		it.AuditFixDue, it.AuditFixRun = false, run.ID
+		h.st.log(it.ID, run.ID+": fix turn sent, with audit "+it.Audit+"'s findings about the item")
+	}
 	if it.CommitDue && kind == "resume" {
 		it.CommitDue, it.CommitRun = false, run.ID
 		h.st.log(it.ID, run.ID+": commit turn sent")
@@ -189,7 +197,12 @@ func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, en
 		return nil, err
 	}
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--model", run.Model}
-	args = append(args, workerArgs...)
+	mode := "auto"
+	if run.Kind == "audit" { // read-only (audit.go)
+		args, mode = append(args, auditArgs...), auditMode
+	} else {
+		args = append(args, workerArgs...)
+	}
 	args = append(args, guard...)
 	if resume {
 		args = append(args, "--resume", session)
@@ -235,7 +248,7 @@ func (h *Hub) startProcess(p *Project, run *Run, session string, resume bool, en
 			return nil, err
 		}
 	}
-	pr := &proc{cmd: cmd, item: item}
+	pr := &proc{cmd: cmd, item: item, mode: mode}
 	h.procs[run.ID] = pr
 	h.st.Runs = append(h.st.Runs, run)
 	h.wg.Add(1)
@@ -346,7 +359,7 @@ func (h *Hub) supervise(runID string, pr *proc, stdin io.WriteCloser, stdout, st
 			}
 			h.changed()
 			h.mu.Unlock()
-			if mode != "auto" {
+			if mode != pr.mode {
 				pr.notAuto = mode
 				pr.kill()
 			}
@@ -543,6 +556,11 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		stopping = true
 	default:
 	}
+	if r.ID == it.AuditFixRun && it.Report != "" {
+		if a := h.st.audit(it.Audit); a != nil {
+			a.FixReport = it.Report // kept beside the audit's findings
+		}
+	}
 	switch {
 	case pr.stopped:
 		r.Outcome, r.Detail = "stopped", "stopped by the owner"
@@ -584,6 +602,10 @@ func (h *Hub) settle(r *Run, pr *proc, gotResult bool, errTail []string) {
 	// The first done gets the review turn (R-KA7S, review.go); the report after it settles the item.
 	case it.ReportStatus == "done" && it.ReviewRun == "":
 		h.sendReview(r, it, w)
+	// Then the item's audit (R-H0WT, audit.go), once, before the commit; the done after its
+	// fix turn, if it had one, goes on to the commit.
+	case it.ReportStatus == "done" && it.CommitRun == "" && h.auditDue(it):
+		h.sendAudit(r, it, w)
 	// Then, where the project commits per item, the commit turn (R-766K, commit.go); the
 	// done after it is checked for the commit before the item ends.
 	case it.ReportStatus == "done" && it.CommitRun != "":

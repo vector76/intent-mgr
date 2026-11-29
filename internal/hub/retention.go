@@ -178,6 +178,7 @@ func (h *Hub) purgeEnded(at time.Time) int {
 	h.st.Followups = filter(h.st.Followups, func(f *Followup) bool { return !gone[f.Item] })
 	h.st.Reservations = filter(h.st.Reservations, func(r *Reservation) bool { return !gone[r.Item] })
 	h.st.History = filter(h.st.History, func(e *Event) bool { return !gone[e.Item] })
+	h.st.Audits = filter(h.st.Audits, func(a *Audit) bool { return a.Item == "" || !gone[a.Item] }) // global audits aren't an item's
 	h.changed()
 	return len(gone)
 }

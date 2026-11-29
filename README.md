@@ -44,6 +44,11 @@ One binary, `imgr`, is both the hub and its command-line client.
   and start on their own once it does.
   Runs already going carry on and the steward is never held back; if the dashboard can't
   be reached, nothing is held back. A 🪫 in the header shows while it holds runs back.
+- **Audits** (R-H0WT, R-7RQ2): after a work item's review, and before its commit, a separate
+  read-only run in a fresh session checks what the item touched against the requirements it
+  cites and the vision and intent they rest on. Findings about the item go back to its worker
+  for one fix turn; findings about the project go to the steward as follow-ups. *Audit now*
+  under *Projects & settings*, or `imgr audit NAME`, runs the same check over the whole project.
 
 ## Use
 
@@ -73,6 +78,7 @@ imgr reply W-XXXX "how to go on"         # for a held item
 imgr digest                              # decisions made on your behalf
 imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
 imgr chat-log NAME                       # the conversation so far
+imgr audit NAME                          # a global audit; its findings go to the steward
 imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 ```
 
@@ -80,6 +86,8 @@ imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 
 - `go test ./...`: unit tests, plus the whole ask, park, answer and resume loop against a
   stand-in for `claude`.
+- `IMGR_REAL_CLAUDE=1 go test ./internal/hub -run TestRealAuditor`: the auditor with real
+  claude on a scratch project (three small runs, Sonnet unless `IMGR_REAL_MODEL` says otherwise).
 - `python scripts/e2e.py`: the same loop with a real Haiku worker on a scratch project
   with intent-kit (uses a little of the subscription).
 - `python scripts/e2e_steward.py`: the steward with real runs: chat, capture, proposed

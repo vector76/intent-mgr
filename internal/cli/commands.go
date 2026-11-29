@@ -29,7 +29,7 @@ func (f Flag) JSONKey() string {
 // Command is one imgr subcommand.
 type Command struct {
 	Name, Summary string
-	Role          string // who may call it: "owner", "worker", "steward", or several, comma-separated
+	Role          string // who may call it: "owner", "worker", "steward", "auditor", or several, comma-separated
 	Method, Path  string // the REST call; {id} is filled from the first positional argument
 	Positional    string // shown in the usage line
 	IDParam       bool   // the first positional argument fills {id}
@@ -108,8 +108,19 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/claim"},
 	{Name: "read-intent", Role: "worker", Summary: "Show the project's requirements by ID, or its vision if no ID is given.",
 		Method: "POST", Path: "/v1/read-intent", Positional: "[ID...]", ListField: "ids"},
-	{Name: "whoami", Role: "owner,worker,steward", Summary: "Show who the hub thinks you are.",
+	{Name: "whoami", Role: "owner,worker,steward,auditor", Summary: "Show who the hub thinks you are.",
 		Method: "GET", Path: "/v1/whoami"},
+
+	// --- for the auditor (an audit run, which only reads) -------------------------------
+	{Name: "finding", Role: "auditor", Summary: "Record one finding of your audit, about the work item in scope or about the project.",
+		Method: "POST", Path: "/v1/audit/findings", Positional: "[TEXT]", TextField: "text",
+		Flags: []Flag{{Name: "about", Arg: "item|project", Required: true,
+			Desc: "item: the work item should fix it before its commit; project: its implications are for the project, and it goes to the steward"}},
+		Notes: "One finding per call, understandable on its own: what disagrees with what, with IDs and paths.\n" +
+			"A global audit has no work item in scope: all its findings are --about project."},
+	{Name: "audit-done", Role: "auditor", Summary: "Report that your audit is finished: what you checked and what you found.",
+		Method: "POST", Path: "/v1/audit/report", Positional: "[SUMMARY]", TextField: "summary",
+		Notes: "Report once, after your last finding, then end your turn. A run that ends without it counts as failed."},
 
 	// --- for the steward ---------------------------------------------------------------
 	{Name: "capture", Role: "steward", Summary: "Record the owner's chat messages as one intent entry, from their exact words.",
@@ -224,6 +235,11 @@ var Commands = []Command{
 			"files work items still going hold and the parts of files they changed, and lists every work item and every\n" +
 			"session that contributed in the commit's message. Works whether commit per item is on or off, and when no\n" +
 			"done items are waiting. With nothing to commit, it says so and starts no task."},
+	{Name: "audit", Role: "owner", Summary: "Start a global audit of a project: implementation, requirements, vision and intent checked against each other.",
+		Method: "POST", Path: "/v1/projects/{id}/audit", Positional: "PROJECT", IDParam: true,
+		Notes: "The audit is a read-only run in a fresh session: it changes no file and makes no commit. It checks the\n" +
+			"implementation against the requirements (each one's status line included), the requirements against the vision,\n" +
+			"and the vision against the intent log. Its findings go to the steward as follow-ups. One at a time per project."},
 	{Name: "projects", Role: "owner", Summary: "List the projects.", Method: "GET", Path: "/v1/projects"},
 	{Name: "items", Role: "owner,steward", Summary: "List the work items; archived ones only with --archived.", Method: "GET", Path: "/v1/items",
 		Flags: []Flag{{Name: "archived", Bool: true, Desc: "list archived items too, marked as archived"}}},

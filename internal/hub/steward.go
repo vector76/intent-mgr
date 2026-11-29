@@ -394,7 +394,7 @@ func (h *Hub) ProposeItem(steward string, n NewItem, followup string) (string, e
 			h.mu.Unlock()
 			return "", notFound("follow-up", followup)
 		}
-		if it := h.st.item(fu.Item); it == nil || it.Project != p.ID {
+		if h.st.followupProject(fu) != p.ID {
 			h.mu.Unlock()
 			return "", refuse(403, "%s belongs to another project", fu.ID)
 		}
@@ -440,7 +440,7 @@ func (h *Hub) SetAside(steward, id, reason string) (string, error) {
 	if fu == nil {
 		return "", notFound("follow-up", id)
 	}
-	if it := h.st.item(fu.Item); it == nil || it.Project != p.ID {
+	if h.st.followupProject(fu) != p.ID {
 		return "", refuse(403, "%s belongs to another project", fu.ID)
 	}
 	fu.Status = "set aside: " + reason

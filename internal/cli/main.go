@@ -24,7 +24,7 @@ const (
 	exitUsage  = 2
 )
 
-// Role is who the client runs as: "owner" at a terminal, or "worker" or "steward" inside a
+// Role is who the client runs as: "owner" at a terminal, or "worker", "steward" or "auditor" inside a
 // run the hub started (the hub sets IMGR_ROLE).
 func Role() string {
 	if os.Getenv("IMGR_TOKEN") == "" || os.Getenv("IMGR_URL") == "" {

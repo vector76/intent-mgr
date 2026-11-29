@@ -123,7 +123,10 @@ type page struct {
 	Quota           QuotaView                   // the quota-pace throttle's state: the header's icon, the notes (quota.go)
 	QuotaURL        string                      // the usage dashboard's address in force
 	QuotaDefaultURL string
-	QuotaWaiting    []uiItem // ready items held back while quota use is ahead of pace
+	QuotaWaiting    []uiItem          // ready items held back while quota use is ahead of pace
+	ItemAudit       *Audit            // the item's audit, after its review (audit.go, R-H0WT)
+	ProjectAudits   map[string]*Audit // per project name: its latest global audit (R-7RQ2)
+	ProjectAuditOK  map[string]bool   // per project name: it keeps a record to audit against
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
@@ -178,6 +181,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 		return h.SetCommitPerItem(r.PathValue("id"), r.FormValue("commit_per_item"))
 	})
 	post("/ui/projects/{id}/commit-done", func(r *http.Request) (string, error) { return h.CommitDone(r.PathValue("id")) })
+	post("/ui/projects/{id}/audit", func(r *http.Request) (string, error) { return h.StartAudit(r.PathValue("id")) })
 	post("/ui/guard", func(r *http.Request) (string, error) {
 		return h.ChangeSettings("", "", "", "", r.FormValue("guard"))
 	})
@@ -518,6 +522,13 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		p.CommitBlocked = h.handCommitBlocked()
 		p.GuardHistory = h.guardHistory()
 		p.CommitTasks = map[string]uncommittedGroup{}
+		p.ProjectAudits, p.ProjectAuditOK = map[string]*Audit{}, map[string]bool{}
+		for _, pr := range h.st.Projects {
+			if a := h.lastGlobalAudit(pr.ID); a != nil {
+				p.ProjectAudits[pr.Name] = a.snapshot()
+			}
+			p.ProjectAuditOK[pr.Name] = auditable(pr)
+		}
 		for _, pr := range h.st.Projects {
 			g := uncommittedGroup{Project: pr.Name}
 			for _, it := range h.uncommitted(pr.ID) {
@@ -557,6 +568,9 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		}
 		for _, r := range h.runsOf(it.ID) {
 			p.ItemRuns = append(p.ItemRuns, *r)
+		}
+		if a := h.st.audit(it.Audit); a != nil {
+			p.ItemAudit = a.snapshot()
 		}
 		for _, e := range h.st.History {
 			if e.Item == it.ID {

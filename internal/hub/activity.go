@@ -13,7 +13,7 @@ import (
 // ActiveRun is one live claude process the hub started: a worker's run or a steward's turn.
 type ActiveRun struct {
 	Run       string `json:"run"`
-	Kind      string `json:"kind"` // "worker" or "steward"
+	Kind      string `json:"kind"` // "worker", "steward" or "auditor"
 	Name      string `json:"name"` // the worker's or steward's name
 	Item      string `json:"item,omitempty"`
 	Title     string `json:"title,omitempty"` // the work item's title
@@ -56,6 +56,9 @@ func (h *Hub) activity(at time.Time) Activity {
 		}
 		if run := h.st.run(id); run != nil {
 			r.Name, r.StartedAt = run.Worker, run.StartedAt
+			if run.Kind == "audit" { // an item's audit or a global one (audit.go)
+				r.Kind = "auditor"
+			}
 			if r.Item == "" {
 				r.Item = run.Item
 			}
@@ -85,6 +88,9 @@ func (h *Hub) activity(at time.Time) Activity {
 		}
 		if h.quotaWaits(it) {
 			a.Throttled++
+		} else if it.AuditDue && free > 0 {
+			a.Soon = append(a.Soon, fmt.Sprintf("audit for %s: %s", it.ID, it.Title))
+			free--
 		} else if h.commitTurnReady(it) {
 			// A commit turn needs no free slot (R-BBA1).
 			a.Soon = append(a.Soon, fmt.Sprintf("commit turn for %s: %s", it.ID, it.Title))

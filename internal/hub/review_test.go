@@ -44,7 +44,9 @@ func TestReviewTurnAfterFirstDone(t *testing.T) {
 	th.mu.Lock()
 	runs := th.runsOf(id)
 	th.mu.Unlock()
-	if len(runs) != 2 || runs[0].Outcome != "done, review next" || runs[1].Kind != "resume" || runs[1].Worker != runs[0].Worker || runs[1].Outcome != "done" {
+	// then the item's audit (R-H0WT): its own run, with no finding about the item here
+	if len(runs) != 3 || runs[0].Outcome != "done, review next" || runs[1].Kind != "resume" || runs[1].Worker != runs[0].Worker ||
+		runs[1].Outcome != "done, audit next" || runs[2].Kind != "audit" || runs[2].Worker == runs[0].Worker {
 		t.Fatalf("runs: %+v", runs)
 	}
 	if done.ReviewRun != runs[1].ID || done.ReviewDue {

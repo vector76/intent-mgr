@@ -148,6 +148,12 @@ func (h *Hub) Whoami(worker string) (string, error) {
 	if s := h.st.stewardByName(worker); s != nil {
 		return fmt.Sprintf("You are %s, the steward of project %s.", s.Name, h.st.project(s.Project).Name), nil
 	}
+	if a := h.st.audit(worker); a != nil {
+		if a.Item != "" {
+			return fmt.Sprintf("You are auditor %s, auditing work item %s in project %s. You only read.", a.ID, a.Item, h.st.project(a.Project).Name), nil
+		}
+		return fmt.Sprintf("You are auditor %s, auditing the whole of project %s. You only read.", a.ID, h.st.project(a.Project).Name), nil
+	}
 	w := h.st.worker(worker)
 	if w == nil {
 		return "", refuse(403, "unknown worker %s", worker)

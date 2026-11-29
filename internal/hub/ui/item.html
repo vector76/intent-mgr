@@ -41,6 +41,14 @@
 {{if .FirstReport}}<h2>Report before the review ({{.FirstReportStatus}})</h2><div class="card"><div class="md">{{md .FirstReport}}</div></div>{{end}}
 {{if .ReviewRun}}<div class="meta">Review turn sent in <a href="/runs/{{.ReviewRun}}">{{.ReviewRun}}</a>{{if .Report}}; the report after it follows{{end}}.</div>{{else if .ReviewDue}}<div class="meta">The review turn goes to the worker when a slot is free.</div>{{end}}
 {{if .ShownReport}}<h2>{{if .FirstReport}}Report after the review{{else}}Report{{end}} ({{.ShownStatus}})</h2><div class="card"><div class="md">{{md .ShownReport}}</div></div>{{end}}
+{{with $.ItemAudit}}<h2 id="audit">Audit {{.ID}} <span class="st {{.State}}">{{.State}}</span></h2><div class="card">
+  <div class="meta">A separate read-only run in a fresh session{{if .Run}}, <a href="/runs/{{.Run}}">{{.Run}}</a>{{end}}: it checks what the item touched against the requirements it cites and the vision and intent they rest on, before the commit.</div>
+  {{if .Summary}}<div class="md">{{md .Summary}}</div>{{end}}
+  {{range .Findings}}<div class="card finding"><div class="meta">{{.ID}} · <b>about the {{.About}}</b>{{if eq .About "item"}}: the item's worker fixes it before the commit{{else}}: to the steward{{if .Followup}} as follow-up {{.Followup}}{{end}}{{end}}</div><div class="md">{{md .Text}}</div></div>
+  {{else}}{{if eq .State "done"}}<div class="meta">No findings.</div>{{end}}{{end}}
+  {{if .FixReport}}<div class="meta">Report after the fix turn</div><div class="md">{{md .FixReport}}</div>{{end}}
+</div>{{end}}
+{{if .AuditFixRun}}<div class="meta">Fix turn for the audit's findings about the item sent in <a href="/runs/{{.AuditFixRun}}">{{.AuditFixRun}}</a>; no second audit follows.</div>{{else if .AuditFixDue}}<div class="meta">The fix turn for the audit's findings about the item goes to the worker next.</div>{{end}}
 {{if or .CommitText .CommitTurnReport}}<h2 id="commit">Commit</h2><div class="card">
   {{if .Commit}}<div class="meta">Committed in</div><div class="mono">{{.Commit}}</div>{{end}}
   {{if .CommitText}}<div class="text">{{.CommitText}}</div>{{end}}

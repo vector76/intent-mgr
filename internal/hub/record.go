@@ -240,6 +240,9 @@ func (h *Hub) sessionOf(name string) string {
 	if s := h.st.stewardByName(name); s != nil {
 		return s.SessionID
 	}
+	if a := h.st.audit(name); a != nil { // an auditor's name is its audit's (audit.go)
+		return a.SessionID
+	}
 	return ""
 }
 

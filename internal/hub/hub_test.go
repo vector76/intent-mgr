@@ -62,6 +62,7 @@ func fakeClaude(mode string) int {
 	}
 	json.Unmarshal(in.Bytes(), &msg)
 	steward := os.Getenv("IMGR_ROLE") == "steward"
+	auditor := os.Getenv("IMGR_ROLE") == "auditor"
 	if dir := os.Getenv("FAKECLAUDE_OUT"); dir != "" {
 		kind := "start"
 		if resume {
@@ -70,14 +71,25 @@ func fakeClaude(mode string) int {
 		if steward {
 			kind = "steward-" + kind
 		}
+		if auditor {
+			kind = "audit-" + kind
+		}
 		os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%d.txt", kind, time.Now().UnixNano())), []byte(msg.Message.Content), 0o600)
 	}
 	if steward {
 		return fakeSteward(session, msg.Message.Content, in)
 	}
 	perm := "auto"
+	for i, a := range os.Args { // the mode the hub asked for: auto for workers, dontAsk for auditors
+		if a == "--permission-mode" && i+1 < len(os.Args) {
+			perm = os.Args[i+1]
+		}
+	}
 	if mode == "notauto" {
 		perm = "default"
+	}
+	if auditor {
+		return fakeAuditor(mode, session, perm, in)
 	}
 	emit(map[string]any{"type": "system", "subtype": "init", "permissionMode": perm, "session_id": session, "model": "fake", "claude_code_version": "0.0.0"})
 	say := func(s string) {
@@ -107,6 +119,18 @@ func fakeClaude(mode string) int {
 		default:
 			say(client("report", "--status", "done", "Reviewed: nothing to fix."))
 		}
+	// audit modes (audit_test.go): the worker's side
+	case strings.HasPrefix(mode, "audit") && !resume:
+		say(client("expect", "export.go"))
+		say(client("reserve", "export.go"))
+		say(client("report", "--status", "done", "First pass."))
+	case strings.HasPrefix(mode, "audit") && resume && strings.Contains(msg.Message.Content, "It found these about the item"):
+		if mode == "auditfixfollowup" {
+			say(client("propose-followup", "--title", "AF finding left open", "I couldn't resolve the finding within the item."))
+		}
+		say(client("report", "--status", "done", "Fixed the audit's finding."))
+	case strings.HasPrefix(mode, "audit") && resume:
+		say(client("report", "--status", "done", "Carried on."))
 	case strings.HasPrefix(mode, "review") && !resume:
 		say(client("report", "--status", "done", "First pass."))
 	case strings.HasPrefix(mode, "review"):
@@ -416,9 +440,11 @@ func TestAskParkAnswerResume(t *testing.T) {
 	if w.State != WEnded || nres != 0 {
 		t.Errorf("worker %s, %d reservations left", w.State, nres)
 	}
-	// the answer's resume reports done, and the review turn after it ends the item (R-KA7S)
-	if len(runs) != 3 || runs[0].Outcome != "parked" || runs[1].Outcome != "done, review next" || runs[1].Kind != "resume" ||
-		runs[2].Outcome != "done" || runs[2].Kind != "resume" || runs[0].RecordSweep != "swept into the record" {
+	// the answer's resume reports done, the review turn after it, then the item's audit
+	// (R-H0WT), with no finding about the item, ends it (R-KA7S)
+	if len(runs) != 4 || runs[0].Outcome != "parked" || runs[1].Outcome != "done, review next" || runs[1].Kind != "resume" ||
+		runs[2].Outcome != "done, audit next" || runs[2].Kind != "resume" || runs[3].Kind != "audit" ||
+		!strings.HasPrefix(runs[3].Detail, "no finding about the item") || runs[0].RecordSweep != "swept into the record" {
 		t.Errorf("runs: %+v", runs)
 	}
 	if runs[0].PermissionMode != "auto" {

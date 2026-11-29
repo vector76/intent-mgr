@@ -38,7 +38,8 @@ const packetRules = `## Rules
 - If you hand part of the work to a subagent, pass these rules and the escalation contract on to it.
 - If a hub command is refused or fails, still try ` + "`imgr report --status blocked`" + `, saying what went wrong.
 - When the work is finished, report it with ` + "`imgr report --status done`" + `: what you changed, in a sentence or two, and how you checked it against the acceptance checks.
-- **After your first done report, you review your own work.** The hub sends one more turn in this session: a review prompt from the owner. Do the review, fix what it finds, then report again with ` + "`imgr report --status done`" + ` (or ` + "`blocked`" + ` or ` + "`failed`" + `), saying what the review found and what you changed. Your item ends only on that second report (followed, when the hub asks for it, by the commit turn and its report); if a turn ends without a report, the item is held for the owner as "no report".`
+- **After your first done report, you review your own work.** The hub sends one more turn in this session: a review prompt from the owner. Do the review, fix what it finds, then report again with ` + "`imgr report --status done`" + ` (or ` + "`blocked`" + ` or ` + "`failed`" + `), saying what the review found and what you changed. Your item ends only on that second report (followed, when the hub asks for it, by the commit turn and its report); if a turn ends without a report, the item is held for the owner as "no report".
+- **Then the item is audited** before its commit, by a separate read-only run that checks what it touched against the requirements it cites and the vision and intent they rest on. If the audit finds something about your item, the hub sends you one more turn with the findings: fix them, then report again. There is no second audit.`
 
 // maxRecordText is how much of the project's decisions a packet carries in full.
 const maxRecordText = 30000
