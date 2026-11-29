@@ -4,7 +4,7 @@ Current projection of the [vision](../intent/vision.md) into checkable statement
 Current view only: no history sections. Each item cites its source. Numbers come from
 the owner's words where they gave one; where the vision is vaguer, the requirement says
 so instead of inventing a number. A new requirement's identifier comes from
-`python intent-kit/tools/entry.py id R` (R-K7QM), never made up. Identifiers are stable: a
+`imgr entry id R` (R-K7QM), never made up. Identifiers are stable: a
 requirement keeps its own when others are added or removed. Requirements are written as the consensus and name no one;
 where people's intent differs, the vision's open questions say who holds each view.
 
@@ -291,7 +291,7 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built by W-CFCZ and W-XDYH (audits AU-14, AU-15): the hub refuses the
   steward's commits (commit-docs, end of turn) that change, delete, rename or hand-add an
   intent entry, holds workers' commits that change, delete or rename one or add one the
-  hub didn't write, and `kit.py check` flags a committed entry that differs from its
+  hub didn't write, and `imgr kit check` flags a committed entry that differs from its
   first commit; the steward records decisions with `imgr decide`.*
 - **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
   decisions made from it land in one commit, not one for the entry and another for the
@@ -449,7 +449,7 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built by W-MTDY (audit AU-20).*
 - **R-ZA6B** (target) With a separate kit, the kit's tools commit intent entries, the
   vision, requirements, decisions and the session record into the kit's own repository,
-  never the code repository, and `kit.py check` passes there. (I-TXT9, I-60Y1)
+  never the code repository, and `imgr kit check` passes there. (I-TXT9, I-60Y1)
   *Status: built by W-QDD3 (audit AU-17).*
 - **R-P0TK** (target) With a separate kit, commits in the code repository describe the
   change in plain words: no work item, intent, requirement or decision IDs, and no
@@ -462,7 +462,7 @@ what workers send up, built without stopping for the owner's questions.
   kit repository: each finished item's code commit and branch are noted there, and audits
   find an item's code through that note. (I-60Y1)
   *Status: built by W-T5BN; not yet audited.*
-- **R-09A6** (target) The kit's rules (METHOD-RULES.md, rendered by `kit.py`) know both
+- **R-09A6** (target) The kit's rules (METHOD-RULES.md, rendered by `imgr kit render`) know both
   layouts and are rendered for the one the kit is in, so following them never breaks
   either. For a separate kit they say the kit repository keeps its own history, don't
   refer to importing into or editing the project's CLAUDE.md, and name
