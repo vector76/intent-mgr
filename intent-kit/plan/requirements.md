@@ -287,20 +287,22 @@ what workers send up, built without stopping for the owner's questions.
   I-EFZ4, I-5DAC, I-NDC3, I-9VVC)
   The guard is tuned against the commands that appear in the project's recorded
   sessions, so that commands real work uses aren't blocked; it is a backstop to auto
-  mode. (I-JP7D)
+  mode. (I-JP7D) It is kept for harnesses or models without auto mode, and is off unless
+  the owner turns it on (R-5YFH). (I-6PKP)
   *Status: partly built: about 190 of DCG's own block cases are let through (D-9H1N,
   provisional), and it blocks so many harmless commands that it has been switched off; it
   isn't yet tuned against recorded sessions.*
-- **R-ANHM** (hard) The guard fails closed: a command it can't analyze, or an error of its
-  own, blocks the command. (I-DYV8, I-5DAC)
+- **R-ANHM** (hard) While the guard is on, it fails closed: a command it can't analyze, or
+  an error of its own, blocks the command. (I-DYV8, I-5DAC; on only by choice, I-6PKP)
   *Status: partly built: no run starts without the guard, but what Claude Code does when the hook times out or can't start isn't verified.*
 - **R-5YFH** (target) A switch on the UI's settings page turns the command guard on or off
   for the whole hub, every project and every running agent, taking effect at once where
-  possible. (I-GEAK) Every page shows the guard's state as a padlock icon at the upper
-  right, next to the robot (R-N8PX): locked 🔒 on a green background when the guard is on,
-  unlocked 🔓 on a dark red background when it is off, dark red in both the light and
-  dark themes. (I-R2F1, I-J843)
-  *Status: built (audit AU-1).*
+  possible. (I-GEAK) The guard is off unless the owner has turned it on; a hub that was
+  never told otherwise runs with it off. (I-6PKP) Every page shows the guard's state as a
+  padlock icon at the upper right, next to the robot (R-N8PX): locked 🔒 on a green
+  background when the guard is on (I-R2F1), unlocked 🔓, plain and muted with no red, in
+  both the light and dark themes when it is off, the normal state. (I-6PKP, I-DDS6)
+  *Status: partly built: the switch and padlock are built (audit AU-1); the guard is still on by default and shown on dark red when off.*
 - **R-KVHS** (hard) A guard block is a block: the agent is told which rule fired and what
   to do instead, the item is held for the owner when the run ends, and nothing is
   retried on its own. (I-H7N9, I-5DAC)
