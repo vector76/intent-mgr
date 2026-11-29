@@ -82,6 +82,9 @@ imgr digest                              # decisions made on your behalf
 imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
 imgr chat-log NAME                       # the conversation so far
 imgr audit NAME                          # a global audit; its findings go to the steward
+imgr storage --sort size                 # what the hub keeps, with sizes; also on the UI's Storage page
+imgr purge W-XXXX chat-3                 # shows what would go and the space freed; add --yes to purge
+imgr purge --kind turns --before 2026-11-01 --yes   # a kind older than a day; what is in use stays
 imgr show W-XXXX     imgr run run-3      imgr items     imgr help --all
 ```
 

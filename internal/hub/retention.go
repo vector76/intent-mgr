@@ -48,6 +48,17 @@ func (h *Hub) ChangeSettings(model, retain, stewardModel, steward, guardSw strin
 // changeSettings is ChangeSettings with the limit on worker runs at once too: a whole number
 // of 1 or more, or "default" for the one imgr serve was given (R-Y3DA).
 func (h *Hub) changeSettings(model, retain, stewardModel, steward, guardSw, maxw string) (string, error) {
+	return h.changeSettingsWith(settingsChange{model: model, retain: retain, stewardModel: stewardModel, steward: steward, guard: guardSw, maxWorkers: maxw})
+}
+
+// settingsChange is what one call to change the settings gives; empty means unchanged.
+type settingsChange struct {
+	model, retain, stewardModel, steward, guard, maxWorkers string
+	storageWarn                                             string // MB of hub data past which the header warns (storage.go, R-M5ZB)
+}
+
+func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
+	model, retain, stewardModel, steward, guardSw, maxw := c.model, c.retain, c.stewardModel, c.steward, c.guard, c.maxWorkers
 	maxw = strings.ToLower(strings.TrimSpace(maxw))
 	model, retain = strings.TrimSpace(model), strings.TrimSpace(retain)
 	stewardModel, steward = strings.TrimSpace(stewardModel), strings.ToLower(strings.TrimSpace(steward))
@@ -73,6 +84,10 @@ func (h *Hub) changeSettings(model, retain, stewardModel, steward, guardSw, maxw
 			return "", refuse(400, "the limit on runs at once must be a whole number of 1 or more, not %q", maxw)
 		}
 		limit = n
+	}
+	warnMB, err := parseStorageWarn(c.storageWarn)
+	if err != nil {
+		return "", err
 	}
 	for _, m := range []string{model, stewardModel} {
 		if strings.ContainsAny(m, " \t\r\n\"'") {
@@ -105,6 +120,14 @@ func (h *Hub) changeSettings(model, retain, stewardModel, steward, guardSw, maxw
 		h.st.log("", fmt.Sprintf("the owner set the limit on worker runs at once to %d", h.maxWorkers()))
 		defer h.poke()
 	}
+	if warnMB != 0 {
+		if warnMB < 0 {
+			warnMB = 0 // "default"
+		}
+		if h.st.Settings.StorageWarnMB != warnMB {
+			h.st.Settings.StorageWarnMB, changed = warnMB, true
+		}
+	}
 	if steward != "" {
 		h.st.Settings.StewardOff, changed = steward == "off", true
 	}
@@ -130,9 +153,10 @@ func (h *Hub) changeSettings(model, retain, stewardModel, steward, guardSw, maxw
 	return fmt.Sprintf("%s\n  worker model: %s (%s). It applies to runs that start from now on; it must support auto mode.\n"+
 		"  worker runs at once: %d (%s). Lowering it stops no run already going.\n"+
 		"  ended work items are deleted from the hub %d days after they end, unless decisions on them still wait to be confirmed.\n"+
+		"  the header warns while the hub's data is over %d MB (imgr storage lists what it keeps).\n"+
 		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.\n"+
 		"  %s\n  %s",
-		head, h.model(), src, h.maxWorkers(), limitSrc, h.retainDays(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText(), h.quotaStateText()), nil
+		head, h.model(), src, h.maxWorkers(), limitSrc, h.retainDays(), h.storageWarnMB(), h.stewardModel(), onOff(!h.st.Settings.StewardOff), h.guardStateText(), h.quotaStateText()), nil
 }
 
 func onOff(b bool) string {
@@ -164,10 +188,22 @@ func (h *Hub) purgeEnded(at time.Time) int {
 		return 0
 	}
 	h.st.Items = keep
+	h.dropItems(gone)
+	h.changed()
+	return len(gone)
+}
+
+// dropItems deletes everything the hub keeps about the items in gone, which are already out
+// of h.st.Items: workers, runs and their logs, questions, decisions, notes, follow-ups,
+// reservations, history and audits. The automatic expiry and a purge by hand (storage.go)
+// both use it. Callers hold h.mu and call h.changed.
+func (h *Hub) dropItems(gone map[string]bool) {
 	h.st.Workers = filter(h.st.Workers, func(w *Worker) bool { return !gone[w.Item] })
 	h.st.Runs = filter(h.st.Runs, func(r *Run) bool {
-		if gone[r.Item] {
-			_ = os.Remove(dataPath(h.cfg.Dir, "runs", r.Log))
+		if r.Item != "" && gone[r.Item] {
+			if r.Log != "" {
+				_ = os.Remove(dataPath(h.cfg.Dir, "runs", r.Log))
+			}
 			return false
 		}
 		return true
@@ -179,8 +215,6 @@ func (h *Hub) purgeEnded(at time.Time) int {
 	h.st.Reservations = filter(h.st.Reservations, func(r *Reservation) bool { return !gone[r.Item] })
 	h.st.History = filter(h.st.History, func(e *Event) bool { return !gone[e.Item] })
 	h.st.Audits = filter(h.st.Audits, func(a *Audit) bool { return a.Item == "" || !gone[a.Item] }) // global audits aren't an item's
-	h.changed()
-	return len(gone)
 }
 
 func filter[T any](l []T, keep func(T) bool) []T {

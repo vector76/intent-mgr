@@ -197,9 +197,23 @@ var Routes = []Route{
 			f("retain_days", "string", "days after it ends that a work item is deleted from the hub", false),
 			f("steward_model", "string", "the steward's model; 'default' for opus", false),
 			f("steward", "string", "on or off: whether workers' questions and follow-ups go to the steward", false),
-			f("guard", "string", "on or off: the command guard, for every project and running agent", false)},
+			f("guard", "string", "on or off: the command guard, for every project and running agent", false),
+			f("storage_warn_mb", "string", "MB of hub data past which the header warns; 'default' for 200", false)},
 		func(h *Hub, c *call) (string, error) {
-			return h.changeSettings(c.str("model"), c.str("retain_days"), c.str("steward_model"), c.str("steward"), c.str("guard"), c.str("max_workers"))
+			return h.changeSettingsWith(settingsChange{model: c.str("model"), retain: c.str("retain_days"), stewardModel: c.str("steward_model"),
+				steward: c.str("steward"), guard: c.str("guard"), maxWorkers: c.str("max_workers"), storageWarn: c.str("storage_warn_mb")})
+		}},
+	{"GET", "/v1/storage", "List what the hub keeps in its data folder, by kind, with each entry's date and size and the totals.", "owner",
+		[]Field{f("kind", "string", "only this kind: chats, turns, items, logs or images (a query parameter)", false),
+			f("sort", "string", "date (newest first, the default) or size (largest first) (a query parameter)", false)},
+		func(h *Hub, c *call) (string, error) { return h.StorageText(c.str("kind"), c.str("sort")) }},
+	{"POST", "/v1/storage/purge", "Purge entries the hub keeps: the ones named, or every one of a kind dated before a day. Without yes, only says what would go.", "owner",
+		[]Field{f("entries", "array", "the entries to purge, by key (W-K7QM, chat-3, run-12, AU-2, M-40, ...)", false),
+			f("kind", "string", "with before: purge every entry of this kind (chats, turns, items, logs or images) dated before it", false),
+			f("before", "string", "with kind: the day, YYYY-MM-DD; entries dated before it go", false),
+			f("yes", "boolean", "purge them; without it, nothing is purged and the answer says what would go and what it frees", false)},
+		func(h *Hub, c *call) (string, error) {
+			return h.Purge(c.list("entries"), c.str("kind"), c.str("before"), c.flag("yes"))
 		}},
 	{"POST", "/v1/projects/{id}/settings", "Show a project's settings, or change them.", "owner",
 		[]Field{f("commit_per_item", "string", "on or off: whether each work item is committed when it is done (on by default)", false)},

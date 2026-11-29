@@ -283,6 +283,9 @@ type Settings struct {
 	// dashboard's address, empty for DefaultQuotaURL.
 	QuotaThrottle bool   `json:",omitempty"`
 	QuotaURL      string `json:",omitempty"`
+	// StorageWarnMB is the size of the hub's data past which the header warns (storage.go,
+	// R-M5ZB); 0 for the default.
+	StorageWarnMB int `json:",omitempty"`
 }
 
 // State is everything the hub keeps. It is local and private, and losing it is acceptable

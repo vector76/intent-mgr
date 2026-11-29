@@ -216,12 +216,34 @@ var Commands = []Command{
 			{Name: "steward-model", Arg: "MODEL", Key: "steward_model", Desc: "the steward's model (one that supports auto mode); 'default' for opus"},
 			{Name: "steward", Arg: "on|off", Desc: "whether workers' questions and follow-ups go to the steward (your chat messages always do)"},
 			{Name: "guard", Arg: "on|off", Desc: "the command guard, for every project and every agent, running ones from their next command"},
+			{Name: "storage-warn-mb", Arg: "MB", Key: "storage_warn_mb", Desc: "the size of the hub's data, in MB, past which the header shows a warning; 'default' for 200"},
 		},
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +
 			"confirmed are kept until you confirm or overturn them.\n" +
 			"With the guard off, no agent's shell commands are checked; auto mode still applies. Each change is\n" +
 			"kept in the hub's history. Only the owner can change it."},
+	{Name: "storage", Role: "owner", Summary: "List what the hub keeps: chats, steward turns, work items, run logs and pasted images, with sizes and dates.",
+		Method: "GET", Path: "/v1/storage",
+		Flags: []Flag{
+			{Name: "kind", Arg: "KIND", Desc: "only this kind: chats, turns, items, logs or images"},
+			{Name: "sort", Arg: "date|size", Desc: "newest first (date, the default) or largest first (size)"},
+		},
+		Notes: "Each entry is listed with its key (what imgr purge takes), project, date and size on disk, with a total\n" +
+			"per kind and for the whole data folder. Entries in use are marked and can't be purged: a work item that\n" +
+			"hasn't ended, has decisions waiting for you or waits to be committed; the current chat and its images; a\n" +
+			"steward turn or a global audit in progress. Ended work items are also deleted on their own (imgr settings --retain-days)."},
+	{Name: "purge", Role: "owner", Summary: "Purge what the hub keeps: entries by key, or every entry of a kind dated before a day.",
+		Method: "POST", Path: "/v1/storage/purge", Positional: "[ENTRY...]", ListField: "entries",
+		Flags: []Flag{
+			{Name: "kind", Arg: "KIND", Desc: "with --before: every entry of this kind (chats, turns, items, logs or images)"},
+			{Name: "before", Arg: "YYYY-MM-DD", Desc: "with --kind: entries dated before this day go, nothing newer"},
+			{Name: "yes", Bool: true, Desc: "purge them; without it, nothing is purged and you see what would go and the space it frees"},
+		},
+		Notes: "Purging an entry removes it and its files from the hub's data folder: a work item with its runs, logs,\n" +
+			"questions, decisions and history; a chat with its messages and their images. A named entry in use refuses\n" +
+			"the purge; by kind and date, entries in use are kept and listed. The project's private record\n" +
+			"(intent-kit/record) is never touched."},
 	{Name: "project-settings", Role: "owner", Summary: "Show one project's settings, or change them.",
 		Method: "POST", Path: "/v1/projects/{id}/settings", Positional: "PROJECT", IDParam: true,
 		Flags: []Flag{

@@ -35,7 +35,9 @@
   <label>Short name (empty for the folder's name)</label><input type="text" name="name">
   <div class="row"><button class="primary">Add</button></div>
 </form>
-<h2>Settings</h2>
+<h2 id="storage">Storage</h2>
+<div class="card">The hub's data folder holds <strong>{{size .StorageWarn.Total}}</strong>{{if .StorageWarn.Over}}, over the warning threshold of {{.StorageWarnMB}} MB{{end}}. <a href="/storage">See what it keeps, and purge what isn't needed</a>.</div>
+<h2 id="settings">Settings</h2>
 <form method="post" action="/ui/settings" class="card">
   <input type="hidden" name="back" value="/projects">
   <label>Worker model, for runs that start from now on (now {{.DefaultModel}}; "default" goes back to {{.ServeModel}}). It must support auto mode.</label>
@@ -44,6 +46,8 @@
   <input type="text" name="max_workers" placeholder="{{.MaxWorkers}}">
   <label>Days after it ends that a work item is deleted from the hub (now {{.RetainDays}}). Items with decisions still to confirm are kept.</label>
   <input type="text" name="retain_days" placeholder="{{.RetainDays}}">
+  <label>Show a warning at the upper right while the hub's data is over this many MB (now {{.StorageWarnMB}}; "default" goes back to 200). <a href="/storage">See what it keeps</a></label>
+  <input type="text" name="storage_warn_mb" placeholder="{{.StorageWarnMB}}">
   <label>The steward's model (now {{.StewardModel}}; "default" goes back to opus). It must support auto mode.</label>
   <input type="text" name="steward_model" placeholder="{{.StewardModel}}">
   <label>Workers' questions and follow-ups go to the steward (your chat messages always do)</label>

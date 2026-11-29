@@ -30,6 +30,7 @@ var uiTmpl = template.Must(template.New("").Funcs(template.FuncMap{
 	// Long text shortened behind "Show all", and an item's hold reason with its full text (expand.go, R-8T7F).
 	"expand":   func(key, full string) template.HTML { return expandable(key, full, "") },
 	"holdText": holdText,
+	"size":     sizeLabel,
 	"label":    statusLabel,
 	"when": func(s string) string {
 		t, err := time.Parse(time.RFC3339, s)
@@ -127,12 +128,16 @@ type page struct {
 	ItemAudit       *Audit            // the item's audit, after its review (audit.go, R-H0WT)
 	ProjectAudits   map[string]*Audit // per project name: its latest global audit (R-7RQ2)
 	ProjectAuditOK  map[string]bool   // per project name: it keeps a record to audit against
+	StorageWarn     StorageWarn       // the header's size warning, on every page (storage.go, R-M5ZB)
+	StorageWarnMB   int               // the threshold in force, for the settings form
+	Storage         *StorageView      // the storage view: what the hub keeps, by kind
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", h.uiPage("home"))
 	mux.HandleFunc("GET /digest", h.uiPage("digest"))
 	mux.HandleFunc("GET /projects", h.uiPage("projects"))
+	mux.HandleFunc("GET /storage", h.uiPage("storage"))
 	mux.HandleFunc("GET /chat", h.uiPage("chat"))
 	mux.HandleFunc("GET /chat/{id}", h.uiPage("chat"))
 	mux.HandleFunc("GET /chat/{id}/{chat}", h.uiPage("chat")) // a past chat, read-only
@@ -175,7 +180,13 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 		return h.AddProject(r.FormValue("path"), r.FormValue("name"))
 	})
 	post("/ui/settings", func(r *http.Request) (string, error) {
-		return h.changeSettings(r.FormValue("model"), r.FormValue("retain_days"), r.FormValue("steward_model"), r.FormValue("steward"), "", r.FormValue("max_workers"))
+		return h.changeSettingsWith(settingsChange{model: r.FormValue("model"), retain: r.FormValue("retain_days"), stewardModel: r.FormValue("steward_model"),
+			steward: r.FormValue("steward"), maxWorkers: r.FormValue("max_workers"), storageWarn: r.FormValue("storage_warn_mb")})
+	})
+	// Purging by hand (storage.go): the page's confirmation says what goes and what it frees
+	// before it sends yes; without yes the hub only says what would go.
+	post("/ui/storage/purge", func(r *http.Request) (string, error) {
+		return h.Purge(r.Form["entry"], r.FormValue("kind"), r.FormValue("before"), r.FormValue("yes") == "yes")
 	})
 	post("/ui/projects/{id}/commit-per-item", func(r *http.Request) (string, error) {
 		return h.SetCommitPerItem(r.PathValue("id"), r.FormValue("commit_per_item"))
@@ -411,7 +422,8 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		MaxWorkers: h.maxWorkers(), ServeMaxWorkers: h.cfg.MaxWorkers,
 		StewardModel: h.stewardModel(), StewardOn: !h.st.Settings.StewardOff,
 		GuardOff: h.st.Settings.GuardOff, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
-		Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL}
+		Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL,
+		StorageWarn: storageWarnFor(h.dataTotal(), h.storageWarnMB()), StorageWarnMB: h.storageWarnMB()}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}
@@ -539,6 +551,10 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 			}
 			p.CommitTasks[pr.Name] = g
 		}
+	case "storage":
+		p.Title = "Storage"
+		v := h.storageView()
+		p.Storage = &v
 	case "item":
 		it := h.st.item(id)
 		if it == nil {
@@ -646,10 +662,12 @@ func (h *Hub) uiVersion(w http.ResponseWriter, r *http.Request) {
 	v := h.version
 	a := h.activity(time.Now())
 	q := h.quotaView()
+	warnMB := h.storageWarnMB()
 	h.mu.Unlock()
+	sw := storageWarnFor(h.dataTotal(), warnMB) // walked without the hub's lock, at most every few seconds
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a, "quota": q})
+	_ = json.NewEncoder(w).Encode(map[string]any{"version": v, "activity": a, "quota": q, "storage": sw})
 }
 
 // uiRunLines sends a run's readable lines from the index the page already has, and whether
