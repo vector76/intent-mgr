@@ -102,6 +102,11 @@ func New(cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	for _, w := range st.Workers {
+		// A worker whose item has ended has nothing left to do: its token goes, including
+		// one left from a hub that kept it (R-G0KR).
+		if it := st.item(w.Item); it != nil && it.Ended() {
+			w.Token = ""
+		}
 		if w.State == WRunning {
 			w.State = WInterrupted
 			if it := st.item(w.Item); it != nil && it.Status == StRunning {
@@ -442,6 +447,11 @@ func (h *Hub) endItem(it *Item, status string) {
 	if w := h.st.worker(it.Worker); w != nil && w.State != WEnded {
 		w.State, w.EndedAt = WEnded, now()
 		h.releaseAll(w.Name)
+	}
+	for _, w := range h.st.Workers {
+		if w.Item == it.ID {
+			w.Token = "" // the hub no longer accepts it, nor an earlier attempt's (R-G0KR)
+		}
 	}
 	it.Waits = nil
 	it.Expected, it.StartWaits, it.NeedsHold = nil, nil, "" // dropped when it ends, like reservations (R-TSNS)

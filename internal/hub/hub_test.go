@@ -379,6 +379,9 @@ func TestAskParkAnswerResume(t *testing.T) {
 	id := th.addItem(root)
 
 	it := th.waitStatus(id, StParked)
+	th.mu.Lock()
+	parkedToken := th.st.worker(it.Worker).Token
+	th.mu.Unlock()
 	starts := th.messages("start")
 	if len(starts) != 1 {
 		t.Fatalf("%d first turns", len(starts))
@@ -450,9 +453,12 @@ func TestAskParkAnswerResume(t *testing.T) {
 	if runs[0].PermissionMode != "auto" {
 		t.Errorf("permission mode %q", runs[0].PermissionMode)
 	}
-	// the worker's token no longer works for anything
-	if code, _ := th.call("POST", "/v1/notes", map[string]any{"note": "late"}, w.Token); code != 409 {
-		t.Errorf("late note: %d", code)
+	// the worker's token is cleared and no longer works for anything (R-G0KR)
+	if w.Token != "" {
+		t.Errorf("ended worker keeps its token")
+	}
+	if code, msg := th.call("POST", "/v1/notes", map[string]any{"note": "late"}, parkedToken); code != 401 || !strings.Contains(msg, "unknown token") {
+		t.Errorf("late note: %d %s", code, msg)
 	}
 	if txt := th.must("GET", "/v1/runs/"+runs[0].ID, nil); !strings.Contains(txt, "Question Q-1 recorded") {
 		t.Errorf("run text lacks the client's output:\n%s", txt)
@@ -1089,12 +1095,12 @@ func TestSetItemModel(t *testing.T) {
 	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "two words"}, ""); code != 400 {
 		t.Errorf("bad model name: %d", code)
 	}
+	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "opus"}, th.workerToken()); code != 403 {
+		t.Errorf("a worker changed a model: %d", code)
+	}
 	th.must("POST", "/v1/items/"+id+"/stop", nil)
 	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "opus"}, ""); code != 409 {
 		t.Errorf("ended item: %d", code)
-	}
-	if code, _ := th.call("POST", "/v1/items/"+id+"/model", map[string]any{"model": "opus"}, th.workerToken()); code != 403 {
-		t.Errorf("a worker changed a model: %d", code)
 	}
 }
 
