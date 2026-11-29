@@ -187,7 +187,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   A finished item shouldn't be held by its own worker's cleanup, such as killing
   processes by name, which auto mode rightly refuses because it could end the owner's
   own programs, the hub included. (I-SC6M) The fix has to work for any project's work,
-  not only for testing the hub. (I-1R6D) The steward is different: it can start
+  not only for testing the hub. (I-1R6D) An audit is part of its work item, so what it
+  leaves running is ended the same way, as a backstop for an agent's mistake. (I-BKP3)
+  The steward is different: it can start
   long-running servers that outlive its turn. (I-3RRX)
 - **File reservations are advisory.** They operate through the cooperation of the agents,
   not through a mechanical mechanism such as a hook. (I-MW5P, I-GH7J)
@@ -475,6 +477,3 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Linux.** Running in a Linux container or driving a remote server is acceptable to the
   owner (I-4NF9), but not needed while the tool runs on Windows without a VM (I-2X5C).
   Whether Linux runners matter is open.
-- **Leftovers of audits.** The hub ends what a worker's run started when the run ends
-  (I-SC6M, I-1R6D), and the steward's servers outlive its turn (I-3RRX). Whether an
-  audit's leftovers are ended like a worker's is open.

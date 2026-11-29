@@ -46,11 +46,12 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   any project) is ended by the hub when the run ends, and nothing outside the run is.
   Workers are told so: they leave cleanup to the hub, or stop only processes they started
   by their own PID, and never kill processes by name. A finished item is then not held
-  for a refused cleanup command. (I-SC6M, I-1R6D)
-  *Status: built by W-C4D4 (audit AU-5). Off Windows a run's processes
+  for a refused cleanup command. (I-SC6M, I-1R6D) An audit is part of its work item, so
+  the same holds for an audit's run: the hub ends what it left running. This is a backstop
+  for an agent that forgets to stop what it started. (I-BKP3)
+  *Status: built by W-C4D4 (audit AU-5), audits included. Off Windows a run's processes
   are a process group, which a process can leave with setsid, and runs don't end with the
-  hub. It applies to audits too, which no intent asks for or rules out (open question),
-  but not to the steward's turns (R-QD62).*
+  hub. It doesn't apply to the steward's turns (R-QD62).*
 - **R-QD62** (target) A server or other long-running process the steward starts during
   its turn keeps running after the turn ends. (I-3RRX)
   *Status: built by W-ZGYF. A steward's turn is in the hub's job but has no job of its
