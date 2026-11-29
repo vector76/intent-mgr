@@ -47,6 +47,15 @@ func main() {
 		}
 		os.Exit(kit.SecretsMain(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "init" {
+		// local: a new project set up from the kit files built into imgr, with no hub (R-2C9H)
+		if cli.AsWorker() && kit.InitWrites(os.Args[2:]) {
+			fmt.Fprintln(os.Stderr, "imgr init: refused inside a run the hub started: only the owner sets a project up. "+
+				"imgr init --help, --guide, --method and --dry-run change nothing and are allowed.")
+			os.Exit(1)
+		}
+		os.Exit(kit.InitMain(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "kit" || os.Args[1] == "land" || os.Args[1] == "sync") {
 		// local: the kit's setup checks and rules, landing and syncing, with no hub (R-PJP0)
 		cmd, args := os.Args[1], os.Args[2:]

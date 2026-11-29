@@ -631,9 +631,11 @@ func readStr(root, rel string) string {
 
 // divergedRe are the problems imgr kit check reports differently from kit.py by design since
 // the switch to imgr (R-BY45): the hooks (imgr's, not Python's), the commit hook, the Python
-// command and tools (no longer needed) and the version of the kit files (R-NWN9).
+// command and tools (no longer needed), the version of the kit files (R-NWN9), and what sets
+// a project up or restores a missing METHOD.md (imgr init, from its built-in kit files, R-2C9H).
 var divergedRe = regexp.MustCompile(`(?m)^kit: PROBLEM: .*(hook running|hooks don't run|isn't the kit's commit hook|` +
-	`the Python command in|is Python \d|/tools/\w+\.py is missing|kit files are imgr's|kit files are an older imgr's).*\n`)
+	`the Python command in|is Python \d|/tools/\w+\.py is missing|kit files are imgr's|kit files are an older imgr's|` +
+	`METHOD\.md is missing|this project isn't set up).*\n`)
 
 // checkComparable is check's output without the problems that differ by design, and the exit
 // code it would have without them.

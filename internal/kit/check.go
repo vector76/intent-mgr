@@ -345,7 +345,7 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 	var problems, notes []string
 	cfgPath := k.abs(k.configName())
 	if !isFile(cfgPath) {
-		return []string{fmt.Sprintf("no %s: this project isn't set up (run the kit's bootstrap.py)", k.shown(k.configName()))}, nil
+		return []string{fmt.Sprintf("no %s: this project isn't set up (imgr init sets one up)", k.shown(k.configName()))}, nil
 	}
 	data, err := os.ReadFile(cfgPath)
 	if err != nil {
@@ -442,7 +442,7 @@ func (k *Kit) Check(dir string, out io.Writer) ([]string, error) {
 		problems = append(problems, fmt.Sprintf("%s is stale or was edited by hand (imgr kit render)", k.shown(k.rulesName())))
 	}
 	if !isFile(k.abs(k.kp("METHOD.md"))) {
-		problems = append(problems, k.shown(k.kp("METHOD.md"))+" is missing (the kit's bootstrap.py upgrade restores it)")
+		problems = append(problems, k.shown(k.kp("METHOD.md"))+" is missing (imgr init --method prints imgr's copy; in bash, imgr init --method > "+k.shown(k.kp("METHOD.md"))+" restores it)")
 	}
 	order, mentions := k.removedToolMentions()
 	for _, rel := range order {
