@@ -258,7 +258,18 @@ func init() {
 		}
 		return real(root, env, args...)
 	}
+	// Likewise the record sweep (runSweep), for a project whose capture_session.py is the
+	// stand-in sweepStub: there is no record repository to sweep into.
+	realSweep := runSweep
+	runSweep = func(root string, env []string) ([]byte, error) {
+		if data, err := os.ReadFile(filepath.Join(root, "intent-kit", "tools", "capture_session.py")); err == nil && string(data) == sweepStub {
+			return []byte("swept\n"), nil
+		}
+		return realSweep(root, env)
+	}
 }
+
+const sweepStub = "print('swept')\n"
 
 func stubEntry(root string, a []string) ([]byte, error) {
 	if a[0] == "docs" {

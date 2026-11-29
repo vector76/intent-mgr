@@ -161,6 +161,8 @@ imgr kit cite SESSION --msg N [N ...] --keys visibility,layers
 imgr kit retention [--set DAYS]          # the user's own settings only, never a project's
 imgr kit attribute NAME [--apply]        # name the author of older entries that name none
 imgr kit uninstall [--apply]             # take the kit out of this clone, leaving its folder
+imgr kit whoami [--set NAME]             # the name this clone records sessions and intent under
+imgr kit record [--remote URL]           # record/ as its own repository, with a private remote
 imgr land [BRANCH] [--no-push] [--dry-run]
 imgr sync [--quiet]
 ```
@@ -172,9 +174,28 @@ refusing before anything changes when the combined result would use an identifie
 (`go test ./internal/kit -run 'TestKit|TestLand|TestRender|TestPyJSON'` compares them). Two
 things differ: a config that isn't valid JSON is reported by `imgr kit check`, where `kit.py`
 stops with a traceback, and a merge commit made with main not checked out has LF line ends
-on Windows, where `land.py` writes CRLF. `whoami` and `record` are still `kit.py`'s. Inside a
-run the hub started, only check, reading the retention, the dry runs of attribute, uninstall
-and land, and help run.
+on Windows, where `land.py` writes CRLF. Inside a run the hub started, only check, reading the
+retention and the name, the dry runs of attribute, uninstall and land, and help run.
+
+Recording sessions is built in too. `imgr capture-session` does what `capture_session.py`
+does, and `imgr record-secrets` what `record_secrets.py` does, locally, in either layout:
+
+```
+imgr capture-session < HOOK-JSON         # as Claude Code's SessionStart, Stop and SessionEnd hooks run it
+imgr capture-session --all [--commit]    # sweep every session of the project, worktrees' included
+imgr record-secrets                      # likely secrets in the record, masked, never in full
+imgr record-secrets scan [--full]
+imgr record-secrets ignore ID [ID ...]
+imgr record-secrets scrub ID [ID ...] [--sources]   # rewrites the record's history: the owner's call
+```
+
+They copy the same files into the record, note the same author, make the same record commits,
+find the same secrets and leave the same scan state and history after a scrub as the Python
+tools (`go test ./internal/kit -run TestRecord` compares them on the same transcripts, in both
+layouts). The hub's record sweep after each run calls the same code, so it needs no Python. Its
+messages still name the Python tools, as theirs do, until the hooks and rules switch to `imgr`.
+Inside a run the hub started, `capture-session` runs (the kit's hooks run in the hub's runs
+too) and `record-secrets` only lists and scans: ignoring or scrubbing a finding is the owner's.
 
 ## Tests
 

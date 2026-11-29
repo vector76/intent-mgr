@@ -141,6 +141,8 @@ func TopHelp(role string) string {
 		fmt.Fprintf(&b, "  %-17s %s\n", "serve", "Run the hub (imgr serve --help for its options).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "entry", "Add entries to the project's intent-kit and commit its documents, locally: no hub needed (imgr entry --help).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "kit", "Check, render and tend the project's intent-kit setup, locally: no hub needed (imgr kit --help).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "capture-session", "Copy session transcripts into the private record, locally: no hub needed (imgr capture-session --help).")
+		fmt.Fprintf(&b, "  %-17s %s\n", "record-secrets", "List, ignore or scrub likely secrets in the private record, locally (imgr record-secrets --help).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "land", "Land a branch on main by the project's landing policy, locally (imgr land --help).")
 		fmt.Fprintf(&b, "  %-17s %s\n", "sync", "Bring this branch up to date with main, locally (imgr sync --help).")
 	}
@@ -174,8 +176,15 @@ const ExtractRefusedInRun = "imgr extract: refused inside a run the hub started:
 // for anything that would change the project or its branches: there the owner lands the work
 // and changes the kit's setup (R-PJP0). Checks and dry runs change nothing and are allowed.
 const KitRefusedInRun = "refused inside a run the hub started: only the owner changes the kit's setup, lands or syncs branches. " +
-	"imgr kit check, imgr kit retention without --set, imgr kit attribute and imgr kit uninstall without --apply, " +
+	"imgr kit check, imgr kit retention and imgr kit whoami without --set, imgr kit attribute and imgr kit uninstall without --apply, " +
 	"and imgr land --dry-run change nothing and are allowed."
+
+// SecretsRefusedInRun is what imgr record-secrets says inside a run the hub started, when
+// asked to ignore or scrub a finding: whether a possible secret is real, and rewriting the
+// record's history, are the owner's to decide. Listing and scanning are allowed.
+const SecretsRefusedInRun = "imgr record-secrets: refused inside a run the hub started: only the owner decides to ignore " +
+	"or scrub a possible secret (scrubbing rewrites the record's history). imgr record-secrets and imgr record-secrets scan " +
+	"list them, masked, and are allowed."
 
 // EntryAllowedInRun says whether imgr entry with these arguments may run inside a run the
 // hub started: only its help, a new identifier (id) and the duplicate check, which write nothing.

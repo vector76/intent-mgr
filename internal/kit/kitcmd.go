@@ -31,10 +31,17 @@ const KitHelp = `imgr kit: keep this project's intent-kit setup honest. It works
   imgr kit uninstall [--apply]
                        take the kit out of this clone: CLAUDE.md's import line, the capture
                        hooks, core.hooksPath and the clone's name; the kit folder is left
+  imgr kit whoami [--set NAME]
+                       show (or set) the name this clone records sessions and intent under
+  imgr kit record [--remote URL]
+                       set record/ up as its own git repo (on a fresh clone too), and connect
+                       it to a private remote: an empty one gets the record pushed to it, one
+                       that already holds the record is checked out
 
 It does what the kit's kit.py does, with the same changes and messages, in either layout
 (the kit tracked by the project's repository, or a repository of its own). The kit is
-found from the current folder. See also imgr land and imgr sync.
+found from the current folder. See also imgr land, imgr sync, imgr capture-session and
+imgr record-secrets.
 `
 
 // LandHelp is imgr land's help.
@@ -154,7 +161,8 @@ func (p parsed) val(name string) string {
 }
 
 // KitWrites says whether imgr kit with these arguments may change anything: everything but
-// its help, check, retention without --set, and attribute or uninstall without --apply.
+// its help, check, retention and whoami without --set, and attribute or uninstall without
+// --apply.
 func KitWrites(args []string) bool {
 	if len(args) == 0 {
 		return false
@@ -182,7 +190,7 @@ func KitWrites(args []string) bool {
 	switch args[0] {
 	case "check", "help", "--help", "-h":
 		return false
-	case "retention":
+	case "retention", "whoami":
 		return has("set")
 	case "attribute", "uninstall":
 		return has("apply")
@@ -280,11 +288,12 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 		specs = []option{{"set", true, false}}
 	case "attribute", "uninstall":
 		specs = []option{{"apply", false, false}}
-	case "whoami", "record":
-		fmt.Fprintf(stderr, "imgr kit: %s isn't in imgr yet; run the kit's kit.py %s\n", cmd, cmd)
-		return 2
+	case "whoami":
+		specs = []option{{"set", true, false}}
+	case "record":
+		specs = []option{{"remote", true, false}}
 	default:
-		return usageExit(stderr, "kit", fmt.Errorf("no command %q (check, render, cite, retention, attribute, uninstall)", cmd))
+		return usageExit(stderr, "kit", fmt.Errorf("no command %q (check, render, cite, retention, attribute, uninstall, whoami, record)", cmd))
 	}
 	p, err := parseOpts(args, specs)
 	if errors.Is(err, errHelp) {
@@ -294,7 +303,7 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 	if err != nil {
 		return usageExit(stderr, "kit", err)
 	}
-	want := map[string]int{"check": 0, "render": 0, "cite": 1, "retention": 0, "attribute": 1, "uninstall": 0}[cmd]
+	want := map[string]int{"check": 0, "render": 0, "cite": 1, "retention": 0, "attribute": 1, "uninstall": 0, "whoami": 0, "record": 0}[cmd]
 	if len(p.positional) > want {
 		return usageExit(stderr, "kit", fmt.Errorf("unrecognized arguments: %s", strings.Join(p.positional[want:], " ")))
 	}
@@ -388,6 +397,18 @@ func KitRun(dir string, env []string, args []string, stdout, stderr io.Writer) i
 			return reportErr(stderr, err)
 		}
 		return 0
+	case "whoami":
+		code, err := k.Whoami(p.val("set"), p.has("set"), stdout)
+		if err != nil {
+			return reportErr(stderr, err)
+		}
+		return code
+	case "record":
+		code, err := k.SetupRecord(p.val("remote"), stdout)
+		if err != nil {
+			return reportErr(stderr, err)
+		}
+		return code
 	}
 	return 2
 }

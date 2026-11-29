@@ -34,6 +34,19 @@ func main() {
 		}
 		os.Exit(kit.ExtractMain(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "capture-session" {
+		// local: session transcripts copied into the private record, with no hub (R-PJP0).
+		// The kit's hooks run in the hub's runs too, so it isn't refused there.
+		os.Exit(kit.CaptureMain(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "record-secrets" {
+		// local: secrets in the private record listed masked, ignored or scrubbed (R-PJP0)
+		if cli.AsWorker() && kit.SecretsWrites(os.Args[2:]) {
+			fmt.Fprintln(os.Stderr, cli.SecretsRefusedInRun)
+			os.Exit(1)
+		}
+		os.Exit(kit.SecretsMain(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "kit" || os.Args[1] == "land" || os.Args[1] == "sync") {
 		// local: the kit's setup checks and rules, landing and syncing, with no hub (R-PJP0)
 		cmd, args := os.Args[1], os.Args[2:]

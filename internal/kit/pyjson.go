@@ -406,10 +406,13 @@ func pyJSONStr(s string, ascii bool) string {
 }
 
 // pyDumps is json.dumps(v, indent=2, ensure_ascii=ascii).
-func pyDumps(v any, ascii bool) string {
+func pyDumps(v any, ascii bool) string { return pyDumpsIndent(v, ascii, 2) }
+
+// pyDumpsIndent is json.dumps(v, indent=indent, ensure_ascii=ascii).
+func pyDumpsIndent(v any, ascii bool, indent int) string {
 	var b strings.Builder
 	var walk func(v any, depth int)
-	pad := func(d int) string { return strings.Repeat("  ", d) }
+	pad := func(d int) string { return strings.Repeat(" ", indent*d) }
 	walk = func(v any, depth int) {
 		switch x := v.(type) {
 		case nil:

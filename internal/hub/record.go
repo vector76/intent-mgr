@@ -3,11 +3,9 @@ package hub
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -301,33 +299,30 @@ func withoutPaths(list, drop []string) []string {
 // sweepRecord copies the project's session transcripts, the worker's included, into the
 // private record and commits it (the hooks don't copy a run the hub killed). session is the
 // run's.
+// It runs imgr capture-session --all --commit's code in this process, so it needs no Python.
 func (h *Hub) sweepRecord(root, session string) string {
-	tool := filepath.Join("intent-kit", "tools", "capture_session.py")
-	if _, err := os.Stat(filepath.Join(root, tool)); err != nil {
+	if !hasKit(root) {
 		return "not recorded: the project has no intent-kit"
 	}
 	kitMu.Lock()
 	defer kitMu.Unlock()
-	out, err := h.kitTool(root, session, 3*time.Minute, tool, "--all", "--commit")
+	out, err := runSweep(root, kitEnv(session))
 	if err != nil {
 		return "record sweep failed: " + lastLines(strings.TrimSpace(string(out))+" "+err.Error(), 3)
 	}
 	return "swept into the record"
 }
 
-// kitTool runs one of the kit's tools for an agent. session is that agent's Claude session
-// (the steward's, or the worker's whose item it is for): it goes to the tool as
-// CLAUDE_CODE_SESSION_ID, so the kit's prepare-commit-msg hook names it in the commit's
-// Session trailer instead of falling back to intent-kit/.state/current-session, which holds
-// whichever session in the checkout started last. With no session ("") the variable is
-// left unset.
-func (h *Hub) kitTool(root, session string, timeout time.Duration, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, h.cfg.Python, args...)
-	cmd.Dir = root
-	cmd.Env = kitEnv(session)
-	return cmd.CombinedOutput()
+// runSweep copies the project's session transcripts into its private record and commits it
+// (imgr capture-session --all --commit, package kit), with env as the tool's environment.
+// It returns what the tool printed, and an error if it failed. Tests replace it to stand in
+// for a kit.
+var runSweep = func(root string, env []string) ([]byte, error) {
+	var buf bytes.Buffer
+	if code := kit.CaptureRun(filepath.Join(root, "intent-kit"), env, []string{"--all", "--commit"}, strings.NewReader(""), &buf, &buf); code != 0 {
+		return buf.Bytes(), fmt.Errorf("imgr capture-session: exit status %d", code)
+	}
+	return buf.Bytes(), nil
 }
 
 // runEntry runs the kit's entries and document commits (imgr entry: entry.py's command
@@ -342,14 +337,17 @@ var runEntry = func(root string, env []string, args ...string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// kitEntry runs imgr entry for an agent, as kitTool runs a kit tool: session is that
-// agent's Claude session, named in the Session line of what it commits ("" for none, when
-// the kit's fallback, its current-session file, applies). No Python is needed.
+// kitEntry runs imgr entry for an agent. session is that agent's Claude session (the
+// steward's, or the worker's whose item it is for), named in the Session line of what it
+// commits instead of the kit's fallback, intent-kit/.state/current-session, which holds
+// whichever session in the checkout started last ("" for none, when the fallback applies).
+// No Python is needed.
 func (h *Hub) kitEntry(root, session string, args ...string) ([]byte, error) {
 	return runEntry(root, kitEnv(session), args...)
 }
 
-// kitEnv is the environment of a kit tool run for the given session ("" for none).
+// kitEnv is the environment of a kit tool run for the given session ("" for none): the
+// session goes to it as CLAUDE_CODE_SESSION_ID, as Claude Code gives it to the kit's hooks.
 func kitEnv(session string) []string {
 	env := append(childEnv(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 	if session != "" {

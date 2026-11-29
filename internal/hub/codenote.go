@@ -177,7 +177,7 @@ func (h *Hub) writeCodeNote(j codeNoteJob) (string, error) {
 }
 
 // kitGit runs git in the kit's repository for an agent's session, so the kit's commit hook
-// names that session in the commit's Session trailer, as for the kit's own tools (kitTool).
+// names that session in the commit's Session trailer, as for the kit's own tools (kitEnv).
 func kitGit(kit, session string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
