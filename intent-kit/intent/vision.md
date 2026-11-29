@@ -131,8 +131,13 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   commit) quietly do nothing, and the person is told that `imgr` is the preferred way
   to work. Reading the kit stays allowed and is a benefit, with low expectations, as
   with a separate kit, where nothing points to it but an agent may find it and judge it
-  informative. This comes after the three separate-kit steps are done; the work isn't
-  planned until then, since those steps may change it. (I-GWQ9, I-AXBX)
+  informative. How the person is told is open, as long as they are told even when
+  `imgr` is missing. A repository whose kit files were written by a newer `imgr` than
+  the one installed is noticed and said so, not half-worked. Existing projects set up
+  with the Python kit are converted by an `imgr` command that swaps the tools and hooks
+  for `imgr`; their record stays as it is. This comes after the three separate-kit steps
+  are done; the work isn't planned until then, since those steps may change it.
+  (I-GWQ9, I-AXBX, I-ANDC)
 - Onboarding a new project, integrated or separate kit, may use the kit's markdown files
   embedded in the `imgr` executable, so setup needs no external source or download. This
   is onboarding work, apart from the layout and the move from Python. (I-AXBX)
