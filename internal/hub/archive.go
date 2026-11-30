@@ -63,33 +63,60 @@ func (h *Hub) Archive(ids []string) (string, error) {
 	return fmt.Sprintf("Archived %s. %s", strings.Join(done, ", "), archiveNote), nil
 }
 
-// ArchiveAllEnded archives every ended item not yet archived, and leaves the others.
+// ArchiveAllEnded archives every ended item and global audit not yet archived that the work
+// item list shows, and leaves the others. A hidden project's ended items and audits are never
+// taken (R-70NW, I-PA82): whether one is archived may mark something the owner still has to
+// review, and hiding a project mustn't disturb that. The UI's button, the API and imgr archive
+// --all-ended all come here, and the button's count is of the same things (archiveAllTakes).
 func (h *Hub) ArchiveAllEnded() (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var done []string
+	left := 0
 	for _, it := range h.st.Items {
-		if it.Ended() && it.ArchivedAt == "" {
+		switch {
+		case h.archiveAllTakes(it):
 			h.archive(it)
 			done = append(done, it.ID)
+		case it.Ended() && it.ArchivedAt == "":
+			left++ // a hidden project's
 		}
 	}
 	items := len(done)
 	for _, a := range h.st.Audits {
-		if a.Item == "" && a.ended() && a.ArchivedAt == "" {
+		switch {
+		case h.archiveAllTakesAudit(a):
 			a.ArchivedAt = now()
 			done = append(done, a.ID)
+		case a.Item == "" && a.ended() && a.ArchivedAt == "":
+			left++
 		}
 	}
+	var note string
+	if left > 0 {
+		note = fmt.Sprintf(" %d ended work item(s) or global audit(s) of hidden projects were left as they are; show the project to archive them.", left)
+	}
 	if len(done) == 0 {
-		return "No ended work items or global audits wait to be archived.", nil
+		return "No ended work items or global audits on the list wait to be archived." + note, nil
 	}
 	h.changed()
 	what := fmt.Sprintf("%d ended work item(s)", items)
 	if n := len(done) - items; n > 0 {
 		what += fmt.Sprintf(" and %d ended global audit(s)", n)
 	}
-	return fmt.Sprintf("Archived %s: %s. %s", what, strings.Join(done, ", "), archiveNote), nil
+	return fmt.Sprintf("Archived %s: %s. %s%s", what, strings.Join(done, ", "), archiveNote, note), nil
+}
+
+// archiveAllTakes says whether "Archive all ended" takes a work item: it has ended, isn't
+// archived, and the work item list shows it (not a hidden project's, R-70NW). Callers hold h.mu.
+func (h *Hub) archiveAllTakes(it *Item) bool {
+	return it.Ended() && it.ArchivedAt == "" && !h.itemHidden(it)
+}
+
+// archiveAllTakesAudit is archiveAllTakes for a global audit; an item's audit goes with its
+// item. Callers hold h.mu.
+func (h *Hub) archiveAllTakesAudit(a *Audit) bool {
+	return a.Item == "" && a.ended() && a.ArchivedAt == "" && !h.auditHidden(a)
 }
 
 // Unarchive shows an archived item in the lists again.

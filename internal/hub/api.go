@@ -258,7 +258,7 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) { return h.SetItemModel(c.id, c.str("model")) }},
 	{"POST", "/v1/archive", "Archive ended work items or global audits (AU-n), so the lists leave them out; nothing else about them changes.", "owner",
 		[]Field{f("items", "array", "the ended work items or global audits to archive", false),
-			f("all_ended", "boolean", "archive every ended work item and global audit instead", false)},
+			f("all_ended", "boolean", "archive every ended work item and global audit the work list shows instead (never a hidden project's)", false)},
 		func(h *Hub, c *call) (string, error) {
 			items := c.list("items")
 			switch {

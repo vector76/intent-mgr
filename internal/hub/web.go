@@ -128,7 +128,7 @@ type page struct {
 	Items           []uiItem
 	Board           []boardRow         // Inbox & work's list: the work items and global audits, newest first (R-HGS2)
 	Uncommitted     []uncommittedGroup // per project: done items waiting to be committed by hand (commit.go)
-	EndedUnarchived int                // ended items and global audits not yet archived: what "Archive all ended" would take (R-QQZ1)
+	EndedUnarchived int                // ended items and global audits not yet archived that the list shows: what "Archive all ended" would take (R-QQZ1, R-70NW)
 	ArchivedCount   int                // archived items and global audits, listed only when "Show archived" is ticked
 	Projects        []Project
 	ShownProjects   []Project    // the projects that count as shown (hide.go, R-70NW): the steward's list of projects
@@ -525,8 +525,8 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		h.fillInbox(p)
 		for i := len(h.st.Items) - 1; i >= 0; i-- {
 			it := h.st.Items[i]
-			if it.Ended() && it.ArchivedAt == "" {
-				p.EndedUnarchived++ // what "Archive all ended" takes, hidden projects' items too
+			if h.archiveAllTakes(it) {
+				p.EndedUnarchived++ // what "Archive all ended" takes: shown items only (R-70NW)
 			}
 			if h.itemHidden(it) {
 				continue // a hidden project's ended item, archived or not (R-70NW)
@@ -625,7 +625,7 @@ func (h *Hub) fillBoard(p *page) {
 		if a.Item != "" {
 			continue // an item's audit shows on its item's row
 		}
-		if a.ended() && a.ArchivedAt == "" {
+		if h.archiveAllTakesAudit(a) {
 			p.EndedUnarchived++
 		}
 		if h.auditHidden(a) {

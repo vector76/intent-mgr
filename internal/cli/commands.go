@@ -312,7 +312,7 @@ var Commands = []Command{
 			"dropped, and no worker ever starts for it."},
 	{Name: "archive", Role: "owner", Summary: "Archive ended work items or global audits, so the lists leave them out.",
 		Method: "POST", Path: "/v1/archive", Positional: "[ITEM|AUDIT...]", ListField: "items",
-		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped, failed or dropped) and every ended global audit"}},
+		Flags: []Flag{{Name: "all-ended", Key: "all_ended", Bool: true, Desc: "archive every ended work item (done, stopped, failed or dropped) and every ended global audit the work list shows; a hidden project's are left as they are"}},
 		Notes: "Only an item that has ended can be archived. Nothing else about it changes: its report, history,\n" +
 			"runs and decisions stay, and 'imgr show ITEM' still shows it. 'imgr items --archived' lists archived\n" +
 			"items; 'imgr unarchive ITEM' lists one again. Archived items are still deleted from the hub when the\n" +
