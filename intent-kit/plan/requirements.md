@@ -579,3 +579,9 @@ what workers send up, built without stopping for the owner's questions.
   uses the kit's files built into the `imgr` executable, so setup needs no external
   source or download. (I-AXBX)
   *Status: built by W-3HF6 (audit AU-29).*
+- **R-39RH** (target) A project added to the hub without a kit can be onboarded from
+  within its steward chat. The steward follows the onboarding guide, asking the owner the
+  setup questions in the chat; once the owner has seen the dry run and said yes, it runs
+  `imgr init` and commits the setup files. The config cites the owner's setup answers by
+  their hub message IDs. The owner's words about the project said before the kit existed
+  can then be captured as the project's first intent entries. (I-6DW4, I-8EWP, D-43CR)
