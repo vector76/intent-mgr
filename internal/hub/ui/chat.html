@@ -22,7 +22,8 @@
 <p class="meta">Add a project first, on the <a href="/projects">Projects &amp; settings</a> page. Each project has its own steward.</p>
 {{else}}
 <h1>Steward of {{.ChatProject.Name}}</h1>
-{{if gt (len .Projects) 1}}<div class="meta">Other projects: {{range .Projects}}{{if ne .ID $.ChatProject.ID}}<a href="/chat/{{.Name}}">{{.Name}}</a> {{end}}{{end}}</div>{{end}}
+{{/* Hidden projects with nothing active aren't offered (R-70NW); the chat open stays open, hidden or not. */}}{{$others := false}}{{range .ShownProjects}}{{if ne .ID $.ChatProject.ID}}{{$others = true}}{{end}}{{end}}
+{{if $others}}<div class="meta">Other projects: {{range .ShownProjects}}{{if ne .ID $.ChatProject.ID}}<a href="/chat/{{.Name}}">{{.Name}}</a> {{end}}{{end}}</div>{{end}}
 <p class="meta">Your words are kept exactly as you write them. The steward records the ones that state or change what you want as intent, keeps the vision and requirements current, and proposes work items for you to approve.</p>
 {{if .ChatPast}}
 <div class="chatbar">

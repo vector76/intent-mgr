@@ -553,9 +553,14 @@ func (h *Hub) ItemsListText(project string, archived bool) string {
 		return "No work items yet. The steward proposes them: talk to it in the chat, or with imgr chat --project NAME TEXT."
 	}
 	var b strings.Builder
-	hidden := 0
+	hidden, ofHidden := 0, 0
 	for _, it := range h.st.Items {
 		if project != "" && it.Project != project {
+			continue
+		}
+		// A hidden project's ended items (R-70NW); the steward's list of its own project keeps them.
+		if project == "" && h.itemHidden(it) {
+			ofHidden++
 			continue
 		}
 		if it.ArchivedAt != "" && !archived {
@@ -590,6 +595,9 @@ func (h *Hub) ItemsListText(project string, archived bool) string {
 	b.WriteString(h.deadlocksText())
 	if hidden > 0 {
 		fmt.Fprintf(&b, "%d archived item(s) not shown; imgr items --archived lists them.\n", hidden)
+	}
+	if ofHidden > 0 {
+		fmt.Fprintf(&b, "%d ended item(s) of hidden projects not shown; imgr project-settings NAME --visibility show lists them again.\n", ofHidden)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

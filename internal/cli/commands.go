@@ -273,6 +273,7 @@ var Commands = []Command{
 		Method: "POST", Path: "/v1/projects/{id}/settings", Positional: "PROJECT", IDParam: true,
 		Flags: []Flag{
 			{Name: "commit-per-item", Arg: "on|off", Key: "commit_per_item", Desc: "whether each work item is committed when it is done (on by default)"},
+			{Name: "visibility", Arg: "show|hide", Desc: "hide the project to cut clutter: its ended items leave the lists; anything active still shows (shown by default)"},
 		},
 		Notes: "With commit per item off, done items wait as done but not committed; commit them together with\n" +
 			"imgr commit-done PROJECT, which also commits by hand at any time. Each project has its own setting."},

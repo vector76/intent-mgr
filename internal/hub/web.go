@@ -131,6 +131,8 @@ type page struct {
 	EndedUnarchived int                // ended items and global audits not yet archived: what "Archive all ended" would take (R-QQZ1)
 	ArchivedCount   int                // archived items and global audits, listed only when "Show archived" is ticked
 	Projects        []Project
+	ShownProjects   []Project    // the projects that count as shown (hide.go, R-70NW): the steward's list of projects
+	ProjectCol      bool         // the work table has a Project column: two or more projects count as shown (R-X38C, R-70NW)
 	Digest          []uiDecision // decisions made on the owner's behalf: the inbox's Decided for you (R-ZYGD)
 	BlockedCount    int          // the inbox's Blocked or waiting section: deadlocks, blocked and stuck waiting items
 	CommitCount     int          // the inbox's Waiting to be committed section: done items and commit tasks listed
@@ -240,6 +242,9 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	})
 	post("/ui/projects/{id}/commit-per-item", func(r *http.Request) (string, error) {
 		return h.SetCommitPerItem(r.PathValue("id"), r.FormValue("commit_per_item"))
+	})
+	post("/ui/projects/{id}/visibility", func(r *http.Request) (string, error) {
+		return h.SetProjectHidden(r.PathValue("id"), r.FormValue("visibility"))
 	})
 	post("/ui/projects/{id}/commit-done", func(r *http.Request) (string, error) { return h.CommitDone(r.PathValue("id")) })
 	post("/ui/projects/{id}/audit", func(r *http.Request) (string, error) { return h.StartAudit(r.PathValue("id")) })
@@ -496,6 +501,8 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}
+	p.ShownProjects = h.shownProjects()
+	p.ProjectCol = len(p.ShownProjects) > 1
 	mkItem := h.uiItemOf
 	for _, r := range h.st.Reservations {
 		p.Reservations = append(p.Reservations, *r)
@@ -518,12 +525,15 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		h.fillInbox(p)
 		for i := len(h.st.Items) - 1; i >= 0; i-- {
 			it := h.st.Items[i]
+			if it.Ended() && it.ArchivedAt == "" {
+				p.EndedUnarchived++ // what "Archive all ended" takes, hidden projects' items too
+			}
+			if h.itemHidden(it) {
+				continue // a hidden project's ended item, archived or not (R-70NW)
+			}
 			p.Items = append(p.Items, mkItem(it))
-			switch {
-			case it.ArchivedAt != "":
+			if it.ArchivedAt != "" {
 				p.ArchivedCount++
-			case it.Ended():
-				p.EndedUnarchived++
 			}
 		}
 		h.fillBoard(p)
@@ -615,6 +625,12 @@ func (h *Hub) fillBoard(p *page) {
 		if a.Item != "" {
 			continue // an item's audit shows on its item's row
 		}
+		if a.ended() && a.ArchivedAt == "" {
+			p.EndedUnarchived++
+		}
+		if h.auditHidden(a) {
+			continue // a hidden project's ended audit (R-70NW)
+		}
 		ua := &uiAudit{Audit: a.snapshot()}
 		if pr := h.st.project(a.Project); pr != nil {
 			ua.ProjectName = pr.Name
@@ -625,11 +641,8 @@ func (h *Hub) fillBoard(p *page) {
 		if a.State == AuQueued && h.stopped() {
 			ua.StopWait = stopWaitReason
 		}
-		switch {
-		case a.ArchivedAt != "":
+		if a.ArchivedAt != "" {
 			p.ArchivedCount++
-		case a.ended():
-			p.EndedUnarchived++
 		}
 		audits = append(audits, ua)
 	}
@@ -654,7 +667,7 @@ func (h *Hub) fillBoard(p *page) {
 	}
 }
 
-// fillChat fills the left half: the steward chat sel names (see chatCookie), or the first
+// fillChat fills the left half: the steward chat sel names (see chatCookie), or the first shown
 // project's current chat when sel is empty. It is false when sel names a project or a chat
 // that isn't there. The caller holds h.mu.
 func (h *Hub) fillChat(p *page, sel string) bool {
@@ -669,6 +682,12 @@ func (h *Hub) fillChat(p *page, sel string) bool {
 		}
 	} else if len(h.st.Projects) > 0 {
 		pr = h.st.Projects[0]
+		for _, q := range h.st.Projects { // the first project shown, if any is (R-70NW)
+			if h.projectShown(q) {
+				pr = q
+				break
+			}
+		}
 	}
 	if pr != nil {
 		pc := *pr

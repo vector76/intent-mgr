@@ -153,11 +153,11 @@
   <span class="meta">Archiving only hides an ended item or audit here: archived or not, it is deleted from the hub {{.RetainDays}} days after it ends.</span>
 </div>
 <table>
-<tr><th>Item</th><th>Status</th><th>Title</th>{{if gt (len .Projects) 1}}<th>Project</th>{{end}}<th>Worker</th><th></th></tr>
+<tr><th>Item</th><th>Status</th><th>Title</th>{{if .ProjectCol}}<th>Project</th>{{end}}<th>Worker</th><th></th></tr>
 {{range .Board}}{{with .Item}}
 <tr{{if .ArchivedAt}} class="archived"{{end}} data-part="row-{{.ID}}"><td class="mono"><a href="/items/{{.ID}}">{{.ID}}</a></td><td><span class="st {{.Status}}">{{label .Status}}</span>{{with .AuditGoing}} <span class="st {{if eq .State "queued"}}waiting{{else}}running{{end}}" title="The item's audit, a read-only run before its commit">audit {{.ID}} {{.State}}</span>{{end}}{{if .StopWait}} <span class="st waiting" title="It waits because {{.StopWait}}">hub stopped</span>{{end}}{{if .QuotaWait}} <span class="st waiting" title="It waits because {{.QuotaWait}}">no slack release</span>{{end}}{{if .Uncommitted}} <span class="st held">not committed</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
 <td>{{.Title}}{{if .Unconfirmed}} <span class="meta">({{.Unconfirmed}} unconfirmed)</span>{{end}}
-{{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .StartWait}}<div class="meta">Waiting to start: it {{.StartWait}}.</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td>{{if gt (len $.Projects) 1}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">{{.Worker}}</td>
+{{range .WaitsFor}}<div class="meta">waits for {{.Text}}</div>{{end}}{{if .StartWait}}<div class="meta">Waiting to start: it {{.StartWait}}.</div>{{end}}{{if .Deadlock}}<div class="meta"><b>Deadlock:</b> {{.Deadlock}}</div>{{end}}</td>{{if $.ProjectCol}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">{{.Worker}}</td>
 <td class="row-action">{{if .ArchivedAt}}<form method="post" action="/ui/items/{{.ID}}/unarchive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Unarchive</button></form>
 {{else if .IsEnded}}<form method="post" action="/ui/items/{{.ID}}/archive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Archive</button></form>{{end}}</td></tr>
 {{end}}{{with .Audit}}
@@ -167,7 +167,7 @@
 {{if .Summary}}{{expand (print "audit-" .ID) .Summary}}{{end}}
 {{if .Findings}}<details><summary>Its findings ({{len .Findings}})</summary>{{range .Findings}}<div class="card"><div class="meta">{{.ID}}{{if .Followup}}, follow-up {{.Followup}}{{end}}</div>{{expand (print "finding-" .ID) .Text}}</div>{{end}}</details>{{end}}
 {{else if eq .State "queued"}}<div class="meta">Waiting to start{{if .StopWait}}: {{.StopWait}}; it starts on its own once you turn the stop off{{end}}.</div>
-{{else}}<div class="meta">Running since {{when .StartedAt}}: a read-only run in a fresh session. Its findings go to the steward as follow-ups.</div>{{end}}</td>{{if gt (len $.Projects) 1}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">auditor</td>
+{{else}}<div class="meta">Running since {{when .StartedAt}}: a read-only run in a fresh session. Its findings go to the steward as follow-ups.</div>{{end}}</td>{{if $.ProjectCol}}<td>{{.ProjectName}}</td>{{end}}<td class="mono">auditor</td>
 <td class="row-action">{{if .ArchivedAt}}<form method="post" action="/ui/audits/{{.ID}}/unarchive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Unarchive</button></form>
 {{else if .IsEnded}}<form method="post" action="/ui/audits/{{.ID}}/archive" class="inline"><input type="hidden" name="back" value="/"><button class="small">Archive</button></form>{{end}}</td></tr>
 {{end}}{{end}}

@@ -42,6 +42,9 @@ type Project struct {
 	// Commit per item (R-8HK1, commit.go) is on unless the owner turned it off for this
 	// project; stored inverted so projects from before the setting have it on.
 	CommitByHand bool `json:",omitempty"`
+	// Hidden by the owner to cut clutter (hide.go, R-70NW): its ended items are left out of
+	// the lists, and it is left out of the steward's list while it has nothing active.
+	Hidden bool `json:",omitempty"`
 }
 
 type Item struct {

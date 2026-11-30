@@ -231,8 +231,11 @@ var Routes = []Route{
 			return h.Purge(c.list("entries"), c.str("kind"), c.str("before"), c.flag("yes"))
 		}},
 	{"POST", "/v1/projects/{id}/settings", "Show a project's settings, or change them.", "owner",
-		[]Field{f("commit_per_item", "string", "on or off: whether each work item is committed when it is done (on by default)", false)},
-		func(h *Hub, c *call) (string, error) { return h.SetCommitPerItem(c.id, c.str("commit_per_item")) }},
+		[]Field{f("commit_per_item", "string", "on or off: whether each work item is committed when it is done (on by default)", false),
+			f("visibility", "string", "show or hide: a hidden project's ended work items are left out of the lists, and it isn't offered in the steward's list while it has nothing active (shown by default)", false)},
+		func(h *Hub, c *call) (string, error) {
+			return h.ProjectSettings(c.id, c.str("commit_per_item"), c.str("visibility"))
+		}},
 	{"POST", "/v1/projects/{id}/commit-done", "Start a commit task for everything uncommitted in a project's folder (done items waiting, and changes nobody committed), in one commit.", "owner", nil,
 		func(h *Hub, c *call) (string, error) { return h.CommitDone(c.id) }},
 	{"POST", "/v1/projects/{id}/audit", "Start a global audit of a project: a read-only run in a fresh session; its findings go to the steward as follow-ups.", "owner", nil,
