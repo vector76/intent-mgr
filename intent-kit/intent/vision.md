@@ -463,14 +463,14 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   Enter sends a chat message and Shift+Enter adds a line, as in other chat tools; a
   setting swaps that for Enter adding a line and Ctrl+Enter sending. (I-GGZZ)
   The owner can start a fresh chat with the steward, to save the steward's context. Past
-  chats go to a list where they can be read and resumed. (I-GVWH) The New chat button sits
-  near the bottom of the steward page, so it is in reach after a long chat without
-  scrolling back up. (I-MWWC)
+  chats go to a list where they can be read and resumed. (I-GVWH)
   The steward side has a bar fixed at its top, the same height as the Inbox & work /
   Projects & settings bar on the right, so the owner can always see which project's
   steward they're talking to however long the chat gets. It says "Steward of" with a
   drop-down to pick the project, and a second drop-down of that project's past chats in
-  place of the collapsible list. (I-SCHQ)
+  place of the collapsible list. (I-SCHQ) The New chat button is in that bar too, so it is
+  in reach after a long chat without scrolling (I-MWWC), made smaller if need be so the
+  bar keeps its height and the layout isn't disturbed. (I-50AR)
   The steward can look through past chats on demand, when the owner refers to an older
   feature or chat, to see what they mean; past chats aren't loaded into its context
   automatically. (I-FEM2)
