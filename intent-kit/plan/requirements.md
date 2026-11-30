@@ -231,8 +231,12 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   still show in the work and inbox lists. Hiding the project whose steward chat is open
   leaves that chat open. For R-X38C, only projects that are shown count, a hidden
   project with active items counting as shown, so with one such project the column is
-  left out. (I-54Q1, I-FGJM)
-  *Status: not yet built.*
+  left out. "Archive all ended" archives only the ended items the list shows, never a
+  hidden project's, and its count is of those items alone: archived or not may mark
+  something the owner still has to review, and hiding a project mustn't disturb that.
+  (I-54Q1, I-FGJM, I-PA82)
+  *Status: built by W-5Z74, except that "Archive all ended" still counts and archives
+  hidden projects' ended items.*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*

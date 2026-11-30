@@ -365,7 +365,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   items and inbox items still show, and while it has any it stays in the steward list.
   The switch is a selection on the project's row; hiding the project whose chat is open
   leaves the chat open; and one shown project counts as one project for leaving out
-  the project column. (I-54Q1, I-FGJM)
+  the project column. (I-54Q1, I-FGJM) "Archive all ended" is a convenience for clearing
+  the current view, so it archives only the ended items shown and counts only those:
+  whether an item is archived may mean it still needs review, and a hidden project's
+  items are left as they are. (I-PA82)
 - **The worker model is an option the tool provides**, not fixed; Sonnet by default.
   (I-HHXT)
 - **How many runs go at once is a setting** on the settings page, changed while the hub
