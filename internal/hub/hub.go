@@ -308,7 +308,8 @@ func (h *Hub) AddProject(path, name string) (string, error) {
 	kit := ""
 	switch {
 	case !hasKit(abs):
-		kit += "\nNote: it has no intent-kit, so answers will be kept only in the hub, not recorded as intent."
+		kit += "\nNote: it has no intent-kit, so answers will be kept only in the hub, not recorded as intent. " +
+			"Its steward can set it up from the chat, and offers to do so on its first turn."
 	case separateKit(abs):
 		kit += "\nIt has a separate intent-kit, a repository of its own: the record is committed there, and the code repository's commits " +
 			"get plain messages, with no identifiers or Session lines."

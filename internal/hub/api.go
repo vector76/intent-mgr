@@ -118,6 +118,10 @@ var Routes = []Route{
 		func(h *Hub, c *call) (string, error) {
 			return h.Capture(c.worker, c.list("messages"), c.list("questions"), c.str("slug"), c.list("tags"))
 		}},
+	{"POST", "/v1/cite-setup", "Cite the owner's setup answers in the project's intent-kit config by their hub message IDs, as setup answers and not intent.", "steward",
+		[]Field{f("ids", "array", "the owner's message IDs (M-5), or intent entries (I-K7QM)", true),
+			f("keys", "array", "the config settings they set", true)},
+		func(h *Hub, c *call) (string, error) { return h.CiteSetup(c.worker, c.list("ids"), c.list("keys")) }},
 	{"POST", "/v1/items/propose", "Propose a work item; the owner approves its checks.", "steward",
 		[]Field{f("title", "string", "short title", true), f("goal", "string", "the goal", true),
 			f("cites", "array", "requirement IDs", false), f("checks", "string", "acceptance checks", false),

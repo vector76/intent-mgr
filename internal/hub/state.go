@@ -253,6 +253,7 @@ type Steward struct {
 	Batch                                             []string          `json:",omitempty"` // the owner's messages its running turn answers
 	Waiting                                           []string          `json:",omitempty"` // intent entries it captured, not yet committed (repo-relative paths, R-B11Z)
 	WaitingSums                                       map[string]string `json:",omitempty"` // SHA-256 of each waiting intent entry as capture wrote it (intentlog.go, R-5PVE)
+	NoKitSessions                                     []string          `json:",omitempty"` // its sessions (chats) started with the instructions for a project with no intent-kit, which onboard it (R-39RH)
 }
 
 // dropWaiting forgets the waiting entries in paths, once they are committed.
@@ -283,6 +284,7 @@ type ChatMessage struct {
 	Reply                       string      `json:",omitempty"` // for an owner's message: the message that answered it
 	Run                         string      `json:",omitempty"`
 	Images                      []ChatImage `json:",omitempty"` // attached by the owner, kept in the hub's data folder (chatimages.go)
+	SetupFor                    []string    `json:",omitempty"` // the config settings it is cited for, as a setup answer and not intent (R-39RH)
 }
 
 // Audit is one read-only audit run (audit.go): an item's (R-H0WT), scoped to what it touched,

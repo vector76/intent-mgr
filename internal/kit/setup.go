@@ -100,6 +100,41 @@ func (k *Kit) Cite(dir, session string, msgs []int, keys []string, out io.Writer
 			return &failure{msg: fmt.Sprintf("kit: --msg numbers run from 1 to %d; see imgr extract --list", len(found)), whole: true}
 		}
 	}
+	var refs []any
+	for _, n := range msgs {
+		r := newObj()
+		r.set("session", found[n-1].sid)
+		r.set("message", found[n-1].ts)
+		refs = append(refs, r)
+	}
+	return k.citeRefs(refs, keys, out)
+}
+
+// HubMessage is one of the owner's messages in Intent Manager's hub, as a citation names it:
+// its hub ID (M-5) and when it was sent.
+type HubMessage struct{ ID, At string }
+
+// CiteHub records under "sources" the owner's messages in the hub's chat with the project's
+// steward that set these config settings, by their hub IDs: the steward hears the owner as hub
+// messages, not as messages of a Claude Code session (D-43CR). Each is cited as
+// {"hub_message": "M-5", "at": "<when it was sent>"}. An intent entry (I-K7QM) is cited by its
+// identifier alone, as a choice changed later is.
+func (k *Kit) CiteHub(msgs []HubMessage, entries []string, keys []string, out io.Writer) error {
+	var refs []any
+	for _, m := range msgs {
+		r := newObj()
+		r.set("hub_message", m.ID)
+		r.set("at", m.At)
+		refs = append(refs, r)
+	}
+	for _, e := range entries {
+		refs = append(refs, e)
+	}
+	return k.citeRefs(refs, keys, out)
+}
+
+// citeRefs adds the citations to each setting's list under "sources", once each.
+func (k *Kit) citeRefs(refs []any, keys []string, out io.Writer) error {
 	var unknown []string
 	for _, key := range keys {
 		if !citeKey(key) {
@@ -129,13 +164,6 @@ func (k *Kit) Cite(dir, session string, msgs []int, keys []string, out io.Writer
 	}
 	if !ok {
 		return &failure{msg: "kit: " + k.shown(k.configName()) + "'s \"sources\" isn't an object", whole: true}
-	}
-	var refs []any
-	for _, n := range msgs {
-		r := newObj()
-		r.set("session", found[n-1].sid)
-		r.set("message", found[n-1].ts)
-		refs = append(refs, r)
 	}
 	for _, key := range keys {
 		have, ok := cfgVal(sources, key).([]any)

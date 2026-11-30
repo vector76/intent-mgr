@@ -1,10 +1,13 @@
 package hub
 
 import (
+	"bytes"
 	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"intent-mgr/internal/kit"
 )
 
 // The steward: one standing agent per project, the one the owner talks to (founding design
@@ -186,8 +189,19 @@ func (h *Hub) launchSteward(s *Steward) error {
 	}
 	body := wrapHub(strings.Join(parts, "\n\n---\n\n"))
 	kind, message := "resume", body
-	if s.Runs == 0 {
+	// Which instructions this session has: those for a project with no kit (which onboard it,
+	// R-39RH) or the usual ones. Settled once the run has started.
+	kitNow, noKitSession := hasKit(p.Path), containsStr(s.NoKitSessions, s.SessionID)
+	switch {
+	case s.Runs == 0:
 		kind, message = "start", StewardPacket(p, s.Name)+"\n\n"+body
+		noKitSession = !kitNow
+	case kitNow && noKitSession:
+		// The project was onboarded since this session started: from this turn the steward
+		// works as it does for any project with a kit.
+		message = "The project now has an intent-kit. From this turn on, these are your instructions, in place of the ones " +
+			"for a project with no kit that this chat started with:\n\n" + StewardPacket(p, s.Name) + "\n\n" + body
+		noKitSession = false
 	}
 	var batch []string
 	var images []map[string]any // the images of the owner's messages in this turn, after its text
@@ -200,14 +214,40 @@ func (h *Hub) launchSteward(s *Steward) error {
 		}
 	}
 	run := &Run{ID: h.st.next("run"), Worker: s.Name, Project: p.ID, Kind: kind, Model: h.stewardModel(), StartedAt: now()}
-	if _, err := h.startProcess(p, run, s.SessionID, s.Runs > 0, h.agentEnv(s.Token, s.Name, "steward"), message, images, "", h.stewardSettle); err != nil {
+	// IMGR_PROJECT names the steward's project folder: imgr init allows the steward to set up
+	// only that folder, and only while it has no intent-kit (D-43CR).
+	env := append(h.agentEnv(s.Token, s.Name, "steward"), "IMGR_PROJECT="+p.Path)
+	if _, err := h.startProcess(p, run, s.SessionID, s.Runs > 0, env, message, images, "", h.stewardSettle); err != nil {
 		return err
 	}
 	s.State, s.Inbox, s.Batch = "running", nil, batch
+	s.NoKitSessions = withoutStr(s.NoKitSessions, s.SessionID)
+	if noKitSession {
+		s.NoKitSessions = append(s.NoKitSessions, s.SessionID)
+	}
 	s.Runs++
 	c.SeenSeq = h.st.StateSeq
 	h.changed()
 	return nil
+}
+
+func containsStr(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func withoutStr(list []string, s string) []string {
+	var out []string
+	for _, x := range list {
+		if x != s {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 func containsMsg(inbox []string, id string) bool {
@@ -324,9 +364,16 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 			h.mu.Unlock()
 			return "", refuse(404, "%s is not a message from the owner in this chat", id)
 		}
-		if m.IntentID != "" {
+		// Words kept in the hub only, while the project had no kit, can become intent entries
+		// once it has one (R-39RH).
+		if m.IntentID != "" && !(m.IntentID == "hub-only" && hasKit(p.Path)) {
 			h.mu.Unlock()
 			return "", refuse(409, "%s is already recorded as %s", m.ID, m.IntentID)
+		}
+		if len(m.SetupFor) > 0 {
+			h.mu.Unlock()
+			return "", refuse(409, "%s is cited in the config as the owner's setup answer for %s, which isn't intent about the project",
+				m.ID, strings.Join(m.SetupFor, ", "))
 		}
 		if strings.TrimSpace(m.Text) == "" {
 			h.mu.Unlock()
@@ -402,6 +449,89 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	}
 	return fmt.Sprintf("Recorded %s as %s, the owner's words exactly. Now bring the vision and requirements up to date and commit them with imgr commit-docs: "+
 		"%s goes in the same commit. If you don't commit this turn, the hub commits %s on its own when your turn ends.", strings.Join(mids, ", "), intentID, intentID, intentID), nil
+}
+
+var intentEntryIDRe = regexp.MustCompile(`^I-[0-9A-Z]{4}$`)
+
+// CiteSetup records, under "sources" in the project's intent-kit config, the owner's chat
+// messages that set these settings while onboarding the project, by their hub message IDs
+// (D-43CR), or an intent entry that did. A setup answer isn't intent: a message cited here
+// can't then be captured, and a message already captured is cited by its entry instead.
+// The config waits uncommitted; commit-docs commits it.
+func (h *Hub) CiteSetup(steward string, ids, keys []string) (string, error) {
+	if len(ids) == 0 {
+		return "", refuse(400, "name the owner's message(s) (M-5) or intent entries (I-K7QM) that set the settings")
+	}
+	if len(keys) == 0 {
+		return "", refuse(400, "name the config settings they set with --keys")
+	}
+	h.mu.Lock()
+	s, p, err := h.stewardCaller(steward)
+	if err != nil {
+		h.mu.Unlock()
+		return "", err
+	}
+	if !hasKit(p.Path) {
+		h.mu.Unlock()
+		return "", refuse(409, "this project has no intent-kit yet: set it up with imgr init first, then cite the answers")
+	}
+	var msgs []kit.HubMessage
+	var entries, mids []string
+	for _, id := range ids {
+		if intentEntryIDRe.MatchString(id) {
+			if !intentEntryExists(p.Path, id) {
+				h.mu.Unlock()
+				return "", refuse(404, "no intent entry %s in this project's intent log", id)
+			}
+			entries = append(entries, id)
+			continue
+		}
+		m := h.st.chat(id)
+		if m == nil || m.Project != p.ID || m.From != "owner" {
+			h.mu.Unlock()
+			return "", refuse(404, "%s is neither a message from the owner in this project's chats nor an intent entry (I-K7QM)", id)
+		}
+		if m.IntentID != "" && m.IntentID != "hub-only" {
+			h.mu.Unlock()
+			return "", refuse(409, "%s is recorded as intent, %s: cite the entry instead (imgr cite-setup %s --keys ...)", m.ID, m.IntentID, m.IntentID)
+		}
+		msgs = append(msgs, kit.HubMessage{ID: m.ID, At: m.At})
+		mids = append(mids, m.ID)
+	}
+	session, root := s.SessionID, p.Path
+	h.mu.Unlock()
+
+	kitMu.Lock()
+	k, oerr := kit.Open(filepath.Join(root, "intent-kit"), kitEnv(session))
+	var out bytes.Buffer
+	if oerr == nil {
+		oerr = k.CiteHub(msgs, entries, keys, &out)
+	}
+	kitMu.Unlock()
+	if oerr != nil {
+		return "", refuse(400, "not cited: %v", oerr)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, id := range mids {
+		if m := h.st.chat(id); m != nil {
+			for _, key := range keys {
+				if !containsStr(m.SetupFor, key) {
+					m.SetupFor = append(m.SetupFor, key)
+				}
+			}
+		}
+	}
+	h.changed()
+	return fmt.Sprintf("Cited %s for %s in intent-kit/config.json, as setup answers and not intent. Commit it with imgr commit-docs.",
+		strings.Join(ids, ", "), strings.Join(keys, ", ")), nil
+}
+
+// intentEntryExists says whether the project's intent log has an entry with this identifier,
+// committed or waiting.
+func intentEntryExists(root, id string) bool {
+	m, _ := filepath.Glob(filepath.Join(root, "intent-kit", "intent", "log", id+"-*.md"))
+	return len(m) > 0
 }
 
 // ProposeItem adds a work item the steward proposes; only the owner approves its checks.

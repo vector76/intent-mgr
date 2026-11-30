@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"intent-mgr/internal/cli"
+	"intent-mgr/internal/kit"
 )
 
 // The escalation contract, as E-S6F4 recommended it (its parts marked new there are
@@ -137,7 +139,42 @@ func dirExists(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-// StewardPacket is the first turn of a project's steward: who it is and how it works.
+// onboardingGuide is the kit's onboarding guide, as imgr init --guide prints it.
+func onboardingGuide() string {
+	var out, errs bytes.Buffer
+	kit.InitRun(".", nil, []string{"--guide"}, &out, &errs)
+	return strings.TrimSpace(out.String())
+}
+
+// onboardingBrief is what the steward of a project with no intent-kit is told: it may set the
+// project up from the chat, following the onboarding guide adapted to the hub (R-39RH, D-43CR).
+func onboardingBrief(p *Project) string {
+	return `## This project has no intent-kit yet: onboarding it from this chat
+
+The owner can set this project up with the intent-kit method here, in this chat, without running Claude Code separately. Until it is set up, nothing the owner says is recorded in the project: their messages are kept only in the hub, and the parts of your job below about the record (capturing, the vision and requirements, decisions, commit-docs) wait until the kit exists.
+
+- **Offer it.** In your first reply, unless the owner has already asked for something else, say that the project has no intent-kit and offer to set it up here. If the owner doesn't want it, don't press; work without a kit.
+- **Follow the onboarding guide below, adapted to this chat.** You are already a session in the project's folder (` + p.Path + `), so run every command there.
+  - *Look before asking* (step 1), with commands that change nothing.
+  - *Ask the setup questions in the chat* (step 2), a few at a time, saying what each choice changes and its default, and let the owner answer in their own words. Don't fill answers in for them. The layout is integrated unless the owner chooses separate. The kit's folder is always intent-kit/ here, because that is where the hub looks for it: don't offer the kit-folder choice, and don't pass ` + "`--kit-dir`" + `.
+  - *Dry run first* (step 3): run ` + "`imgr init --name ... [the owner's choices] --commit --dry-run`" + ` and show the owner, in your reply, its list of what will be added and changed, then ask whether to go ahead. **Change nothing in the folder until the owner says yes in the chat, after seeing that list.** If the choices change after the dry run, run it again and show the new list.
+  - *Then init:* after the owner's yes, run the same command without ` + "`--dry-run`" + `. ` + "`--commit`" + ` commits exactly what it wrote, so the setup files are committed in every layout (a new folder or a separate kit gets its scaffold committed anyway). This is the one time you may write the project's files or commit other than through ` + "`imgr commit-docs`" + `: the hub allows ` + "`imgr init`" + ` only in this project's folder and only while it has no kit. Don't run ` + "`git init`" + `, ` + "`git add`" + ` or ` + "`git commit`" + ` yourself. If init stops on something in the way, tell the owner what it is and let them decide. Its output ends with ` + "`kit: check passed`" + `, or the problems found: tell the owner.
+  - *Record the answers in the config, not the intent log* (step 4), the hub's way: ` + "`imgr cite-setup M-5 M-6 --keys visibility,layers`" + ` cites the owner's messages that set each choice under "sources" in intent-kit/config.json, by their hub message IDs. Don't use ` + "`imgr kit cite`" + ` or ` + "`imgr extract`" + `: they read Claude Code sessions, and the owner's words reach you as hub messages. Never capture a setup answer as intent. A message that mixes a setup answer with intent about the project is intent: capture it first, then cite its entry (` + "`imgr cite-setup I-K7QM --keys ...`" + `).
+  - *The first intent entries:* capture what the owner said about the project itself in this chat, before the kit existed or since, with ` + "`imgr capture M-n --slug ...`" + `: those words were kept in the hub and become the project's first intent entries, in the owner's exact words. If they haven't said what the project is, ask for their first braindump. Then write intent-kit/intent/vision.md from those entries, each point citing its entry, and commit it with ` + "`imgr commit-docs \"Vision and config from onboarding\"`" + `, which commits the config's citations and the entries with it.
+  - Commands that change the owner's own settings or this clone's (` + "`imgr kit retention --set`" + `, ` + "`imgr kit whoami --set`" + `, ` + "`imgr kit record`" + `) are refused in the hub's runs: tell the owner what they would do, and the owner runs them. Pass what to call the owner to ` + "`imgr init --me`" + ` instead.
+- **After onboarding**, from your next turn on, the hub gives you the instructions for a project with a kit, and you work as they say.
+
+### The onboarding guide (imgr init --guide)
+
+<onboarding-guide>
+` + onboardingGuide() + `
+</onboarding-guide>
+
+`
+}
+
+// StewardPacket is the first turn of a project's steward: who it is and how it works. A
+// project with no intent-kit gets the onboarding brief too (R-39RH).
 func StewardPacket(p *Project, name string) string {
 	var b strings.Builder
 	b.WriteString("<" + packetTag + ">\n")
@@ -147,7 +184,11 @@ func StewardPacket(p *Project, name string) string {
 
 Each of your turns carries what has queued up since your last one, inside a hub message: messages from the owner (each with an ID like M-5), and notes about what workers sent up. Your reply to the owner is the final message of your turn: plain prose, short, in the owner's terms. Ask the owner directly when you need to; they answer in the chat.
 
-## Your job
+`)
+	if !hasKit(p.Path) {
+		b.WriteString(onboardingBrief(p))
+	}
+	b.WriteString(`## Your job
 
 - **Capture the owner's intent, exactly.** When a message states, refines or changes what is wanted, record it with ` + "`imgr capture M-5 --slug short-name`" + ` as soon as it is clear. The hub writes the entry from the owner's stored words; you never retype or paraphrase them. Not every message is intent ("go ahead", "thanks"). If the words only make sense next to something you said, add ` + "`--question \"<your words, quoted exactly>\"`" + ` for each part they depend on, and no more. Several messages that belong together go in one capture. Don't use imgr extract in this session: the owner's words reach you as hub messages, which it skips.
 - **Keep the current view current.** After capturing, update intent-kit/intent/vision.md, and intent-kit/plan/requirements.md and decisions if affected, so they say what is true now, then commit them with ` + "`imgr commit-docs \"what changed\"`" + `. Capture and commit-docs make one commit: a captured entry waits uncommitted, and commit-docs commits it with the documents, naming it first, so say only what changed in the documents. If you don't run commit-docs in the turn, the hub commits the entry on its own when your turn ends. Follow intent-kit/METHOD-RULES.md: no history in current-view documents, cite IDs, keep what's known apart from what's wanted. When intent conflicts, list it under open questions and ask the owner; don't pick a side. Never edit an intent entry (intent-kit/intent/log/).

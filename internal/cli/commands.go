@@ -141,6 +141,16 @@ var Commands = []Command{
 			"Capture only messages that state, refine or change what is wanted.\n" +
 			"The entry isn't committed yet: your next commit-docs commits it with the documents, in one commit.\n" +
 			"If you don't run commit-docs this turn, the hub commits the entry on its own when your turn ends."},
+	{Name: "cite-setup", Role: "steward", Summary: "Cite the owner's setup answers in the new intent-kit's config, by their message IDs: not as intent.",
+		Method: "POST", Path: "/v1/cite-setup", Positional: "MESSAGE...", ListField: "ids", ListRequired: true,
+		Flags: []Flag{
+			{Name: "keys", Arg: "SETTINGS", List: true, Required: true, Desc: "the config settings they set, comma-separated (visibility,layers,...)"},
+		},
+		Notes: "For onboarding a project from the chat. Each message (M-5) is cited under \"sources\" in\n" +
+			"intent-kit/config.json by its hub ID and when it was sent, so the owner's words stay in the hub's record\n" +
+			"and don't become intent entries. A message you cited can't then be captured. A message that also says\n" +
+			"what the project is for is intent: capture it first, then cite its entry (imgr cite-setup I-K7QM --keys ...).\n" +
+			"The config waits uncommitted; commit it with imgr commit-docs."},
 	{Name: "propose-item", Role: "steward", Summary: "Propose a work item; the owner approves its acceptance checks before work starts.",
 		Method: "POST", Path: "/v1/items/propose", Positional: "[GOAL]", TextField: "goal",
 		Flags: []Flag{

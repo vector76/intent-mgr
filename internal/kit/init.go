@@ -62,6 +62,11 @@ Choices (imgr init --guide says what each means; the agent asks the owner):
   --me NAME                                  what to call the person setting it up (default: Claude
                                              Code's account name, else git's user.name). Kept in this
                                              clone's git config, not committed
+  --commit                                   in an existing repository (integrated), commit what it
+                                             wrote, and only that, on the current branch; refused if
+                                             changes are already staged, or CLAUDE.md or the settings
+                                             file it merges into have uncommitted changes. A new folder
+                                             or a separate kit gets its scaffold committed anyway
   --dry-run                                  show what would be added and changed; change nothing
 
 The kit files written are this imgr's: its config.json names their version ("` + versionKey + `"),
@@ -86,11 +91,55 @@ func InitWrites(args []string) bool {
 	return !p.has("dry-run") && !p.has("guide") && !p.has("method")
 }
 
+// InitStewardRefusal says why a project's steward, in a run the hub started, may not run imgr
+// init with these arguments, or "" if it may. The one case a steward sets a project up is
+// onboarding from its chat: only in its own project's folder (project, the folder the hub
+// started it in), and only while that folder has no intent-kit. dir is where it runs from.
+func InitStewardRefusal(args []string, dir, project string) string {
+	p, err := parseOpts(args, initSpecs)
+	if err != nil {
+		return "" // imgr init refuses it anyway, changing nothing
+	}
+	if project == "" {
+		return "the hub didn't say which project this steward is for"
+	}
+	target := dir
+	if len(p.positional) >= 1 {
+		target = p.positional[0]
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(dir, target)
+		}
+	}
+	if !samePath(target, project) {
+		return "a steward sets up only its own project's folder, " + project
+	}
+	if d := p.val("kit-dir"); d != "" && d != "intent-kit" {
+		return "the hub looks for a project's kit in intent-kit/, so a steward sets one up there (leave out --kit-dir)"
+	}
+	if HasKit(project) {
+		return "this project already has an intent-kit; a steward sets a project up only when it has none"
+	}
+	return ""
+}
+
+// HasKit says whether a project folder has an intent-kit of any kind: in intent-kit/ (set up by
+// imgr or by the Python tools), or in the folder its CLAUDE.md imports the rules from.
+func HasKit(project string) bool {
+	if isFile(filepath.Join(project, "intent-kit", "config.json")) || isKitFolder(filepath.Join(project, "intent-kit")) {
+		return true
+	}
+	if data, err := os.ReadFile(filepath.Join(project, "CLAUDE.md")); err == nil && importLineRe.Match(data) {
+		return true // it says it has one; even a broken kit isn't one to set up again
+	}
+	return false
+}
+
 // initSpecs are imgr init's options.
 var initSpecs = []option{{"name", true, false}, {"summary", true, false}, {"visibility", true, false},
 	{"layers", true, false}, {"stances", true, false}, {"landing", true, false}, {"no-push", false, false},
 	{"agents", true, false}, {"backplane", false, false}, {"main-branch", true, false}, {"kit-dir", true, false},
 	{"separate", false, false}, {"record-remote", true, false}, {"me", true, false}, {"dry-run", false, false},
+	{"commit", false, false},
 	{"guide", false, false}, {"method", false, false}}
 
 // InitMain is imgr init, run from the current folder.
@@ -100,7 +149,7 @@ func InitMain(args []string) int { return cmdMain(InitRun, args) }
 type initChoices struct {
 	project, summary, visibility, landing, agents, mainBranch, kitDir, remote, me string
 	layers, stances                                                               []string
-	push, backplane, separate, dryRun                                             bool
+	push, backplane, separate, dryRun, commit                                     bool
 }
 
 // InitRun is imgr init for the folder named on the command line, relative to dir.
@@ -137,6 +186,7 @@ func InitRun(dir string, env []string, args []string, stdout, stderr io.Writer) 
 		remote: p.val("record-remote"), me: pyStrip(p.val("me")),
 		layers: splitList(p.val("layers")), stances: splitList(p.val("stances")),
 		push: !p.has("no-push"), backplane: p.has("backplane"), separate: p.has("separate"), dryRun: p.has("dry-run"),
+		commit: p.has("commit"),
 	}
 	if errs := c.validate(); len(errs) > 0 {
 		fmt.Fprintln(stderr, "imgr init: "+strings.Join(errs, "; "))
@@ -436,6 +486,19 @@ func initProject(root string, env []string, c initChoices, out io.Writer) error 
 		if hp != "" && hp != c.kitDir+"/githooks" {
 			blockers = append(blockers, fmt.Sprintf("core.hooksPath is already %s; the Session: trailer hook needs %s/githooks", pyRepr(hp), c.kitDir))
 		}
+		if c.commit {
+			// --commit commits these whole: changes of the owner's own in them would go in too
+			for _, rel := range []string{"CLAUDE.md", settingsRel} {
+				if pyStrip(initGit(env, root, "status", "--porcelain", "--", rel).stdout) != "" {
+					blockers = append(blockers, rel+" has changes not committed (or isn't tracked), which --commit would commit "+
+						"with the scaffold; commit or put them aside first, or leave out --commit")
+				}
+			}
+			if pyStrip(initGit(env, root, "diff", "--cached", "--name-only").stdout) != "" {
+				blockers = append(blockers, "changes are already staged, which --commit would commit with the scaffold; "+
+					"commit or unstage them first, or leave out --commit")
+			}
+		}
 		if isFile(filepath.Join(root, ".git", "hooks", "prepare-commit-msg")) && hp == "" {
 			blockers = append(blockers, ".git/hooks/prepare-commit-msg exists and would stop running; merge it into "+
 				c.kitDir+"/githooks/ by hand first")
@@ -557,6 +620,13 @@ func initProject(root string, env []string, c initChoices, out io.Writer) error 
 	} else {
 		fmt.Fprintf(out, "  render %s/METHOD-RULES.md and import it from CLAUDE.md (one @%s/METHOD-RULES.md line)\n", c.kitDir, c.kitDir)
 	}
+	if !c.separate && isRepo {
+		if c.commit {
+			fmt.Fprintln(out, "  commit what it wrote, on the current branch")
+		} else {
+			fmt.Fprintln(out, "  (not committed: review it and commit it, or run with --commit)")
+		}
+	}
 	if c.dryRun {
 		fmt.Fprintln(out, "imgr init: dry run; nothing was changed")
 		return nil
@@ -656,6 +726,28 @@ func initProject(root string, env []string, c initChoices, out io.Writer) error 
 			where += " in " + c.kitDir + "/, the kit's own repository"
 		}
 		fmt.Fprintf(out, "imgr init: committed the scaffold %s\n", where)
+	} else if c.commit {
+		// only what init wrote: the kit folder, and CLAUDE.md and the settings it merged into
+		paths := []string{c.kitDir}
+		for _, rel := range []string{"CLAUDE.md", settingsRel} {
+			if exists(filepath.Join(root, filepath.FromSlash(rel))) {
+				paths = append(paths, rel)
+			}
+		}
+		if err := initGitCheck(env, repoDir, append([]string{"add", "--"}, paths...)...); err != nil {
+			return err
+		}
+		if err := initGitCheck(env, repoDir, "update-index", "--chmod=+x", "--", kitHookRel); err != nil {
+			return err
+		}
+		msg := "Set up " + c.project + " with intent-kit (imgr, kit files version " + fmt.Sprint(FilesVersion) + ")"
+		// nothing else was staged (a blocker otherwise), so the index holds only these, with the
+		// hook's executable bit, which commit --only would take from the working tree instead
+		if err := initGitCheck(env, repoDir, "commit", "-q", "-m", msg); err != nil {
+			return err
+		}
+		branch := pyStrip(initGit(env, repoDir, "symbolic-ref", "--short", "-q", "HEAD").stdout) // where it went
+		fmt.Fprintf(out, "imgr init: committed the scaffold on %s (%s)\n", branch, strings.Join(paths, ", "))
 	} else {
 		if err := initGitCheck(env, repoDir, "add", "--chmod=+x", "--", kitHookRel); err != nil {
 			return err
@@ -676,7 +768,7 @@ func initProject(root string, env []string, c initChoices, out io.Writer) error 
 		fmt.Fprintln(out, "kit: check passed")
 	}
 	fmt.Fprintln(out, "\nimgr init: next steps (imgr init --guide has the detail):")
-	if !commitScaffold {
+	if !commitScaffold && !c.commit {
 		fmt.Fprintf(out, "  - review and commit the scaffold on %s (git status)\n", c.mainBranch)
 	}
 	if isRepo {

@@ -378,3 +378,54 @@ func TestInitWrites(t *testing.T) {
 		}
 	}
 }
+
+// --commit in an existing repository commits exactly what init wrote, the hook executable,
+// leaving the owner's other changes alone; with changes already staged, or uncommitted changes
+// in CLAUDE.md, it changes nothing.
+func TestInitCommitExisting(t *testing.T) {
+	env := initEnv(t)
+	root := t.TempDir()
+	gitIn(t, env, root, "init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(root, "CLAUDE.md"), []byte("# Mine\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0o644)
+	gitIn(t, env, root, "add", "-A")
+	gitIn(t, env, root, "commit", "-q", "-m", "code")
+	os.WriteFile(filepath.Join(root, "notes.txt"), []byte("mine, untracked\n"), 0o644)
+
+	os.WriteFile(filepath.Join(root, "CLAUDE.md"), []byte("# Mine, edited\n"), 0o644)
+	if code, out, errs := runInit(t, root, env, "--name", "Mine", "--me", "Owner", "--commit"); code == 0 ||
+		!strings.Contains(out+errs, "CLAUDE.md has changes not committed") || exists(filepath.Join(root, "intent-kit")) {
+		t.Fatalf("init --commit with CLAUDE.md edited (%d):\n%s%s", code, out, errs)
+	}
+	gitIn(t, env, root, "checkout", "--", "CLAUDE.md")
+	os.WriteFile(filepath.Join(root, "main.go"), []byte("package main // staged\n"), 0o644)
+	gitIn(t, env, root, "add", "main.go")
+	if code, out, errs := runInit(t, root, env, "--name", "Mine", "--me", "Owner", "--commit"); code == 0 ||
+		!strings.Contains(out+errs, "already staged") || exists(filepath.Join(root, "intent-kit")) {
+		t.Fatalf("init --commit with a change staged (%d):\n%s%s", code, out, errs)
+	}
+	gitIn(t, env, root, "reset", "-q", "--", "main.go")
+
+	code, out, errs := runInit(t, root, env, "--name", "Mine", "--me", "Owner", "--commit")
+	if code != 0 || !strings.Contains(out, "committed the scaffold on main") {
+		t.Fatalf("init --commit failed (%d):\n%s%s", code, out, errs)
+	}
+	if n := gitIn(t, env, root, "rev-list", "--count", "HEAD"); n != "2" {
+		t.Errorf("%s commits, want 2", n)
+	}
+	status := gitIn(t, env, root, "status", "--porcelain")
+	if !strings.Contains(status, "M main.go") || !strings.Contains(status, "?? notes.txt") || strings.Contains(status, "intent-kit") ||
+		strings.Contains(status, "CLAUDE.md") || strings.Contains(status, ".claude") {
+		t.Errorf("init --commit committed the wrong things; left:\n%s", status)
+	}
+	if mode := gitIn(t, env, root, "ls-files", "-s", "--", "intent-kit/githooks/prepare-commit-msg"); !strings.HasPrefix(mode, "100755") {
+		t.Errorf("the commit hook isn't committed executable: %s", mode)
+	}
+	checkPasses(t, root, env)
+}
+
+func TestInitWritesCommit(t *testing.T) {
+	if !InitWrites([]string{"--name", "x", "--commit"}) || InitWrites([]string{"--name", "x", "--commit", "--dry-run"}) {
+		t.Error("InitWrites misreads --commit")
+	}
+}

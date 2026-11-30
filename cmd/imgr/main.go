@@ -54,9 +54,18 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "init" {
 		// local: a new project set up from the kit files built into imgr, with no hub (R-2C9H)
 		if cli.AsWorker() && kit.InitWrites(os.Args[2:]) {
-			fmt.Fprintln(os.Stderr, "imgr init: refused inside a run the hub started: only the owner sets a project up. "+
-				"imgr init --help, --guide, --method and --dry-run change nothing and are allowed.")
-			os.Exit(1)
+			// The one exception: a project's steward onboarding its own project, which has no
+			// intent-kit, once the owner has said yes in the chat (D-43CR).
+			why := "only the owner sets a project up"
+			if cli.Role() == "steward" {
+				wd, _ := os.Getwd()
+				why = kit.InitStewardRefusal(os.Args[2:], wd, os.Getenv("IMGR_PROJECT"))
+			}
+			if why != "" {
+				fmt.Fprintln(os.Stderr, "imgr init: refused inside a run the hub started: "+why+". "+
+					"imgr init --help, --guide, --method and --dry-run change nothing and are allowed.")
+				os.Exit(1)
+			}
 		}
 		os.Exit(kit.InitMain(os.Args[2:]))
 	}

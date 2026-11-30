@@ -123,7 +123,10 @@ Show the owner the list of what will be added and merged. Then run it again with
   its own repository, sets `core.hooksPath` and commits the scaffold on main.
 - **Integrated, existing repository:** it writes and merges but doesn't commit. `CLAUDE.md`
   keeps everything it had, plus a short section ending in `@intent-kit/METHOD-RULES.md`.
-  Show `git status`. With the owner's OK, commit the scaffold on the main branch.
+  Show `git status`. With the owner's OK, commit the scaffold on the main branch. Or, with
+  `--commit`, it commits exactly what it wrote itself; it then refuses to start if changes
+  are already staged, or if `CLAUDE.md` or the settings file it merges into has changes of
+  the owner's not yet committed.
 - **Separate:** it makes `intent-kit/` a repository of its own and commits the scaffold
   there; the project's repository gets only the two lines in `.git/info/exclude`.
 
@@ -145,6 +148,11 @@ imgr kit cite <this session id> --msg 4 5 --keys layers,landing
 The session id is in the `CLAUDE_CODE_SESSION_ID` environment variable. `cite` records each
 message's session and timestamp under `"sources"` in `intent-kit/config.json`, and `--list`
 then marks those messages `c`.
+
+When the project is onboarded from its steward's chat in Intent Manager's hub, the owner's
+words reach the steward as hub messages (M-5), not as messages of a Claude Code session:
+the steward cites them with `imgr cite-setup M-5 --keys visibility` and captures intent with
+`imgr capture M-6 --slug ...`, and `imgr kit cite` and `imgr extract` don't apply.
 
 The project's intent log starts with **the owner's first words about the project itself**.
 If they've already said what it is in this session, capture those messages
