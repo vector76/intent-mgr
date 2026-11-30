@@ -353,6 +353,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   stopped, failed and so on) can be archived, and a checkbox shows or hides archived
   items. (I-XCM4) When the hub has only one project, the work item table has no project
   column. (I-PRM8)
+  The project list may grow large, so each project can be shown or hidden. A hidden
+  project is left out of the list of stewards to pick from, and its ended work items
+  are left out of the work item lists, archived or not, so they needn't be archived to
+  get them out of the way. Hiding only clears clutter: a hidden project's active work
+  items and inbox items still show. (I-54Q1)
 - **The worker model is an option the tool provides**, not fixed; Sonnet by default.
   (I-HHXT)
 - **How many runs go at once is a setting** on the settings page, changed while the hub
