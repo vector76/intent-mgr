@@ -313,7 +313,7 @@ what workers send up, built without stopping for the owner's questions.
   resumable; one chat per project is current at a time. (I-GVWH) The New chat button is
   in the fixed "Steward of" bar (R-G9BB), in reach after a long chat without scrolling.
   (I-MWWC, I-50AR)
-  *Status: built (audit AU-1), except that New chat is still near the bottom.*
+  *Status: built (audit AU-1); New chat moved into the bar by W-B3DK (audit AU-2).*
 - **R-G9BB** (target) The steward side has a bar fixed at its top, the same height as the
   bar on the right that switches between Inbox & work and Projects & settings, so it
   stays visible however far the chat scrolls. It reads "Steward of" with a drop-down to
@@ -321,8 +321,8 @@ what workers send up, built without stopping for the owner's questions.
   replaces the collapsible past-chats section. (I-SCHQ) The New chat button sits in the
   bar as well, made smaller if need be so the bar keeps its height and the layout isn't
   disturbed. (I-50AR)
-  *Status: the bar and its drop-downs built by W-NEPZ (audit AU-1), not yet checked in a
-  browser; New chat still near the bottom.*
+  *Status: built by W-NEPZ and W-B3DK (audits AU-1, AU-2); the bar's alignment, narrow
+  layout and light and dark look not yet checked in a browser.*
 - **R-89EY** (target) The steward can list, read and search the project's past chats on
   demand, so when the owner refers to an older feature or chat it can find what they mean.
   Past chats aren't loaded into its context automatically. (I-FEM2)
