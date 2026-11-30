@@ -178,6 +178,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   README: one that rebuilds `imgr` and the tray build and restarts the tray app, and a
   plain one that starts the tray app with no arguments, for a double-click or a shortcut.
   (I-K5K0)
+  *Status: built by W-R9MX (audit AU-4); the README's build steps now install `imgr` with
+  `go install`, as build-run.bat does.*
 - **R-53W3** (target) On Windows the hub has a tray mode, chosen by its own option
   beside the console mode, which stays as it is. In tray mode the hub has no window or
   console, and the programs it starts (workers, the steward, git, go and the like) open
