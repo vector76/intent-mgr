@@ -222,6 +222,17 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-X38C** (target) When the hub has only one project, the table of work items shows no
   project column; with two or more projects it shows it. (I-PRM8)
   *Status: built (audit AU-1).*
+- **R-70NW** (target) The owner can hide or show each project with a control on its row
+  of the project list in Projects & settings; the setting belongs to the hub, not the
+  browser, and survives a restart. A hidden project is left out of the steward
+  drop-down, and its ended work items (done, stopped, failed and so on) are left out of
+  the work item lists, whether or not archived items are shown. A hidden project that
+  has active work items or inbox items still appears in the drop-down, and those items
+  still show in the work and inbox lists. Hiding the project whose steward chat is open
+  leaves that chat open. For R-X38C, only projects that are shown count, a hidden
+  project with active items counting as shown, so with one such project the column is
+  left out. (I-54Q1, I-FGJM)
+  *Status: not yet built.*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
