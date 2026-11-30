@@ -415,7 +415,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   sees a token and nothing touches the clipboard; the owner works in the UI, not the
   command line, so tray mode gives no token for owner commands. Popups can say when the
   owner is needed. It is started on demand, not at sign-in: unlike the usage dashboard,
-  which tracks quota all the time, Intent Manager runs when it is used. (I-JYAQ) The icon
+  which tracks quota all the time, Intent Manager runs when it is used. (I-JYAQ) Two batch
+  files in the repository, described in the README, make that easy: one rebuilds and
+  restarts the tray app, and a plain one starts it, for a double-click or a shortcut with
+  no arguments. (I-K5K0) The icon
   is a square cut into three horizontal layers with small gaps, like stacked flat boxes, in
   a medium-dark green. (I-HSJ5) The top layer shows the inbox, the middle the steward and
   the bottom the workers: the top has tiers of severity, red for what brings a popup

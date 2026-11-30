@@ -174,6 +174,10 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   and act as the owner. Agents reading the browser's cookie store, console output or the
   hub process are out of scope. (I-FEZJ, I-1RZ7, I-JYAQ)
   *Status: built (audit AU-1).*
+- **R-DM4W** (target) The repository has two Windows batch files, both described in the
+  README: one that rebuilds `imgr` and the tray build and restarts the tray app, and a
+  plain one that starts the tray app with no arguments, for a double-click or a shortcut.
+  (I-K5K0)
 - **R-53W3** (target) On Windows the hub has a tray mode, chosen by its own option
   beside the console mode, which stays as it is. In tray mode the hub has no window or
   console, and the programs it starts (workers, the steward, git, go and the like) open
