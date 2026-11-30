@@ -321,8 +321,9 @@ what workers send up, built without stopping for the owner's questions.
   replaces the collapsible past-chats section. (I-SCHQ) The New chat button sits in the
   bar as well, made smaller if need be so the bar keeps its height and the layout isn't
   disturbed. (I-50AR)
-  *Status: built by W-NEPZ and W-B3DK (audits AU-1, AU-2); the bar's alignment, narrow
-  layout and light and dark look not yet checked in a browser.*
+  *Status: built by W-NEPZ and W-B3DK (audits AU-1, AU-2); the owner has seen it in the
+  browser and is happy with the button's place. The narrow layout and the other colour mode
+  haven't been checked specifically.*
 - **R-89EY** (target) The steward can list, read and search the project's past chats on
   demand, so when the owner refers to an older feature or chat it can find what they mean.
   Past chats aren't loaded into its context automatically. (I-FEM2)
