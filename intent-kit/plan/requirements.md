@@ -319,6 +319,8 @@ what workers send up, built without stopping for the owner's questions.
   stays visible however far the chat scrolls. It reads "Steward of" with a drop-down to
   pick the project, and a second drop-down listing that project's past chats, which
   replaces the collapsible past-chats section. (I-SCHQ)
+  *Status: built by W-NEPZ (audit AU-1); the bar's alignment, narrow layout and light and
+  dark look not yet checked in a browser.*
 - **R-89EY** (target) The steward can list, read and search the project's past chats on
   demand, so when the owner refers to an older feature or chat it can find what they mean.
   Past chats aren't loaded into its context automatically. (I-FEM2)
