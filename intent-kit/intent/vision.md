@@ -466,6 +466,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   chats go to a list where they can be read and resumed. (I-GVWH) The New chat button sits
   near the bottom of the steward page, so it is in reach after a long chat without
   scrolling back up. (I-MWWC)
+  The steward side has a bar fixed at its top, the same height as the Inbox & work /
+  Projects & settings bar on the right, so the owner can always see which project's
+  steward they're talking to however long the chat gets. It says "Steward of" with a
+  drop-down to pick the project, and a second drop-down of that project's past chats in
+  place of the collapsible list. (I-SCHQ)
   The steward can look through past chats on demand, when the owner refers to an older
   feature or chat, to see what they mean; past chats aren't loaded into its context
   automatically. (I-FEM2)

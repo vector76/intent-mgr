@@ -314,6 +314,11 @@ what workers send up, built without stopping for the owner's questions.
   near the bottom of the steward page, in reach after a long chat without scrolling up.
   (I-MWWC)
   *Status: built (audit AU-1).*
+- **R-G9BB** (target) The steward side has a bar fixed at its top, the same height as the
+  bar on the right that switches between Inbox & work and Projects & settings, so it
+  stays visible however far the chat scrolls. It reads "Steward of" with a drop-down to
+  pick the project, and a second drop-down listing that project's past chats, which
+  replaces the collapsible past-chats section. (I-SCHQ)
 - **R-89EY** (target) The steward can list, read and search the project's past chats on
   demand, so when the owner refers to an older feature or chat it can find what they mean.
   Past chats aren't loaded into its context automatically. (I-FEM2)
