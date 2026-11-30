@@ -604,6 +604,6 @@ what workers send up, built without stopping for the owner's questions.
 - **R-626F** (target) The project's documents, code, comments, UI text and commit messages
   use American spellings, not British ones. The owner's own words (intent entries and
   quotations of them) stay as written. (I-TZMG)
-  *Status: the vision, requirements, README, research guide and the founding design's own
-  text are in American spelling; the code, its UI text and the kit's starter files not
-  yet. Decisions, lessons and experiments are records and keep their wording.*
+  *Status: the vision, requirements and CLAUDE.md are in American spelling; the README,
+  research guide, founding design, code, UI text and the kit's starter files not yet.
+  Decisions, lessons and experiments are records and keep their wording.*
