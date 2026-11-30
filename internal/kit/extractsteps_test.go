@@ -561,13 +561,13 @@ func TestExtractSteps(t *testing.T) {
 // The list over each kind of transcript a session leaves (what the parity tests once
 // compared on this machine's real transcripts): a forked session and its inherited
 // messages, dialog answers, messages queued while the agent worked, a program's prompt in
-// a session whose typed messages are labelled, a compacted session's summary, messages
+// a session whose typed messages are labeled, a compacted session's summary, messages
 // whose content is a list of blocks, a tool result that isn't a dialog, messages at the
 // same moment, a session the record knows only by its file name, setup answers the config
 // cites, and the record's copies found by path and by bare session id.
 func TestExtractListKinds(t *testing.T) {
 	const (
-		sidK = "dddd4444-0000-4000-8000-000000000004" // the record's copy: labelled, compacted, cited
+		sidK = "dddd4444-0000-4000-8000-000000000004" // the record's copy: labeled, compacted, cited
 		sidE = "eeee5555-0000-4000-8000-000000000005" // no typed message at all
 		sidF = "ffff6666-0000-4000-8000-000000000006" // forked from K
 	)
@@ -579,7 +579,7 @@ func TestExtractListKinds(t *testing.T) {
 			env = withEnv(env, "HOME="+home, "USERPROFILE="+home)
 			rec := filepath.Join(root, "intent-kit", "record", "sessions")
 			jsonl(t, filepath.Join(rec, "2026-11-29_"+sidK+".jsonl"),
-				// labelled: typed messages carry origin kind human, so one without it is a program's
+				// labeled: typed messages carry origin kind human, so one without it is a program's
 				map[string]any{"type": "user", "timestamp": ts("00:00"), "sessionId": sidK,
 					"message": map[string]any{"role": "user", "content": "Run the nightly job."}},
 				human(ts("01:00"), sidK, "Plain words."),

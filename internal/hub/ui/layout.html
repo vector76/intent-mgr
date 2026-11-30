@@ -74,7 +74,7 @@ form.inline { display:inline; }
 .row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
 table { width:100%; border-collapse:collapse; }
 td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-/* A row action (Archive, Unarchive) is a small button centred in its cell, no taller than a line of
+/* A row action (Archive, Unarchive) is a small button centered in its cell, no taller than a line of
    text, so rows with one are the same height as rows without (R-QQZ1). */
 td.row-action { vertical-align:middle; padding-top:0; padding-bottom:0; white-space:nowrap; }
 button.small { font-size:12px; line-height:16px; padding:1px 8px; border-radius:5px; vertical-align:middle; }
@@ -136,7 +136,7 @@ details.sec > summary > h2 { display:inline; font-size:16px; margin:0; }
 .expand.open > .full { display:block; }
 .st.archived { background:var(--line); color:var(--muted); }
 tr.archived { display:none; }
-/* Archived rows are set apart by muted text, not by fading the row: opacity would blend every colour
+/* Archived rows are set apart by muted text, not by fading the row: opacity would blend every color
    in it toward the page and drop its text and badges below a readable contrast (R-FQ25). */
 :root[data-show-archived] tr.archived { display:table-row; color:var(--muted); }
 :root[data-show-archived] .no-archived-shown { display:none; }
@@ -170,7 +170,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 .storage-warn { align-self:center; display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; border-radius:6px; font-size:15px; line-height:1; text-decoration:none; background:var(--warnbg); border:1px solid var(--warn); box-sizing:border-box; margin-right:-12px; }
 .storage-warn:hover { text-decoration:none; filter:brightness(1.1); }
 .storage-warn[hidden] { display:none; }
-/* The stop toggle before the robot (R-99RZ, stop.go): off, dimmed and greyed; on, at full strength on a
+/* The stop toggle before the robot (R-99RZ, stop.go): off, dimmed and grayed; on, at full strength on a
    highlighted red ground, while no new run starts but the steward's. Clicking it switches. */
 .stopform { align-self:center; display:inline-flex; margin:0 -12px 0 0; }
 .stop { display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; padding:0; border-radius:6px; border:1px solid transparent; background:transparent; font-size:15px; line-height:1; box-sizing:border-box; opacity:.4; filter:grayscale(.7); }
@@ -221,7 +221,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
   .tabs { flex:none; }
   #rightscroll { flex:1 1 auto; min-height:0; overflow-y:auto; scroll-padding-top:8px; }
   /* 9px wide to catch the mouse but 1px in the layout (the margins), drawn as a 1px line that takes
-     the accent colour while it's held. */
+     the accent color while it's held. */
   #divider { display:block; flex:none; width:9px; margin:0 -4px; position:relative; z-index:5; cursor:col-resize; touch-action:none; background:linear-gradient(to right, transparent 4px, var(--line) 4px, var(--line) 5px, transparent 5px); }
   #divider:hover, #divider:focus-visible, #divider.dragging { outline:none; background:linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 6px, transparent 6px); }
   body.dragging { cursor:col-resize; user-select:none; }
@@ -242,7 +242,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 <body>
 <header>
 <b>Intent Manager</b>
-<span class="theme" role="group" aria-label="Colour mode"><button type="button" data-theme-choice="light" aria-label="Light" title="Light"><span aria-hidden="true">☀️</span></button><button type="button" data-theme-choice="dark" aria-label="Dark" title="Dark"><span aria-hidden="true">🌙</span></button><button type="button" data-theme-choice="system" aria-label="Follow system" title="Follow system"><span aria-hidden="true">🖥️</span></button></span>
+<span class="theme" role="group" aria-label="Color mode"><button type="button" data-theme-choice="light" aria-label="Light" title="Light"><span aria-hidden="true">☀️</span></button><button type="button" data-theme-choice="dark" aria-label="Dark" title="Dark"><span aria-hidden="true">🌙</span></button><button type="button" data-theme-choice="system" aria-label="Follow system" title="Follow system"><span aria-hidden="true">🖥️</span></button></span>
 {{template "storageicon" .}}
 {{template "quotaicon" .}}
 {{template "guardlock" .}}
@@ -404,7 +404,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
 })();
 </script>
 <script>
-// The robot in the header (R-N8PX): muted when no Claude run is going on, coloured with the
+// The robot in the header (R-N8PX): muted when no Claude run is going on, colored with the
 // number of live runs when some are, and its detail (on hover, or click to keep it open) lists
 // each run and says plainly whether the hub is safe to restart. Fed by the poll below.
 (function () {

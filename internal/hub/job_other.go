@@ -62,7 +62,7 @@ func (pj *procJob) end() []string {
 			}
 		}
 		// With /proc, signal the group only if it still has members, so a group ID that no
-		// longer exists is never signalled.
+		// longer exists is never signaled.
 		if !ok || len(listed) > 0 {
 			_ = syscall.Kill(-pj.pgid, syscall.SIGKILL)
 		}

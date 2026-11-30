@@ -14,7 +14,7 @@ import "fmt"
 // spaces are theirs). It is sent as it is, not wrapped or merged with the hub's words.
 const ReviewPrompt = "Check the code for any mistakes or if there is a better way.  There's not necessarily anything wrong, so don't invent problems.  If you find any issues, fix them."
 
-// ReviewHubLine is the hub's own line after the owner's prompt, labelled as the hub's.
+// ReviewHubLine is the hub's own line after the owner's prompt, labeled as the hub's.
 const ReviewHubLine = "From the hub: when you've finished the review, report again with `imgr report --status done` (or blocked or failed), saying what the review found and what you changed. Your item ends only on that new report."
 
 // ReviewTurn is the whole review turn's message: the owner's prompt, unchanged, then the

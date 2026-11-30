@@ -1,6 +1,6 @@
 // Package guard is the command guard: a re-implementation inside the hub's binary of Jeffrey
 // Emanuel's Destructive Command Guard (DCG). Its rules are DCG's (package dcg); this package
-// re-implements DCG's evaluation of them. Both are under DCG's licence, rider included
+// re-implements DCG's evaluation of them. Both are under DCG's license, rider included
 // (dcg/LICENSE, dcg/NOTICE.md).
 package guard
 

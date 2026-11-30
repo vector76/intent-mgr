@@ -416,14 +416,14 @@ func (k *Kit) humanMessages(t *transcript) []msg {
 
 // programWritten are the listed messages a program probably sent: a turn written to a
 // headless session's input with no origin, or, in a session whose typed messages are
-// labelled as a person's, a turn with no label.
+// labeled as a person's, a turn with no label.
 func (t *transcript) programWritten() map[msgKey]bool {
 	type row struct {
 		k   msgKey
 		sdk bool
 	}
 	var rows []row
-	labelled := false
+	labeled := false
 	for _, d := range t.records {
 		if d.str("type") != "user" || d.skipped() {
 			continue
@@ -433,7 +433,7 @@ func (t *transcript) programWritten() map[msgKey]bool {
 		}
 		kind, _, empty := d.originKind()
 		if kind == "human" {
-			labelled = true
+			labeled = true
 		} else if _, isStr := d.content().(string); empty && isStr {
 			sdk := d["promptSource"] == "sdk" || d["turnOrigin"] == "sdk"
 			rows = append(rows, row{msgKey{d.str("timestamp"), d.str("sessionId")}, sdk})
@@ -441,7 +441,7 @@ func (t *transcript) programWritten() map[msgKey]bool {
 	}
 	out := map[msgKey]bool{}
 	for _, r := range rows {
-		if r.sdk || labelled {
+		if r.sdk || labeled {
 			out[r.k] = true
 		}
 	}

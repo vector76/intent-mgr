@@ -7,11 +7,11 @@ import (
 )
 
 // The tray icon's layers show status (R-53W3, I-SHR9, I-WGPA): the top layer the inbox, the
-// middle one the steward, the bottom one the other runs, grey only there and only when the
+// middle one the steward, the bottom one the other runs, gray only there and only when the
 // stop or the quota throttle holds work back with nothing running.
 
 func TestTrayLayersFor(t *testing.T) {
-	G, Y, R, X := trayGreen, trayYellow, trayRed, trayGrey
+	G, Y, R, X := trayGreen, trayYellow, trayRed, trayGray
 	cases := []struct {
 		name string
 		s    trayState
@@ -33,29 +33,29 @@ func TestTrayLayersFor(t *testing.T) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
-	// Only the bottom layer is ever grey, whatever the state.
+	// Only the bottom layer is ever gray, whatever the state.
 	for bits := 0; bits < 32; bits++ {
 		s := trayState{InboxPopup: bits&1 != 0, InboxWaiting: bits&2 != 0, Steward: bits&4 != 0, Agents: bits&8 != 0, HeldBack: bits&16 != 0}
 		l := trayLayersFor(s)
 		if l[0] == X || l[1] == X {
-			t.Errorf("%+v: top or middle layer grey: %v", s, l)
+			t.Errorf("%+v: top or middle layer gray: %v", s, l)
 		}
 	}
 }
 
-// The colours are distinct, opaque, and the green is the icon's green as before.
-func TestTrayLayerColours(t *testing.T) {
+// The colors are distinct, opaque, and the green is the icon's green as before.
+func TestTrayLayerColors(t *testing.T) {
 	if trayGreen != (color.RGBA{R: 0x2e, G: 0x7d, B: 0x32, A: 0xff}) {
 		t.Errorf("the green changed: %v", trayGreen)
 	}
-	cs := []color.RGBA{trayGreen, trayYellow, trayRed, trayGrey}
+	cs := []color.RGBA{trayGreen, trayYellow, trayRed, trayGray}
 	for i, a := range cs {
 		if a.A != 0xff {
-			t.Errorf("colour %d isn't opaque", i)
+			t.Errorf("color %d isn't opaque", i)
 		}
 		for _, b := range cs[i+1:] {
 			if a == b {
-				t.Errorf("colour %v used twice", a)
+				t.Errorf("color %v used twice", a)
 			}
 		}
 	}
@@ -207,16 +207,16 @@ func TestTrayLayersRuns(t *testing.T) {
 }
 
 func TestTrayLayersHeldBack(t *testing.T) {
-	G, Y, X := trayGreen, trayYellow, trayGrey
+	G, Y, X := trayGreen, trayYellow, trayGray
 	h := layersHub(t)
 
 	// The stop with no work waiting to start: green.
 	h.st.Settings.Stopped = true
 	wantLayers(t, h, "stop, nothing waiting", trayLayers{G, G, G})
-	// An approved item ready to start, held back by the stop: grey.
+	// An approved item ready to start, held back by the stop: gray.
 	h.st.Items[0].Status = StReady
 	wantLayers(t, h, "stop holds a ready item", trayLayers{G, G, X})
-	// A steward's turn doesn't change it; the top and middle layers are never grey.
+	// A steward's turn doesn't change it; the top and middle layers are never gray.
 	h.procs["run-1"] = &proc{}
 	h.st.Runs = append(h.st.Runs, &Run{ID: "run-1", Worker: "steward", Project: "P-1", Kind: "steward", StartedAt: now()})
 	wantLayers(t, h, "stop and a steward's turn", trayLayers{G, Y, X})

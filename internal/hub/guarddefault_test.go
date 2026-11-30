@@ -71,7 +71,7 @@ func TestGuardPadlockStyle(t *testing.T) {
 	}
 	for _, sel := range []string{".lock.unlocked", ".lock.unlocked:hover"} {
 		if r := rule(sel); strings.Contains(r, "#") || strings.Contains(r, "--err") || strings.Contains(r, "--warn") {
-			t.Errorf("%s has a colour of alarm: %s", sel, r)
+			t.Errorf("%s has a color of alarm: %s", sel, r)
 		}
 	}
 	if r := rule(".lock.locked"); !strings.Contains(r, "background:var(--ok)") {

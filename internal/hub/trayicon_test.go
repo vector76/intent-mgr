@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// The tray icon (I-HSJ5): three horizontal layers of a square, with gaps, each coloured on its own.
+// The tray icon (I-HSJ5): three horizontal layers of a square, with gaps, each colored on its own.
 
-func TestTrayIconLayersColouredSeparately(t *testing.T) {
+func TestTrayIconLayersColoredSeparately(t *testing.T) {
 	red := color.RGBA{R: 0xd0, A: 0xff}
 	for _, size := range []int{16, 20, 24, 32, 48, 64} {
 		layers := plainTrayLayers()

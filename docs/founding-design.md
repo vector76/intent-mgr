@@ -622,7 +622,7 @@ The recommended contract text, from E-S6F4 (three parts marked *new* are unteste
   [suggested, from E-E79Q]
 - **Isolation as needed**: a Hyper-V Windows VM, depending on the work. [owner] A lighter
   option is a dedicated Windows user account for agents. [suggested]
-- **A destructive-command guard, modelled on Jeffrey Emanuel's DCG.** [owner: I-DYV8]
+- **A destructive-command guard, modeled on Jeffrey Emanuel's DCG.** [owner: I-DYV8]
   - It catches honest mistakes. It is not a safety boundary and doesn't stand in for
     isolation. What limits damage is isolation, auto mode's own checks, and small,
     frequent commits. [suggested, from E-ZQD8]
@@ -875,7 +875,7 @@ R-V2RN to R-KVHS.
 and a requirement, proposed a work item with observable checks, and raised a conflict
 with an existing decision as a question instead of picking a side. The command guard is
 built and installed on every run: DCG's rules, ported with the owner's go-ahead (I-9VVC)
-under the owner's reading of its licence rider (I-NDC3), and kept under DCG's licence. A
+under the owner's reading of its license rider (I-NDC3), and kept under DCG's license. A
 real headless agent told to run `git reset --hard` was blocked with the rule named, and
 didn't work around it. Measured on DCG's own test cases, the port decides as DCG does on
 about 97% of single-pack cases, 96% of the integration cases where DCG blocks, and 91%

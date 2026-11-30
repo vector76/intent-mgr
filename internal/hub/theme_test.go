@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// Light and dark mode (R-FQ25, W-KMAY): every colour in the UI comes from the theme's palette,
-// so it follows the chosen mode, and every pair of text colour and background it is drawn on
+// Light and dark mode (R-FQ25, W-KMAY): every color in the UI comes from the theme's palette,
+// so it follows the chosen mode, and every pair of text color and background it is drawn on
 // is readable in both.
 
 var cssVarRe = regexp.MustCompile(`--([a-z]+):(#[0-9a-fA-F]{3,6})`)
@@ -44,7 +44,7 @@ func palettes(t *testing.T, css string) (light, dark map[string]string) {
 	}
 	for k := range light {
 		if _, ok := darkBlocks[0][k]; !ok {
-			t.Errorf("--%s has a light value but no dark one: it would keep its light colour in dark mode", k)
+			t.Errorf("--%s has a light value but no dark one: it would keep its light color in dark mode", k)
 		}
 	}
 	return light, darkBlocks[0]
@@ -83,9 +83,9 @@ var (
 )
 
 // uiCSS is every style the UI's templates hold: their <style> blocks and style attributes, one
-// rule or attribute per line as written. Lines of script that mention a colour or background are
-// added too, so a colour a script sets is checked like one in the stylesheet. The rest of the
-// markup is left out, so an anchor like href="#add" isn't taken for a colour.
+// rule or attribute per line as written. Lines of script that mention a color or background are
+// added too, so a color a script sets is checked like one in the stylesheet. The rest of the
+// markup is left out, so an anchor like href="#add" isn't taken for a color.
 func uiCSS(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
@@ -121,7 +121,7 @@ func TestThemePalette(t *testing.T) {
 	all := uiCSS(t)
 	light, dark := palettes(t, all)
 
-	// No colour is written into a template outside the palettes. The padlock has none of its own:
+	// No color is written into a template outside the palettes. The padlock has none of its own:
 	// off is plain and muted, on is the palette's green (R-5YFH, I-6PKP, I-DDS6).
 	hexRe := regexp.MustCompile(`#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|\brgba?\(`)
 	for _, line := range strings.Split(all, "\n") {
@@ -131,12 +131,12 @@ func TestThemePalette(t *testing.T) {
 		for _, m := range hexRe.FindAllString(line, -1) {
 			ok := m == "rgba(" && strings.Contains(line, "box-shadow:0 4px 14px rgba(0,0,0,.12)")
 			if !ok {
-				t.Errorf("a colour fixed for one mode (%s): %s", m, strings.TrimSpace(line))
+				t.Errorf("a color fixed for one mode (%s): %s", m, strings.TrimSpace(line))
 			}
 		}
 	}
 
-	// Every rule that sets both a background and a text colour from the palette, and the pairs the
+	// Every rule that sets both a background and a text color from the palette, and the pairs the
 	// page is built on (text on the page, on cards, on the default badge, on a primary button),
 	// read at least 4.5:1 in both modes.
 	pairs := [][2]string{{"fg", "bg"}, {"fg", "card"}, {"muted", "bg"}, {"muted", "card"},
@@ -181,7 +181,7 @@ func TestThemeStatusBadges(t *testing.T) {
 		for _, m := range re.FindAllStringSubmatch(all, -1) {
 			hasBg, hasFg := strings.Contains(m[1], "background:"), regexp.MustCompile(`(?:^|[;\s])color:`).MatchString(m[1])
 			if hasBg != hasFg {
-				t.Errorf(".st.%s sets only its background or only its text colour: %s", s, m[1])
+				t.Errorf(".st.%s sets only its background or only its text color: %s", s, m[1])
 			}
 		}
 	}
@@ -204,7 +204,7 @@ func TestThemeNoFadedText(t *testing.T) {
 			ok = ok || strings.HasPrefix(sel, p)
 		}
 		if !ok {
-			t.Errorf("%s is faded with opacity (%s); set it apart with a palette colour instead", sel, opRe.FindString(m[2]))
+			t.Errorf("%s is faded with opacity (%s); set it apart with a palette color instead", sel, opRe.FindString(m[2]))
 		}
 	}
 }

@@ -10,7 +10,7 @@ Rules:
   Never invent a citation. If a claim comes from general knowledge and hasn't been
   checked, mark it *unverified*.
 - Separate what the source says from what it might mean for this project. The second
-  part is interpretation, and labelled as such.
+  part is interpretation, and labeled as such.
 - A note doesn't decide anything. It feeds decisions (D-) and experiments (E-).
 
 Template:
@@ -26,7 +26,7 @@ for: [I-xxxx, R-xxx]   # the question or tension it informs
 
 **Summary:** a few sentences.
 **What's known:** claims, each with its source.
-**What it might mean here:** interpretation, labelled.
+**What it might mean here:** interpretation, labeled.
 **Open:** what this note couldn't settle.
 **Sources:** full list.
 ```

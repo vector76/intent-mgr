@@ -336,7 +336,7 @@ func (h *Hub) commitTurn(it *Item, w *Worker) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "From the hub: work item %s is done and reviewed. Now commit its changes, in this turn. "+
 		"This is the only time you commit: the hub tells you when.\n\n", it.ID)
-	b.WriteString("**Which changes are the item's** is your judgement; don't ask the owner about any of it.\n\n")
+	b.WriteString("**Which changes are the item's** is your judgment; don't ask the owner about any of it.\n\n")
 	mine := h.reservedOf(it)
 	if len(mine) > 0 {
 		b.WriteString("- Start from the files you reserved: ")

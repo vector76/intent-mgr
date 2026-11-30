@@ -43,7 +43,7 @@ One binary, `imgr`, is both the hub and its command-line client.
   on, under *Projects & settings*: it predates Claude's auto mode and is kept as a
   backstop for harnesses or models without it. How closely it matches DCG is
   measured on DCG's own test cases (`go test ./internal/guard -run TestDCGCases -v`).
-  The guard's rules and code are under DCG's licence, rider included
+  The guard's rules and code are under DCG's license, rider included
   (`internal/guard/dcg/LICENSE` and `NOTICE.md`), not this repository's.
 - **The quota-pace throttle** (off unless you turn it on, under *Projects & settings*):
   the hub follows the usage dashboard's slack-release verdict (cc_usage_dashboard,
@@ -105,11 +105,11 @@ The console build's `imgr tray` works too, but leaves its terminal waiting until
   owner's token is not in the URL, not shown and not put on the clipboard. Tray mode prints no
   token for owner commands: the owner works in the browser.
 - **Status** shows what `imgr status` says, and what waits for the owner.
-- **Quit** stops the hub; while runs are going it first says which, and can be cancelled.
+- **Quit** stops the hub; while runs are going it first says which, and can be canceled.
 - Hovering the icon says how many workers run, on which items, and whether something waits for
   the owner. A popup says when an item is held or parked or a question arrives; clicking it
   opens that item's page (Inbox & work when several came together), signed in the same way.
-- The icon is a square of three green layers; each layer's colour can be set on its own, for
+- The icon is a square of three green layers; each layer's color can be set on its own, for
   the status they are to show once that is settled (I-HSJ5).
 - The programs the hub starts (claude for workers and the steward, git, and whatever a run
   starts) open no console windows: the hub holds a console with no window, which they share.

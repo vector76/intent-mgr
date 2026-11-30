@@ -7,21 +7,21 @@ import (
 
 // The tray icon (I-HSJ5, R-53W3): a square cut into three horizontal layers stacked
 // vertically with small gaps between them, like stacked flat boxes, in a medium-dark green.
-// Each layer's colour is set on its own, and each shows a status (I-SHR9, I-WGPA): the top
+// Each layer's color is set on its own, and each shows a status (I-SHR9, I-WGPA): the top
 // layer the inbox, the middle one the steward, the bottom one the workers.
 
-// The layers' colours. The green is the icon's medium-dark green. The red is about as dark as
+// The layers' colors. The green is the icon's medium-dark green. The red is about as dark as
 // the green, so it reads on a light taskbar and a dark one alike. The yellow is a deep amber
 // rather than a pale yellow, which would fade into a light taskbar; it stands out on a dark
-// one. The grey is a mid grey, plainly not green, that only the bottom layer uses.
+// one. The gray is a mid gray, plainly not green, that only the bottom layer uses.
 var (
 	trayGreen  = color.RGBA{R: 0x2e, G: 0x7d, B: 0x32, A: 0xff}
 	trayYellow = color.RGBA{R: 0xe8, G: 0xa8, B: 0x00, A: 0xff}
 	trayRed    = color.RGBA{R: 0xd3, G: 0x2f, B: 0x2f, A: 0xff}
-	trayGrey   = color.RGBA{R: 0x8a, G: 0x8a, B: 0x8a, A: 0xff}
+	trayGray   = color.RGBA{R: 0x8a, G: 0x8a, B: 0x8a, A: 0xff}
 )
 
-// trayLayers are the three layers' colours, top first.
+// trayLayers are the three layers' colors, top first.
 type trayLayers [3]color.RGBA
 
 // plainTrayLayers is the icon with nothing to show: all green.
@@ -46,11 +46,11 @@ type trayState struct {
 	HeldBack bool
 }
 
-// trayLayersFor maps the state to the layers' colours (I-SHR9, I-WGPA, I-PAP8). Top: red
+// trayLayersFor maps the state to the layers' colors (I-SHR9, I-WGPA, I-PAP8). Top: red
 // while something waits that brings a popup, otherwise yellow while anything else waits in
 // the inbox, green when it is empty. Middle: yellow while a steward's turn runs, green
-// otherwise. Bottom: yellow while any other run goes; with none, grey when the stop or the
-// throttle holds work back, green otherwise. Only the bottom layer is ever grey.
+// otherwise. Bottom: yellow while any other run goes; with none, gray when the stop or the
+// throttle holds work back, green otherwise. Only the bottom layer is ever gray.
 func trayLayersFor(s trayState) trayLayers {
 	l := plainTrayLayers()
 	switch {
@@ -66,7 +66,7 @@ func trayLayersFor(s trayState) trayLayers {
 	case s.Agents:
 		l[2] = trayYellow
 	case s.HeldBack:
-		l[2] = trayGrey
+		l[2] = trayGray
 	}
 	return l
 }
@@ -81,7 +81,7 @@ func trayLayerRects(size int) [3]image.Rectangle {
 	}
 	inner := size - 2*unit
 	h := (inner - 2*unit) / 3
-	// What doesn't divide evenly goes to the margins, so the shape stays a centred square.
+	// What doesn't divide evenly goes to the margins, so the shape stays a centered square.
 	side := 3*h + 2*unit
 	top := (size - side) / 2
 	var r [3]image.Rectangle
@@ -92,7 +92,7 @@ func trayLayerRects(size int) [3]image.Rectangle {
 	return r
 }
 
-// trayIconImage draws the icon at size pixels square: the layers in their colours, the
+// trayIconImage draws the icon at size pixels square: the layers in their colors, the
 // margins and gaps transparent.
 func trayIconImage(size int, layers trayLayers) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, size, size))

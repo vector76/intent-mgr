@@ -241,7 +241,7 @@ func fakeClaude(mode string) int {
 // --- fixtures -------------------------------------------------------------------------
 
 // A stand-in kit is a project whose kit config names, under "stand_in", the parts of the
-// kit's real code the tests of the hub's own behaviour do without: "entries" (stubEntry
+// kit's real code the tests of the hub's own behavior do without: "entries" (stubEntry
 // writes numbered I-T001, ... entries in place of runEntry, with no git) and "sweep" (the
 // record sweep, runSweep, does nothing: there is no record repository to sweep into). Every
 // other project gets the real kit code.
@@ -604,7 +604,7 @@ func TestAPIRoles(t *testing.T) {
 	if code, _ := th.call("GET", "/v1/inbox", nil, "wrong"); code != 401 {
 		t.Errorf("bad token: %d", code)
 	}
-	if code, msg := th.call("POST", "/v1/projects", map[string]any{"path": t.TempDir(), "colour": "red"}, ""); code != 400 || !strings.Contains(msg, "unknown field") {
+	if code, msg := th.call("POST", "/v1/projects", map[string]any{"path": t.TempDir(), "color": "red"}, ""); code != 400 || !strings.Contains(msg, "unknown field") {
 		t.Errorf("unknown field: %d %s", code, msg)
 	}
 	req, _ := http.NewRequest("GET", th.URL()+"/v1/inbox", nil)
@@ -1210,7 +1210,7 @@ func TestFollowupsProposedOrSetAside(t *testing.T) {
 	s.State = "running"
 	th.st.Followups = append(th.st.Followups,
 		&Followup{ID: "FU-1", Item: id, Worker: it.Worker, Title: "Import too", Body: "Add import.", At: now()},
-		&Followup{ID: "FU-2", Item: id, Worker: it.Worker, Title: "Colours", Body: "Colour the output.", At: now()})
+		&Followup{ID: "FU-2", Item: id, Worker: it.Worker, Title: "Colors", Body: "Color the output.", At: now()})
 	th.mu.Unlock()
 	if _, err := th.ProposeItem(s.Name, NewItem{Title: "Import", Goal: "Add import.", Checks: "import reads a file"}, "FU-1"); err != nil {
 		t.Fatal(err)
@@ -1222,7 +1222,7 @@ func TestFollowupsProposedOrSetAside(t *testing.T) {
 		t.Fatal(err)
 	}
 	show := th.must("GET", "/v1/items/"+id, nil)
-	if !strings.Contains(show, "FU-1 proposed follow-up: Import too (proposed as W-") || !strings.Contains(show, "FU-2 proposed follow-up: Colours (set aside: not asked for)") {
+	if !strings.Contains(show, "FU-1 proposed follow-up: Import too (proposed as W-") || !strings.Contains(show, "FU-2 proposed follow-up: Colors (set aside: not asked for)") {
 		t.Errorf("show:\n%s", show)
 	}
 	th.mu.Lock()

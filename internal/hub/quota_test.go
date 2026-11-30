@@ -683,7 +683,7 @@ const allowedBody = `{"now":"2026-11-28T12:00:00Z",` +
 	`"time_to_slack_release":"01:04:30","time_to_slack_release_seconds":3870}`
 
 // W-XVV5 checks 1, 2 and 4: from a dashboard that gives the allowed pace, each window's line shows
-// its used share beside its allowed pace, labelled as allowed, with the linear pace after it; while
+// its used share beside its allowed pace, labeled as allowed, with the linear pace after it; while
 // throttled, the tooltip says how long until runs are released; the verdict is still
 // release_recommended alone.
 func TestQuotaAllowedPace(t *testing.T) {
@@ -745,7 +745,7 @@ func TestReadQuotaAllowedPace(t *testing.T) {
 	if r := readQuota(c, d.URL); r.ReleaseIn != 0 {
 		t.Errorf("zero: %v", r.ReleaseIn)
 	}
-	// an older dashboard: no allowed_pace, no release time; the expected pace stands in, labelled as expected
+	// an older dashboard: no allowed_pace, no release time; the expected pace stands in, labeled as expected
 	d.set(slackBody(-0.125, 0.2, false))
 	r = readQuota(c, d.URL)
 	if r.Unavailable != "" || !r.Held || r.ReleaseIn != 0 || len(r.Windows) != 3 || r.Windows[0].Allowed != nil {
@@ -787,7 +787,7 @@ func TestQuotaReleaseLine(t *testing.T) {
 
 // W-CTMX checks 1 to 4: the dashboard's fable_weekly window gets its own line in the tooltip,
 // laid out like the other two: its used share beside its allowed pace, or the expected pace,
-// labelled so, when the dashboard gives no allowed pace. A dashboard that doesn't report it at
+// labeled so, when the dashboard gives no allowed pace. A dashboard that doesn't report it at
 // all (an older one) gets the other windows as before, with no error. The verdict is still
 // release_recommended alone.
 func TestQuotaFableWeekly(t *testing.T) {
@@ -822,7 +822,7 @@ func TestQuotaFableWeekly(t *testing.T) {
 	}
 
 	c := &http.Client{Timeout: time.Second}
-	// no allowed pace for fable_weekly: the expected pace, labelled as expected (check 2)
+	// no allowed pace for fable_weekly: the expected pace, labeled as expected (check 2)
 	d.set(strings.Replace(fable, `"allowed_pace":35.5,`, ``, 1))
 	r := readQuota(c, d.URL)
 	if r.Unavailable != "" || len(r.Windows) != 3 || r.Windows[2].Absent || r.Windows[2].Allowed != nil {

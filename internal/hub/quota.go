@@ -73,7 +73,7 @@ type quotaWindow struct {
 }
 
 // pace is the pace shown beside the window's used share: the green zone's allowed pace, or,
-// from a dashboard that doesn't give it, the expected pace, labelled as such (R-S53C, I-3MAM).
+// from a dashboard that doesn't give it, the expected pace, labeled as such (R-S53C, I-3MAM).
 func (w quotaWindow) pace() string {
 	if w.Allowed != nil {
 		return fmt.Sprintf("%.1f%% allowed", *w.Allowed)
@@ -120,7 +120,7 @@ func (w quotaWindow) String() string {
 
 // line is the window's line in the icon's tooltip: its name, then its used share and its allowed
 // pace side by side, the linear expected pace after it in brackets (R-S53C, I-G4X0, I-3MAM). From
-// a dashboard that gives no allowed pace, the expected pace takes its place, labelled as expected.
+// a dashboard that gives no allowed pace, the expected pace takes its place, labeled as expected.
 func (w quotaWindow) line() string {
 	name := strings.ToUpper(w.Window[:1]) + w.Window[1:]
 	pace := w.pace() + " pace"

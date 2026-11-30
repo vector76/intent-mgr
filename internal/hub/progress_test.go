@@ -149,14 +149,14 @@ func TestProgressParkedAndHeld(t *testing.T) {
 	h := waitHub(t, "W-AAAA", "W-BBBB")
 	a := h.st.item("W-AAAA")
 	a.Status, a.GoAhead, a.ApprovedAt, a.ReviewRun = StParked, true, now(), "run-3"
-	h.st.Questions = append(h.st.Questions, &Question{ID: "Q-1", Item: "W-AAAA", Text: "Which colour for the dots?"})
+	h.st.Questions = append(h.st.Questions, &Question{ID: "Q-1", Item: "W-AAAA", Text: "Which color for the dots?"})
 	pr := progress(t, h, "W-AAAA")
 	wantLine(t, "parked", pr, "proposed:passed approved:passed files:passed work:passed review:current done:ahead | parked owner")
-	if pr.Pause.Reason != "Q-1: Which colour for the dots?" || pr.Pause.Says() != "needs you" {
+	if pr.Pause.Reason != "Q-1: Which color for the dots?" || pr.Pause.Says() != "needs you" {
 		t.Errorf("parked: %+v", pr.Pause)
 	}
 	// The review is in the right half: the branch goes leftwards.
-	mustHave(t, "the item page", prItemPage(h, "W-AAAA"), `class="progress p-owner"`, `<div class="pause owner right" style="margin-right:25.00%"><b>parked</b>, needs you: Q-1: Which colour for the dots?</div>`)
+	mustHave(t, "the item page", prItemPage(h, "W-AAAA"), `class="progress p-owner"`, `<div class="pause owner right" style="margin-right:25.00%"><b>parked</b>, needs you: Q-1: Which color for the dots?</div>`)
 	b := h.st.item("W-BBBB")
 	b.Status, b.ApprovedAt, b.HoldReason = StHeld, now(), "refused: auto mode refused a tool call "+strings.Repeat("x", 300)
 	pr = progress(t, h, "W-BBBB")

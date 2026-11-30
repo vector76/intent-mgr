@@ -149,7 +149,7 @@ type trayView struct {
 	Others  int         // other runs going: a steward's turn, an audit
 	Running []ActiveRun // every run going, for the quit warning
 	Needs   []trayNeed  // what waits for the owner
-	Layers  trayLayers  // the icon's three layers' colours (trayicon.go)
+	Layers  trayLayers  // the icon's three layers' colors (trayicon.go)
 }
 
 // trayView reads what the tray shows.

@@ -226,7 +226,7 @@ func trayIcon(size int, layers trayLayers) (uintptr, error) {
 	for i := 0; i < size*size; i++ { // RGBA to the bitmap's BGRA
 		px[4*i], px[4*i+1], px[4*i+2], px[4*i+3] = img.Pix[4*i+2], img.Pix[4*i+1], img.Pix[4*i], img.Pix[4*i+3]
 	}
-	// The mask is all zeros (the colour's alpha decides what shows); CreateBitmap with no bits
+	// The mask is all zeros (the color's alpha decides what shows); CreateBitmap with no bits
 	// would leave it undefined. Each row of a 1-bit bitmap is padded to 16 bits.
 	maskBits := make([]byte, (size+15)/16*2*size)
 	mask, _, err := procCreateBitmap.Call(uintptr(size), uintptr(size), 1, 1, uintptr(unsafe.Pointer(&maskBits[0])))

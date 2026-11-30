@@ -22,7 +22,7 @@ import (
 
 // The test binary also stands in for a steward that looks at images: with FAKECLAUDE_IMAGES
 // set, it reads its first turn's content blocks, writes them to FAKECLAUDE_OUT, and replies
-// with what each image shows (the colours of its left and right halves), as a real steward
+// with what each image shows (the colors of its left and right halves), as a real steward
 // asked "what is in this image?" would describe it.
 func init() {
 	if os.Getenv("FAKECLAUDE_IMAGES") != "" && os.Getenv("IMGR_ROLE") == "steward" {
@@ -68,7 +68,7 @@ func fakeImageSteward() int {
 			continue
 		}
 		r := img.Bounds()
-		seen = append(seen, fmt.Sprintf("%s on the left and %s on the right", colourName(img.At(r.Min.X, r.Min.Y)), colourName(img.At(r.Max.X-1, r.Max.Y-1))))
+		seen = append(seen, fmt.Sprintf("%s on the left and %s on the right", colorName(img.At(r.Min.X, r.Min.Y)), colorName(img.At(r.Max.X-1, r.Max.Y-1))))
 	}
 	reply := "I see no image."
 	if len(seen) > 0 {
@@ -80,7 +80,7 @@ func fakeImageSteward() int {
 	return 0
 }
 
-func colourName(c color.Color) string {
+func colorName(c color.Color) string {
 	r, g, b, _ := c.RGBA()
 	switch {
 	case r > g && r > b:
@@ -90,10 +90,10 @@ func colourName(c color.Color) string {
 	case b > r && b > g:
 		return "blue"
 	}
-	return "grey"
+	return "gray"
 }
 
-// halves is a PNG whose left half is one colour and right half another.
+// halves is a PNG whose left half is one color and right half another.
 func halves(left, right color.RGBA) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, 40, 20))
 	for y := 0; y < 20; y++ {
@@ -167,7 +167,7 @@ func TestChatWithImages(t *testing.T) {
 		t.Fatalf("the steward didn't see the images: %s", reply)
 	}
 
-	// what the steward was sent: the turn's text, then the images, labelled with the message
+	// what the steward was sent: the turn's text, then the images, labeled with the message
 	turns := th.turns()
 	if len(turns) != 1 {
 		t.Fatalf("turns: %d", len(turns))

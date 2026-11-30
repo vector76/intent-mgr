@@ -4,7 +4,7 @@ Usage: python -I scripts/dcg/build_data.py <packs.json> <tests.json>
 
 Writes internal/guard/dcg/packs.json (the rules, in DCG's evaluation order) and
 internal/guard/dcg/testdata/cases.json (DCG's own test commands and expected outcomes).
-Both are derived from DCG and carry its licence (internal/guard/dcg/LICENSE).
+Both are derived from DCG and carry its license (internal/guard/dcg/LICENSE).
 
 To refresh from a newer DCG:
   python -I scripts/dcg/extract_packs.py <dcg-clone> <tmp>/packs.json
