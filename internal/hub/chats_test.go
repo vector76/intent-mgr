@@ -137,9 +137,9 @@ func TestNewChatAndResume(t *testing.T) {
 		t.Error("chat page lacks New chat, the chat drop-down with the past chat and the current one marked, or the message box")
 	} else if strings.Contains(page, "Past chats") || strings.Contains(page, `class="chatlist"`) {
 		t.Error("the collapsible past-chats section is still on the page")
-	} else if box, btn := strings.Index(page, `id="chatform"`), strings.Index(page, ">New chat<"); btn < box || btn > box+strings.Index(page[box:], "</form>") {
-		// the button sits inside the message box's (sticky) form, not above the messages (I-MWWC)
-		t.Errorf("New chat button not in the message box: box at %d, button at %d", box, btn)
+	} else if bar, btn, box := strings.Index(page, `id="stewardbar"`), strings.Index(page, ">New chat<"), strings.Index(page, `id="chatform"`); btn < bar || btn > box || strings.Count(page, ">New chat<") != 1 {
+		// the button sits in the fixed "Steward of" bar (I-50AR), not near the message box
+		t.Errorf("New chat button not only in the Steward of bar: bar at %d, button at %d, box at %d", bar, btn, box)
 	}
 	// and its buttons do what the API does
 	if loc := th.uiForm("/ui/chat/resume", url.Values{"project": {"notes"}, "chat": {second.Chat}, "back": {"/chat/notes"}}); loc != "/chat/notes" {
