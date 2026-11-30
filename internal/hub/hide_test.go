@@ -95,12 +95,12 @@ func TestHideProjectPersists(t *testing.T) {
 // hidden project stays open.
 func TestHiddenProjectInStewardList(t *testing.T) {
 	h := hideHub(t)
-	link := `<a href="/chat/b">b</a>`
-	mustHave(t, "both shown", chatOf(t, h, "a"), "Other projects:", link)
+	link := `<option value="/chat/b">b</option>`
+	mustHave(t, "both shown", chatOf(t, h, "a"), "Steward of", link)
 
 	ok(t)(h.SetProjectHidden("b", "hide"))
 	addItem(h, "W-DONE", "P-2", StDone)
-	if c := chatOf(t, h, "a"); strings.Contains(c, link) || strings.Contains(c, "Other projects:") {
+	if c := chatOf(t, h, "a"); strings.Contains(c, link) {
 		t.Errorf("b is hidden with nothing active, but offered:\n%s", c)
 	}
 	ok(t)(h.SetProjectHidden("b", "show"))
@@ -131,7 +131,7 @@ func TestHiddenProjectInStewardList(t *testing.T) {
 
 	// Check 5: the chat open on b stays open when b is hidden.
 	c := chatOf(t, h, "b")
-	mustHave(t, "b's chat, b hidden", c, "Steward of b", `name="project" value="b"`, `<a href="/chat/a">a</a>`)
+	mustHave(t, "b's chat, b hidden", c, "Steward of", `name="project" value="b"`, `<option value="/chat/b" selected>b</option>`, `<option value="/chat/a">a</option>`)
 }
 
 // R-70NW check 4: a hidden project's ended items are left out of the work item list, with

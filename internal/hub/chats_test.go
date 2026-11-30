@@ -133,8 +133,10 @@ func TestNewChatAndResume(t *testing.T) {
 	if strings.Contains(page, `action="/ui/chat/new"`) || strings.Contains(page, ">New chat<") {
 		t.Error("a past chat's page shows the New chat button")
 	}
-	if page := th.page("/chat/notes"); !strings.Contains(page, "New chat") || !strings.Contains(page, "Past chats") || !strings.Contains(page, `id="chatform"`) {
-		t.Error("chat page lacks New chat, the past chats or the message box")
+	if page := th.page("/chat/notes"); !strings.Contains(page, "New chat") || !strings.Contains(page, `id="steward-chat"`) || !strings.Contains(page, `<option value="/chat/notes/`+second.Chat+`">`) || !strings.Contains(page, "(current)") || !strings.Contains(page, `id="chatform"`) {
+		t.Error("chat page lacks New chat, the chat drop-down with the past chat and the current one marked, or the message box")
+	} else if strings.Contains(page, "Past chats") || strings.Contains(page, `class="chatlist"`) {
+		t.Error("the collapsible past-chats section is still on the page")
 	} else if box, btn := strings.Index(page, `id="chatform"`), strings.Index(page, ">New chat<"); btn < box || btn > box+strings.Index(page[box:], "</form>") {
 		// the button sits inside the message box's (sticky) form, not above the messages (I-MWWC)
 		t.Errorf("New chat button not in the message box: box at %d, button at %d", box, btn)

@@ -12,18 +12,31 @@
 #imgerr:empty { display:none; }
 .chatbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:8px 0; }
 .chatbar form { margin:0; }
-.chatlist { margin:8px 0 12px; }
-.chatlist table { width:100%; border-collapse:collapse; }
-.chatlist td { padding:4px 6px; border-top:1px solid var(--line); vertical-align:top; }
+.stewardbar { position:sticky; top:0; z-index:8; display:flex; align-items:center; gap:8px; height:var(--barh); margin:0 -20px; padding:0 20px; background:var(--bg); border-bottom:1px solid var(--line); overflow:hidden; }
+.stewardbar label { display:inline; margin:0; font-size:15px; font-weight:600; color:var(--fg); white-space:nowrap; }
+.stewardbar select { width:auto; min-width:0; max-width:46%; padding:3px 6px; text-overflow:ellipsis; }
+@media (max-width: 800px) { .stewardbar { top:calc(var(--navh, 52px) + var(--barh)); } }
 </style>{{end}}
 {{define "chatpane"}}<div id="chatview">
+{{/* The bar fixed at the top of the steward side (R-G9BB, I-SCHQ): the same height as the tabs on the right, so
+   the owner always sees whose steward this is. Both drop-downs are plain selects without a form; choosing one
+   opens that chat (layout.html's script). The projects are the shown ones (R-70NW) plus the chat open, hidden or not. */}}
+<div class="stewardbar" id="stewardbar">
+<label for="steward-project">Steward of</label>
+{{if .ChatProject}}<select id="steward-project" data-chatnav aria-label="Project">
+{{$open := false}}{{range .ShownProjects}}{{if eq .ID $.ChatProject.ID}}{{$open = true}}{{end}}<option value="/chat/{{.Name}}"{{if eq .ID $.ChatProject.ID}} selected{{end}}>{{.Name}}</option>
+{{end}}{{if not $open}}<option value="/chat/{{.ChatProject.Name}}" selected>{{.ChatProject.Name}}</option>
+{{end}}</select>
+<select id="steward-chat" data-chatnav aria-label="Chat: the current one and past chats">
+{{range .ChatList}}<option value="/chat/{{$.ChatProject.Name}}{{if not .Current}}/{{.ID}}{{end}}"{{if and $.ChatCur (eq .ID $.ChatCur.ID)}} selected{{end}}>{{.ID}}{{if .Current}} (current){{end}} · {{.Count}} messages · started {{when .StartedAt}}</option>
+{{else}}<option value="/chat/{{.ChatProject.Name}}" selected>No chats yet</option>
+{{end}}</select>
+{{else}}<span class="meta">no project yet</span>{{end}}
+</div>
 {{if not .ChatProject}}
 <h1>Steward</h1>
 <p class="meta">Add a project first, on the <a href="/projects">Projects &amp; settings</a> page. Each project has its own steward.</p>
 {{else}}
-<h1>Steward of {{.ChatProject.Name}}</h1>
-{{/* Hidden projects with nothing active aren't offered (R-70NW); the chat open stays open, hidden or not. */}}{{$others := false}}{{range .ShownProjects}}{{if ne .ID $.ChatProject.ID}}{{$others = true}}{{end}}{{end}}
-{{if $others}}<div class="meta">Other projects: {{range .ShownProjects}}{{if ne .ID $.ChatProject.ID}}<a href="/chat/{{.Name}}">{{.Name}}</a> {{end}}{{end}}</div>{{end}}
 <p class="meta">Your words are kept exactly as you write them. The steward records the ones that state or change what you want as intent, keeps the vision and requirements current, and proposes work items for you to approve.</p>
 {{if .ChatPast}}
 <div class="chatbar">
@@ -41,21 +54,6 @@
 <div class="chatbar">
   {{if .ChatCur}}<strong>{{.ChatCur.ID}}</strong> <span class="meta">the current chat, started {{when .ChatCur.StartedAt}}{{if gt .ChatTotal .ChatShown}} · the last {{.ChatShown}} of {{.ChatTotal}} messages{{end}}</span>{{end}}
 </div>
-{{end}}
-{{if gt (len .ChatList) 1}}
-<details class="chatlist"{{if .ChatPast}} open{{end}}>
-  <summary>Past chats ({{len .ChatList}} chats in all)</summary>
-  <table>
-  {{range .ChatList}}
-  <tr>
-    <td>{{if .Current}}<a href="/chat/{{$.ChatProject.Name}}">{{.ID}}</a> (current){{else}}<a href="/chat/{{$.ChatProject.Name}}/{{.ID}}">{{.ID}}</a>{{end}}</td>
-    <td class="meta">started {{when .StartedAt}}</td>
-    <td class="meta">{{.Count}} messages</td>
-    <td>{{if .Count}}<span class="meta">{{if eq .LastFrom "owner"}}You{{else if eq .LastFrom "steward"}}Steward{{else}}Hub{{end}}, {{when .LastAt}}:</span> {{.Last}}{{end}}</td>
-  </tr>
-  {{end}}
-  </table>
-</details>
 {{end}}
 <div id="chat">
 {{range .ChatMsgs}}

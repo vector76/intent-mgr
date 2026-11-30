@@ -71,7 +71,7 @@ func TestSplitLayout(t *testing.T) {
 			t.Fatalf("%s: HTTP %d", path, code)
 		}
 		left, right := leftOf(t, page), rightOf(t, page)
-		if !strings.Contains(left, `id="chatform"`) || !strings.Contains(left, `id="chatview"`) || !strings.Contains(left, "Steward of ") {
+		if !strings.Contains(left, `id="chatform"`) || !strings.Contains(left, `id="chatview"`) || !strings.Contains(left, `id="stewardbar"`) {
 			t.Errorf("%s: no steward chat on the left:\n%s", path, left)
 		}
 		if !strings.Contains(right, `<nav class="tabs" id="tabs"`) || !strings.Contains(right, `href="/"`) || !strings.Contains(right, `href="/projects"`) {

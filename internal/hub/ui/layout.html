@@ -42,6 +42,7 @@
 :root[data-theme=dark] { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --lowbg:#38340f; --low:#e3d45a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme:dark; --bg:#191918; --fg:#e8e6e1; --muted:#9c988f; --line:#33322f; --card:#222120; --accent:#8ab4e0; --onaccent:#191918; --warn:#e0a86a; --warnbg:#2e2418; --ok:#8fc79a; --okbg:#1c2a1f; --errbg:#2e1b1b; --err:#e89a9a; --lowbg:#38340f; --low:#e3d45a; --info:#a9c8ea; --infobg:#1f2a36; --run:#c3b2ec; --runbg:#2a2338; --ownerbg:#1f2a36; --ownerline:#2c3b4c; } }
 * { box-sizing:border-box; }
+html { --barh:44px; } /* the height of the bar over each half: the tabs on the right, "Steward of" on the left */
 body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 /* The navigation stays at the top of the window however far a page scrolls (R-BRE9). Its background
    is solid so text scrolling beneath doesn't show through; anchors land below it (--navh, set below). */
@@ -200,13 +201,13 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
    shows: a Steward tab joins the tabs, which switch between the steward and the other pages
    (data-pane on the root). The half not shown is hidden, not removed, so a draft in the chat and its
    attached images stay. */
-.tabs { display:flex; gap:4px 18px; flex-wrap:wrap; padding:10px 20px 0; border-bottom:1px solid var(--line); background:var(--bg); }
+.tabs { display:flex; gap:4px 18px; flex-wrap:nowrap; white-space:nowrap; overflow:hidden; height:var(--barh); padding:10px 20px 0; border-bottom:1px solid var(--line); background:var(--bg); }
 .tabs a { color:var(--muted); text-decoration:none; padding:0 2px 8px; border-bottom:2px solid transparent; margin-bottom:-1px; }
 .tabs a:hover { color:var(--fg); }
 .tabs a.on { color:var(--fg); border-bottom-color:var(--accent); }
 .tabs a.tab-steward { display:none; }
 #left { padding:0 20px; }
-#chatview { padding-top:8px; }
+#chatview { padding-top:0; }
 #rightscroll { overflow-x:auto; }
 #rightscroll main { max-width:none; }
 #divider { display:none; }
@@ -696,6 +697,12 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     }).catch(function (e) { if (n === opening) rightError("The hub couldn't be reached (" + e + ")."); });
   }
 
+  // The Steward-of bar's drop-downs (R-G9BB): choosing a project or a chat opens it, as its link would.
+  document.addEventListener("change", function (e) {
+    var s = e.target;
+    if (!s || !s.hasAttribute || !s.hasAttribute("data-chatnav") || !s.value) return;
+    setPane("left"); loadLeft(s.value);
+  });
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
