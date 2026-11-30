@@ -145,6 +145,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - Onboarding a new project, integrated or separate kit, may use the kit's markdown files
   embedded in the `imgr` executable, so setup needs no external source or download. This
   is onboarding work, apart from the layout and the move from Python. (I-AXBX)
+- A project added to the hub without a kit can be onboarded from within its steward, which
+  is already a Claude Code session in the project's folder, rather than in a separate
+  Claude Code session the owner runs. Documentation in the UI telling the owner to run
+  Claude Code separately is the fallback, and seems unnecessary. (I-6DW4)
 - Work items live on a server, not as data in the project's git repository, because git
   isn't built to coordinate that way, especially across machines. (I-4NF9)
 
@@ -591,6 +595,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   and its exclude line when a project is added, or the owner sets it up by hand, is open.
   So is whether the hub-only mode stays for a project with no kit at all, now that a
   separate kit is the way to work on an upstream that doesn't carry one (I-TXT9).
+- **Onboarding from the steward.** How the steward does it is open (I-6DW4): its rules
+  now forbid changing project files and committing other than through the hub, which
+  onboarding needs; the guide cites setup answers by Claude Code session and message,
+  while the steward hears the owner as hub messages; and a project's first words, said
+  before the kit exists, are kept only in the hub until they can become intent entries.
 - **Parallel work.** Agent-launched tasks might not work well in parallel without the
   tool's own version of Agent Mail (I-NY4J). Advisory file reservations are settled
   (I-MW5P, I-GH7J); whether agents also need to message each other is open.
