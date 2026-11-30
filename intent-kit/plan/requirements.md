@@ -134,7 +134,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   is readable in both. A switch in the UI chooses light, dark or the operating system's
   setting, overriding the system, and the browser remembers the choice. The switch's
   choices are icons: ☀️ light, 🌙 dark, 🖥️ follow the system. (I-7XDT, I-1PDX, I-Z5K4)
-  *Status: built by W-KMAY (audit AU-7): every page was rechecked in both modes and in follow-the-system; every status label takes its colours from palettes complete in both modes, the Storage date field is themed, archived rows are set apart by muted text instead of a fade, and internal/hub/theme_test.go guards the palettes, the badges, faded text and contrast in both modes.*
+  *Status: built by W-KMAY (audit AU-7): every page was rechecked in both modes and in follow-the-system; every status label takes its colors from palettes complete in both modes, the Storage date field is themed, archived rows are set apart by muted text instead of a fade, and internal/hub/theme_test.go guards the palettes, the badges, faded text and contrast in both modes.*
 - **R-N8PX** (target) Every page of the web UI shows whether any Claude run (a worker's or
   the steward's) is going on, so the owner can tell whether the hub is safe to stop and
   restart. (I-HCAP)
@@ -185,17 +185,17 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   opening the item's page when clicked. Errors go to a log file. The hub is not started
   at sign-in. (I-JYAQ) The icon is a square cut into three horizontal layers stacked
   vertically with small gaps, like stacked flat boxes, in a medium-dark green, drawn so
-  each layer's colour can be set on its own. (I-HSJ5) The top layer shows the inbox in
+  each layer's color can be set on its own. (I-HSJ5) The top layer shows the inbox in
   tiers of severity: red while something waits that brings a popup (a question, a held
   item, a parked item); otherwise yellow while anything else waits in the inbox (a
   proposal to approve, Decided for you, an item blocked or waiting, one waiting to be
   committed; R-ZYGD); green when it is empty. (I-PAP8) The middle layer shows the steward: yellow
   while a steward turn runs, green otherwise. The bottom layer shows the workers: yellow
   while any agent other than the steward runs (worker runs, reviews, audits, global
-  audits), green when none does, and grey instead of green when none runs only because
+  audits), green when none does, and gray instead of green when none runs only because
   the owner's stop on new runs or the quota throttle holds back work that would
-  otherwise run. The top and middle layers never turn grey. (I-SHR9, I-WGPA, I-XC3W)
-  *Status: built by W-FABV (audit AU-36) as `imgr tray`; the tray menu also has a Status item. The layers' colours are built by W-72MD (audit AU-39), and the top layer's tiers by W-S7Z8 (audit AU-40).*
+  otherwise run. The top and middle layers never turn gray. (I-SHR9, I-WGPA, I-XC3W)
+  *Status: built by W-FABV (audit AU-36) as `imgr tray`; the tray menu also has a Status item. The layers' colors are built by W-72MD (audit AU-39), and the top layer's tiers by W-S7Z8 (audit AU-40).*
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
   decisions and history, a set time after it ends, unless decisions made in it still
@@ -216,7 +216,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   otherwise ended). Archived items are hidden from the work item lists unless a checkbox
   to show them is ticked. Archiving changes nothing else about the item. The archive
   control fits the list without making its rows taller. (I-XCM4, I-2JJ7)
-  *Status: built: the Archive and Unarchive buttons are small and centred in their cell,
+  *Status: built: the Archive and Unarchive buttons are small and centered in their cell,
   no taller than a line of text (internal/hub/ui/layout.html, button.small and
   td.row-action).*
 - **R-X38C** (target) When the hub has only one project, the table of work items shows no
@@ -321,9 +321,8 @@ what workers send up, built without stopping for the owner's questions.
   replaces the collapsible past-chats section. (I-SCHQ) The New chat button sits in the
   bar as well, made smaller if need be so the bar keeps its height and the layout isn't
   disturbed. (I-50AR)
-  *Status: built by W-NEPZ and W-B3DK (audits AU-1, AU-2); the owner has seen it in the
-  browser and is happy with the button's place. The narrow layout and the other colour mode
-  haven't been checked specifically.*
+  *Status: built by W-NEPZ and W-B3DK (audits AU-1, AU-2); checked by the owner in the
+  browser, in the narrow layout and in both color modes.*
 - **R-89EY** (target) The steward can list, read and search the project's past chats on
   demand, so when the owner refers to an older feature or chat it can find what they mean.
   Past chats aren't loaded into its context automatically. (I-FEM2)
@@ -397,7 +396,7 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built.*
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
   binary, with no separate program, and is installed as a PreToolUse hook on the hub's
-  workers. Its rules and code stay under DCG's licence, rider included. (I-DYV8, I-GH7J,
+  workers. Its rules and code stay under DCG's license, rider included. (I-DYV8, I-GH7J,
   I-EFZ4, I-5DAC, I-NDC3, I-9VVC)
   The guard is tuned against the commands that appear in the project's recorded
   sessions, so that commands real work uses aren't blocked; it is a backstop to auto
@@ -434,7 +433,7 @@ what workers send up, built without stopping for the owner's questions.
   time its reservations are released, one commit per item. Which changes are the item's
   is judged without asking the owner: the item's reservations first, and for changes
   outside them, the context of the item's work, committing only the part of a file the
-  item changed where that context allows. That judgement is the worker's, made after the
+  item changed where that context allows. That judgment is the worker's, made after the
   review turn when the hub says it's time, never earlier, and the worker makes the commit
   at the hub's direction. The commit is linked to the item's worker session. The hub
   checks it holds nothing reserved by another item. (I-GBXE, I-JH6P, I-FFT4, I-00FX)
@@ -504,7 +503,7 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built by W-XVV5 and W-CTMX (audits AU-6, AU-8). The hover shows each window the
   dashboard reports (session, weekly and fable_weekly, the last left out when the dashboard
   omits it) with its used share beside its allowed pace, falling back to the expected pace
-  (labelled so) for a dashboard that doesn't report one, and while throttled the
+  (labeled so) for a dashboard that doesn't report one, and while throttled the
   dashboard's time to slack release. The yellow warning and the red background while
   throttled are built by W-XFWE (audit AU-23).*
 
@@ -583,7 +582,7 @@ what workers send up, built without stopping for the owner's questions.
   project (code, tests, docs, ignore files) that depends on them or names them as current.
   Past entries (intent, experiments, research) stay as they are. (I-3CW2, I-ANDC)
   *Status: built by W-FK1V (audit AU-32).*
-- **R-CB47** (target) The kit's tests in `imgr` check its behaviour directly, against what
+- **R-CB47** (target) The kit's tests in `imgr` check its behavior directly, against what
   the requirements ask, not by comparing with the Python tools or with frozen snapshots of
   output. Their coverage is at least what the parity tests gave: every scenario and
   assertion those tests made is checked, and line coverage of the kit's code is no lower
@@ -599,3 +598,12 @@ what workers send up, built without stopping for the owner's questions.
   `imgr init` and commits the setup files. The config cites the owner's setup answers by
   their hub message IDs. The owner's words about the project said before the kit existed
   can then be captured as the project's first intent entries. (I-6DW4, I-8EWP, D-43CR)
+
+## Writing
+
+- **R-626F** (target) The project's documents, code, comments, UI text and commit messages
+  use American spellings, not British ones. The owner's own words (intent entries and
+  quotations of them) stay as written. (I-TZMG)
+  *Status: the vision, requirements, README, research guide and the founding design's own
+  text are in American spelling; the code, its UI text and the kit's starter files not
+  yet. Decisions, lessons and experiments are records and keep their wording.*

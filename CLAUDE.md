@@ -4,7 +4,11 @@ A personal tool that drives the Claude Code CLI through an intent-first method (
 
 ## Project rules
 
-*(Project-specific working rules go here.)*
+- **Write American English.** Use American spellings (color, behavior, gray, judgment,
+  canceled, labeled, license, -ize) in documents, code, comments, UI text and commit
+  messages. Don't copy British spellings from existing text: a convention once present
+  tends to spread. Never change the owner's own words (intent entries, quotations) to
+  fix spelling. (I-TZMG)
 
 ## How this project keeps its record
 

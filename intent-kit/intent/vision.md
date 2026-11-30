@@ -155,6 +155,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## How it's built
 
+- **American English.** The project's documents, code and UI use American spellings, not
+  British ones, so no British convention takes hold and spreads through what agents
+  write. (I-TZMG)
 - **A clean sheet.** The owner's earlier tools (raymond, beads_server, backlog_manager)
   illustrate ideas; they aren't dependencies and shouldn't bias the design. The owner
   won't fork T3 Code, but will take ideas from anywhere. From Jeffrey Emanuel's Flywheel,
@@ -191,7 +194,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   to stop typing, and doesn't disturb what they're typing or the images they've
   attached. The owner doesn't expect many tabs to be open, so a held-open connection per
   tab may be fine; if too many tabs would degrade the UI, a warning to close some is
-  better than poor behaviour with no visible reason. (I-5JSM) An update must never
+  better than poor behavior with no visible reason. (I-5JSM) An update must never
   move focus or do anything else that could turn the owner's typing into an
   unintended action, such as submitting a form. Updates are targeted, single-page style,
   instead of refreshing the page, and the owner expects the number of connections not to
@@ -387,7 +390,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   items' own commits missed (I-1R68), but only while no runs are working, because files
   could change in the middle of the commit. While runs are working, the UI shows the
   commit button disabled with the reason beside it. (I-Y0ZD)
-  The commit makes its own judgement about changes outside the item's reservations
+  The commit makes its own judgment about changes outside the item's reservations
   rather than asking the owner, who isn't in a position to judge: where the context is
   there, it can commit just the part of a file the item changed. (I-JH6P)
   An item's commit runs as soon as the item is ready for it, not after the other runs
@@ -407,7 +410,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   reading the browser's cookie store, captured console output or the hub process, and
   doesn't run agents as another user or add command-guard rules for it. (I-1RZ7)
 - **Tray mode on Windows.** Besides the console mode, the hub can run as a tray app with no
-  window or console, modelled on the usage dashboard's tray app. Its "open" menu item
+  window or console, modeled on the usage dashboard's tray app. Its "open" menu item
   opens the UI already signed in as the owner through a query parameter, so the owner never
   sees a token and nothing touches the clipboard; the owner works in the UI, not the
   command line, so tray mode gives no token for owner commands. Popups can say when the
@@ -420,9 +423,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   decisions made on the owner's behalf, items blocked or waiting to be committed), and
   green when nothing waits (I-PAP8); the middle is yellow while the steward runs; the bottom is
   yellow while any agent other than the steward runs, audits included, and green when none
-  does, or grey when none runs only because the owner's stop or the quota throttle holds
+  does, or gray when none runs only because the owner's stop or the quota throttle holds
   back work that would otherwise run; the middle layer is green while the steward is
-  idle, and only the bottom layer turns grey. (I-SHR9, I-WGPA, I-XC3W)
+  idle, and only the bottom layer turns gray. (I-SHR9, I-WGPA, I-XC3W)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
