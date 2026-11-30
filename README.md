@@ -71,8 +71,8 @@ One binary, `imgr`, is both the hub and its command-line client.
 ## Use
 
 ```
-go build -o bin/imgr.exe ./cmd/imgr
-bin/imgr.exe serve                       # leave it running; open the link it prints
+go install ./cmd/imgr                    # puts imgr.exe in Go's bin folder (GOPATH\bin)
+imgr serve                               # leave it running; open the link it prints
 ```
 
 When it starts, the hub prints a link with a key (`http://127.0.0.1:7420/?key=...`) and the
@@ -83,18 +83,37 @@ file, so an agent on the machine can't read it and act as the owner (R-G1CD).
 
 The client finds the running hub through `hub.json` in the data folder (its address only). Its
 owner commands take the token from `--token TOKEN` or `IMGR_OWNER_TOKEN`, copied from the hub's
-startup output; workers and the steward get their own tokens from the hub. Put `bin/` on the
-PATH: workers get the hub's own binary on theirs.
+startup output; workers and the steward get their own tokens from the hub. Workers put the
+folder of the hub's own binary first on their PATH and run `imgr` from it, so `imgr serve`
+should run from the installed copy, and the folder `go install` writes to should be on your
+PATH. The tray build is named `imgr-tray.exe`, so its folder (`bin\`) has no `imgr` for workers;
+they find the installed one on the PATH. Don't leave a `bin\imgr.exe` around: it would be a
+stale second copy.
 
 ### Tray mode (Windows)
 
 `imgr tray` runs the same hub, with the same options as `imgr serve`, as an icon in the
 notification area, with no window or console (R-53W3). Build the tray build with
-`-H=windowsgui`, which starts with no console, and start it from a shortcut or Explorer:
+`-H=windowsgui`, which starts with no console. Two batch files in the repository root do it
+(R-DM4W):
+
+- **`run.bat`** starts `bin\imgr-tray.exe tray` from the repository folder, whatever the
+  working folder of the caller, and returns without leaving a console window open. It suits a
+  double-click or a desktop or Start-menu shortcut (give the shortcut no arguments). If
+  `bin\imgr-tray.exe` doesn't exist it says to run `build-run.bat` first; if the tray app is
+  already running it says so rather than starting a second one. Either way it waits for a key.
+  It never stops any process. Nothing adds it to start at sign-in.
+- **`build-run.bat`** is for after pulling or changing code. It waits until the running tray
+  app has been quit (right-click the icon, Quit), runs `go install ./cmd/imgr` (the `imgr`
+  workers and you use), deletes any stale `bin\imgr.exe`, builds `bin\imgr-tray.exe` with
+  `-H=windowsgui` and starts it with `tray`. If a build fails it says so and doesn't restart.
+
+By hand, the same is:
 
 ```
+go install ./cmd/imgr
 go build -ldflags=-H=windowsgui -o bin/imgr-tray.exe ./cmd/imgr
-bin/imgr-tray.exe tray                   # a shortcut's target; nothing adds it to start at sign-in
+bin/imgr-tray.exe tray
 ```
 
 The console build's `imgr tray` works too, but leaves its terminal waiting until the hub quits.
