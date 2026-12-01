@@ -52,7 +52,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - Standing project rules are recorded, but not as intent. A rule that only concerns how
   development is managed, such as where the record lives, is a project rule. A rule that
   also applies to the product is intent: American English covers this product, intent-kit
-  included, as well as the documents around it (I-TZMG). (I-S9GS)
+  included, as well as the documents around it (I-TZMG). (I-S9GS) Project rules are
+  recorded as decisions. (I-P4RS)
 - The record of the owner's words is literal but not character-exact. It is never a
   paraphrase, summary, rewrite or interpretation. Light edits that keep the meaning are
   fine: redacting a key, a path or another private detail, and cleaning up typos and
@@ -441,8 +442,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
-  continues on its work item. (I-Z63A) An answer that can't be recorded as intent isn't
-  sent to the agent. (I-HHXT) Whether the agent stops depends on the choice: one
+  continues on its work item. (I-Z63A) The answer, like an overturn of a provisional
+  decision, is judged like a chat message: it is intent only when it says something
+  about the product, not when it is a mundane, mechanical answer. (I-P4RS) Whether the agent stops depends on the choice: one
   that others will build on, or that destroys data, stops it until the owner answers;
   small internal choices are decided provisionally, for the owner to confirm later.
   (I-4XFH)
@@ -579,13 +581,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   requirements, not here.
 
 ## Open questions and tensions
-
-- **What counts as intent, in the tool as built.** The kit's rules, its METHOD.md and the
-  hub's prompts still count intent about how the project is run as intent, and the hub
-  records every answer to a worker's question and every overturn as intent (R-XHF6),
-  against I-VBA9 and I-S9GS. Whether answers and overturns should also be judged like
-  chat messages is open, as is where standing project rules are recorded, if not as
-  intent: as decisions, as project rules in CLAUDE.md, or somewhere new.
 
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,

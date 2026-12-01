@@ -84,11 +84,13 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   item is parked, and when the owner answers, the same session is resumed with the
   answer. (I-Z63A, I-GH7J; E-GNFJ, E-S6F4)
   *Status: built.*
-- **R-XHF6** (hard) The owner's answer is recorded verbatim as an intent entry, with the
-  question it answers, before the worker gets it; an answer that can't be recorded isn't
-  sent. A project without intent-kit keeps answers in the hub only, with a note saying so
-  (D-5J0K). (I-Z63A, I-VE32, I-HHXT; E-QF07)
-  *Status: built.*
+- **R-XHF6** (hard) The owner's answer to a worker's question, and their words
+  overturning a provisional decision, are kept verbatim in the hub and given to the
+  worker. They reach the steward like a chat message, which judges whether they are
+  intent; one captured as intent carries the question or decision it answers. Nothing
+  records them as intent automatically. (I-Z63A, I-VE32, I-P4RS; E-QF07)
+  *Status: not yet built: the hub still records every answer and overturn as intent
+  before the worker gets it.*
 - **R-ZDAP** (target) The goal packet carries the work item, the full text of the
   requirements it cites, the project's decisions, the escalation contract, and a tool
   section generated from the client's help text, and starts with a tag marking it as
@@ -442,7 +444,7 @@ what workers send up, built without stopping for the owner's questions.
   steward's and workers' prompts), intent is the what and the why of the product. The
   owner directing the process isn't intent, a message is judged from what it says and its
   context, and standing project rules that only concern how development is managed are
-  recorded outside the intent log. (I-VBA9, I-S9GS)
+  recorded as decisions, not in the intent log. (I-VBA9, I-S9GS, I-P4RS)
 
 ## Committing work
 
