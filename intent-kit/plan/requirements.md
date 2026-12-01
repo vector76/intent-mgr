@@ -243,8 +243,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   hidden project's, and its count is of those items alone: archived or not may mark
   something the owner still has to review, and hiding a project mustn't disturb that.
   (I-54Q1, I-FGJM, I-PA82)
-  *Status: built by W-5Z74, except that "Archive all ended" still counts and archives
-  hidden projects' ended items.*
+  *Status: built by W-5Z74; "Archive all ended" leaves hidden projects alone since
+  W-2CGP (checked by global audit AU-9).*
 - **R-53Y1** (hard) The worker model is a setting the owner can change from the command
   line or the UI, for the hub and per work item. (I-HHXT, I-ZBMS)
   *Status: built.*
@@ -628,6 +628,7 @@ what workers send up, built without stopping for the owner's questions.
   `imgr init` and commits the setup files. The config cites the owner's setup answers by
   their hub message IDs. The owner's words about the project said before the kit existed
   can then be captured as the project's first intent entries. (I-6DW4, I-8EWP, D-43CR)
+  *Status: built by W-8TB5 (checked by global audit AU-9).*
 
 ## Writing
 
