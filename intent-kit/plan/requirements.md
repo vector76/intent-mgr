@@ -94,7 +94,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-ZDAP** (target) The goal packet carries the work item, the full text of the
   requirements it cites, the project's decisions, the escalation contract, and a tool
   section generated from the client's help text, and starts with a tag marking it as
-  the hub's. (I-4XFH; E-S6F4, E-QF07)
+  the hub's, and the item's acceptance checks as the owner approved them. (I-4XFH,
+  I-NY4J; E-S6F4, E-QF07)
   *Status: built; past 30,000 characters the decisions go in as a list of files to read (provisional, D-PM95).*
 - **R-N5Z8** (hard) Which escalation a choice gets depends on the choice: one others
   will build on, or one that destroys data, stops the worker; small internal choices are
@@ -105,6 +106,11 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   parked or interrupted, and released when its item ends. (I-MW5P, I-8BN4, I-A25N,
   I-GH7J)
   *Status: built.*
+- **R-9A73** (target) An outside Claude Code session can reserve files, but can't claim
+  work items. Its reservations expire after inactivity, since the hub can't tell whether
+  it is still alive. (I-A25N)
+  *Status: not built. How an outside session gets a stable identity is an open question
+  in the vision.*
 - **R-G0KR** (target) A worker's token is cleared when its work item ends, so the hub no
   longer accepts it; a worker whose item had already ended when the hub starts has its
   token cleared too. (I-NAQ0, I-A25N)
@@ -126,7 +132,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   it waits for those too. (I-76GF, I-CRHT, I-F97Q)
   *Status: built (audit AU-1).*
 - **R-CVHE** (target) The owner can do everything from the command line or from a basic
-  web UI on the same API: add a work item and approve its acceptance checks, read the
+  web UI on the same API: approve a work item's acceptance checks (work items are
+  created through the steward, R-5NJS), read the
   inbox, answer, review the digest of provisional decisions, follow a run, and read the
   report. The UI does only what the command line does. (I-G4SX, I-NY4J) Following a run
   from the command line means `imgr run` showing it once and returning; it doesn't stay
@@ -186,7 +193,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   beside the console mode, which stays as it is. In tray mode the hub has no window or
   console, and the programs it starts (workers, the steward, git, go and the like) open
   no console windows either. The tray menu opens the UI signed in as the owner through a
-  query parameter, with no token shown and nothing put on the clipboard (D-T2VB: a
+  query parameter, a temporary key that expires quickly (I-A9AE), with no token shown and nothing put on the clipboard (D-T2VB: a
   fresh sign-in key per click); gives no token for owner commands; and quits the hub,
   warning first while runs are going. Hovering the icon says how many workers run and
   whether something waits for the owner, and a popup says when the owner is needed,
@@ -264,7 +271,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   the right a panel that switches between Inbox & work and Projects & settings. The
   halves start about evenly split, scroll independently, and the owner can
   drag the divider between them to change the split. When the window is too narrow for
-  both, tabs switch between the steward and the others. (I-G0WG, I-KYDV, I-N4R2)
+  both, tabs switch between the steward and the others. (I-G0WG, I-KYDV)
   *Status: built by W-8EW3 and W-MG0P (audits AU-4, AU-18); the chosen split is
   remembered per browser.*
 - **R-HFT2** (target) A work item can have any number of prerequisites, other work items
@@ -302,7 +309,7 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   list as before. (I-CDHZ, I-XEWB)
   *Status: built by W-7G49 (audit AU-31).*
 - **R-4KRE** (target) Workers use Git Bash as their shell, the hub's client is allowed by a
-  permission rule, and long text goes to the client in a file. (I-89JY; E-GNFJ)
+  permission rule, and long text goes to the client in a file. (D-SRRW; E-GNFJ)
   *Status: built.*
 
 ## Milestone 2: the steward chat and the command guard
@@ -372,9 +379,8 @@ what workers send up, built without stopping for the owner's questions.
   first commit; the steward records decisions with `imgr decide`.*
 - **R-B11Z** (target) A new intent entry and the updates to the vision, requirements and
   decisions made from it land in one commit, not one for the entry and another for the
-  documents. (I-1XZX) The change is made in this project's copy of intent-kit and,
-  independently, in intent-kit itself. (I-RMSW)
-  *Status: built in this project (audit AU-1); the same change in intent-kit itself can't be checked from this repository, and was set aside here as FU-5 to be made there.*
+  documents. (I-1XZX)
+  *Status: built (audit AU-1).*
 - **R-T91M** (hard) The steward proposes work items with acceptance checks; only the
   owner approves the checks. (I-5DAC, I-NY4J)
   *Status: built (audit AU-1).*
@@ -410,7 +416,7 @@ what workers send up, built without stopping for the owner's questions.
   failed or stopped one), only the latest change per item. A state change alone doesn't
   start a turn. The first turn of a new chat carries no such list. (I-BDR1)
   *Status: built by W-Z61R (audit AU-24).*
-- **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC, I-HHXT)
+- **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC)
   *Status: built.*
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
   binary, with no separate program, and is installed as a PreToolUse hook on the hub's
@@ -425,7 +431,7 @@ what workers send up, built without stopping for the owner's questions.
   E-6CZB. About 190 of DCG's own block cases are let through (D-9H1N, provisional), and
   26 more since the tuning (E-6CZB). It is off by default (R-5YFH).*
 - **R-ANHM** (hard) While the guard is on, it fails closed: a command it can't analyze, or
-  an error of its own, blocks the command. (I-DYV8, I-5DAC; on only by choice, I-6PKP)
+  an error of its own, blocks the command. (I-5DAC; on only by choice, I-6PKP)
   *Status: partly built: while the guard is on, no run starts without it (guardhook.go); while
   it is off, the default, runs start without it, as intended. What Claude Code does when
   the hook times out or can't start isn't verified.*
@@ -469,7 +475,7 @@ what workers send up, built without stopping for the owner's questions.
   item changed where that context allows. That judgment is the worker's, made after the
   review turn when the hub says it's time, never earlier, and the worker makes the commit
   at the hub's direction. The commit is linked to the item's worker session. The hub
-  checks it holds nothing reserved by another item. (I-GBXE, I-JH6P, I-FFT4, I-00FX)
+  checks it holds nothing reserved by another item. (I-GBXE, I-JH6P, I-FFT4)
   *Status: built (audit AU-1).*
 - **R-BBA1** (target) A work item's commit turn starts as soon as the item is ready for
   it, without waiting for a free worker slot: the limit on how many workers run at once
@@ -521,6 +527,16 @@ what workers send up, built without stopping for the owner's questions.
   or decision that supports the point, and asks the owner where nothing does. (I-Q375, D-MQY9)
   *Status: built by W-GPJN (both audit scopes carry the check; citations in decisions,
   experiments and the founding design aren't findings).*
+- **R-MGGJ** (target) Besides the item audit and the global audit the owner starts, the
+  full audit also runs in the background when there is spare capacity, and before a push
+  as a recommendation, not a hard gate. (I-V6FZ, I-W4BT)
+  *Status: not built.*
+- **R-KVPD** (target) The tool, the steward or the hub, reconciles what the audits find:
+  findings become fixes of the vision, requirements and the rest, or work items, so the
+  layers come back into step without the owner doing it by hand. (I-04J9, I-YK7Z)
+  *Status: partly built: audit findings reach the steward as follow-ups, and the steward
+  fixes the documents or proposes work items. How reconciliation should work is still an
+  open question in the vision.*
 
 ## Quota pace
 
@@ -644,6 +660,10 @@ what workers send up, built without stopping for the owner's questions.
   their hub message IDs. The owner's words about the project said before the kit existed
   can then be captured as the project's first intent entries. (I-6DW4, I-8EWP, D-43CR)
   *Status: built by W-8TB5 (checked by global audit AU-9).*
+- **R-M8Z7** (target) Onboarding advises raising Claude Code's session retention and
+  offers to set it, at the user level only, never in the project's settings. `imgr kit
+  check` notes a retention that is unset or short. (I-XHX9, I-QJMJ)
+  *Status: built (the onboarding guide, `imgr kit retention`, `imgr kit check`).*
 
 ## Writing
 

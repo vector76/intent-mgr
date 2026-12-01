@@ -154,7 +154,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   the one installed is noticed and said so, not half-worked. Existing projects set up
   with the Python kit are converted by an `imgr` command that swaps the tools and hooks
   for `imgr`; their record stays as it is. It builds on both kit layouts, integrated
-  and separate. (I-GWQ9, I-AXBX, I-ANDC)
+  and separate. (I-GWQ9, I-AXBX, I-ANDC) The guides in the kit's folders are machinery
+  too and are swapped with the tools and hooks, while the content is left untouched.
+  (I-H13T)
   The reimplementation stands on its own: its tests hold it to conditions of its own, not to
   matching the old Python or a frozen copy of its output. The parity kept is in coverage:
   the new tests hold `imgr` to at least everything the parity tests held it to, and then
@@ -377,7 +379,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   silent. (I-MDBJ)
   The list of work items doesn't grow without end on screen either: an ended item (done,
   stopped, failed and so on) can be archived, and a checkbox shows or hides archived
-  items. (I-XCM4) When the hub has only one project, the work item table has no project
+  items. (I-XCM4) The archive control fits the table without making its rows taller.
+  (I-2JJ7) When the hub has only one project, the work item table has no project
   column. (I-PRM8)
   The project list may grow large, so each project can be shown or hidden. A hidden
   project is left out of the list of stewards to pick from, and its ended work items
@@ -397,7 +400,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   lowering it doesn't stop runs already going. (I-AVA3)
 - **Workers don't decide when to commit.** (I-HHXT, I-FFT4) They don't commit eagerly,
   since the hub directs a final independent review first. When the hub decides it's time,
-  it directs the worker to commit, and the worker makes the commit. (I-FFT4, I-00FX)
+  it directs the worker to commit, and the worker makes the commit. (I-FFT4)
 - **The hub commits each work item's files when the item is done**, perhaps at the moment
   its reservations are released, since the reservations say which files are the item's.
   Committing per item is an option the owner can turn off, so that several items are
@@ -429,7 +432,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   doesn't run agents as another user or add command-guard rules for it. (I-1RZ7)
 - **Tray mode on Windows.** Besides the console mode, the hub can run as a tray app with no
   window or console, modeled on the usage dashboard's tray app. Its "open" menu item
-  opens the UI already signed in as the owner through a query parameter, so the owner never
+  opens the UI already signed in as the owner through a query parameter, a temporary key
+  that expires quickly (I-A9AE), so the owner never
   sees a token and nothing touches the clipboard; the owner works in the UI, not the
   command line, so tray mode gives no token for owner commands. Popups can say when the
   owner is needed. It is started on demand, not at sign-in: unlike the usage dashboard,
@@ -546,7 +550,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 - The founding design carries the earlier conversation, so new sessions don't go over it
   again. Its light annotations only tell what the owner said from what was suggested, and
-  needn't be exact: intent will change as the project learns. (I-2WA6, I-PKWE)
+  needn't be exact: intent will change as the project learns. (I-PKWE)
 - Resuming parked sessions is assumed to work as well after many days as at once,
   provided sessions are kept long enough. The terminal escape hatch is deferred for quite
   some time, and usage from a VM until the system works locally. (I-GH7J)
