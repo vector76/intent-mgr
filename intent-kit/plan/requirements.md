@@ -432,6 +432,17 @@ what workers send up, built without stopping for the owner's questions.
 - **R-5XFT** (target) The owner can let a held work item go on without their words being
   recorded as intent, from the command line or a button in the UI. (I-8FYT, I-D0CZ)
   *Status: built (audit AU-1).*
+- **R-GJ61** (target) A held work item has one box and one button for letting it go on;
+  an empty box continues it with no instructions. Words in the box go to the worker and
+  reach the steward like a chat message, which judges whether they are intent; they are
+  never recorded as intent automatically, and nothing in the UI, command line or API
+  says they will be. (I-S9GS, I-VBA9)
+- **R-0Z3B** (target) Where intent is defined (the kit's generated rules, METHOD.md, the
+  intent README, in this repository and in the starter kit the tool writes, and the
+  steward's and workers' prompts), intent is the what and the why of the product. The
+  owner directing the process isn't intent, a message is judged from what it says and its
+  context, and standing project rules that only concern how development is managed are
+  recorded outside the intent log. (I-VBA9, I-S9GS)
 
 ## Committing work
 

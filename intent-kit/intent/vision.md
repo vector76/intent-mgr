@@ -44,6 +44,15 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   dialogue with the agent, and the agents derive the spec, plan, work items and
   implementation from it. The person isn't assumed to understand implementation steps
   well enough to write or judge a plan. (I-PM7G)
+- Intent is the what and the why of the product: what it should do, why, what problem it
+  solves and why that matters. The owner directing the process ("do this task now",
+  letting a worker make a commit, a reason for going on after a refusal) generally isn't
+  intent. Whether words are intent is judged from what is said and its context, not from
+  where they were typed. (I-VBA9, I-S9GS)
+- Standing project rules are recorded, but not as intent. A rule that only concerns how
+  development is managed, such as where the record lives, is a project rule. A rule that
+  also applies to the product is intent: American English covers this product, intent-kit
+  included, as well as the documents around it (I-TZMG). (I-S9GS)
 - The record of the owner's words is literal but not character-exact. It is never a
   paraphrase, summary, rewrite or interpretation. Light edits that keep the meaning are
   fine: redacting a key, a path or another private detail, and cleaning up typos and
@@ -437,9 +446,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   that others will build on, or that destroys data, stops it until the owner answers;
   small internal choices are decided provisionally, for the owner to confirm later.
   (I-4XFH)
-- **Letting held work go on without recording intent.** When a work item is held, for
-  instance by the command guard, the owner can let it keep going without their words
-  being recorded as intent: a button to continue, beside the reply. (I-8FYT, I-D0CZ)
+- **Letting held work go on.** When a work item is held, for instance by the command
+  guard, the owner lets it go on from one box with one button; leaving the box empty is
+  the same as continuing with no instructions. (I-8FYT, I-D0CZ, I-S9GS) What the owner
+  writes there is like their words to the steward: not intent by default, and almost
+  never worth recording as intent. The steward judges it from what is said and its
+  context, and the box doesn't say the words are recorded as intent. (I-S9GS)
 - **Reviewing behavior, not code.** In the best case the owner only reviews behavior:
   reading a short summary report of how well the implementation went, and using it to
   decide whether to push or hand off to more scrutiny. (I-NY4J)
@@ -568,15 +580,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **What counts as intent.** Intent is the idea behind the product: what it should do,
-  why, what problem it solves and why that matters. The owner directing the process ("do
-  this task now", agreeing to let a worker commit, a reason for continuing after a
-  refusal) isn't intent, and shouldn't be asked for or recorded as intent (I-VBA9). The
-  kit's rules, its METHOD.md and the hub's prompts and owner commands say otherwise in
-  places: the rules count intent about how the project is run and recorded as intent, and
-  an answer, a reply to a held item and an overturn are each recorded as intent. Where the
-  line falls for standing project rules (American English, I-TZMG; where the record lives)
-  is open, as is what happens to the owner's words that direct the process.
+- **What counts as intent, in the tool as built.** The kit's rules, its METHOD.md and the
+  hub's prompts still count intent about how the project is run as intent, and the hub
+  records every answer to a worker's question and every overturn as intent (R-XHF6),
+  against I-VBA9 and I-S9GS. Whether answers and overturns should also be judged like
+  chat messages is open, as is where standing project rules are recorded, if not as
+  intent: as decisions, as project rules in CLAUDE.md, or somewhere new.
 
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
