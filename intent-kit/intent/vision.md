@@ -89,6 +89,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
     organizes. (I-7GCR) A fresh session does the audit, and there is a single round of
     fixing. (I-CE6N)
   - A button in the UI starts a global audit of the whole project. (I-CE6N)
+  - The global audit is a thorough, systematic check of intent against the vision,
+    requirements and implementation, not a spot check. Item audits check work as it
+    lands; the global audit catches the drift that slips through, including divergence
+    at a level no single item can see. It runs only once in a while, so it may be
+    expensive in tokens and time. (I-6DWW)
 - While work is under way the layers are out of step. Before a push everything should
   settle, and the layers should be mutually consistent, so that what is pushed moves them
   forward in lockstep. This is the discipline of an outside submission applied to the

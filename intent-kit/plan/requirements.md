@@ -491,8 +491,13 @@ what workers send up, built without stopping for the owner's questions.
   starts a global audit of the whole project: a read-only run in a fresh session that
   checks the implementation against the requirements, the requirements against the
   vision and the vision against the intent, including the requirements' status lines.
-  Its findings go to the steward. (I-CE6N, I-W4BT, I-V6FZ, I-G4SX)
-  *Status: built (audit AU-1).*
+  It is systematic, not a spot check: it gives a verdict on every requirement, every
+  intent entry and every intent citation in the vision, requirements and code comments,
+  splitting the work if one session can't cover it, and its report shows its coverage
+  and names anything it didn't cover. Its findings go to the steward. (I-CE6N, I-W4BT,
+  I-V6FZ, I-G4SX, I-6DWW)
+  *Status: partly built (audit AU-1). The audit runs, but AU-9 and AU-10 showed it
+  samples instead of covering everything; W-VDHQ makes it systematic.*
 - **R-HGS2** (target) Inbox & work is the main dashboard of what is running: every run the
   hub starts shows there, a global audit included, with its state and a link to its run.
   The steward's turns are the only exception. An item's own audit shows on its item's
