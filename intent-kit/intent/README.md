@@ -7,8 +7,15 @@
 
 Intent is allowed to be messy: contradictory, half-formed, sloppy, changing. That's the
 point of keeping it verbatim. Asides ("that's interesting, but not now") count as intent
-too and get captured. So does intent about how the project is run and recorded: it goes
-in the same log, unmarked, and the vision and `CLAUDE.md` each take what they need.
+too and get captured.
+
+Intent is the what and the why of the product: what it should do, why, what problem it
+solves and why that matters. The owner directing the process ("do this task now", "go
+ahead", agreeing that a worker should make a commit) generally isn't intent. A message is
+judged by what it says and its context, not by where it was typed. Standing project
+rules that only concern how development is managed (where the record lives, say) are
+recorded as decisions, not here; a rule that also applies to the product (American
+English) can be intent.
 
 ## Adding an entry
 

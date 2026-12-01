@@ -447,6 +447,7 @@ what workers send up, built without stopping for the owner's questions.
   owner directing the process isn't intent, a message is judged from what it says and its
   context, and standing project rules that only concern how development is managed are
   recorded as decisions, not in the intent log. (I-VBA9, I-S9GS, I-P4RS)
+  *Status: built by W-K7TA.*
 
 ## Committing work
 

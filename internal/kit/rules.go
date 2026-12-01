@@ -226,7 +226,11 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 			"rewrite them, and never edit an entry already in `§/intent/log/`. Capture new intent with `imgr extract <session-id> " +
 			"--slug <name> --msg <n> [...]` (see `§/intent/README.md`); it commits the entry " +
 			where +
-			"Intent about how the project is run and recorded is intent too, and goes in the same log. " +
+			"Intent is the what and the why of the product: what it should do, why, what problem it solves and why that matters. " +
+			"The owner directing the process (\"do this task now\", \"go ahead\", agreeing that a worker should make a commit) generally isn't intent. " +
+			"Judge a message by what it says and its context, not by where it was typed (chat, answer box, reply). " +
+			"Standing project rules that only concern how development is managed (where the record lives, say) are recorded as decisions, not as intent; " +
+			"a rule that also applies to the product (American English, which covers the kit itself) can be intent. " +
 			"**When someone states, refines or changes intent, capture it as soon as it's clear**, " +
 			"normally in the turn where it's said or settled, then " +
 			"update `§/intent/vision.md` (and `§/plan/requirements.md` if affected). Don't wait for the end " +
@@ -238,7 +242,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 			"they're your words from that session and marks them as not intent. That's a judgment call, not a rule: " +
 			"if the words make sense on their own, add no question, and never add more than the words need. " +
 			"Answers given in the question dialog are listed as `[dialog]` and bring their questions with " +
-			"them; they're intent like any other answer. " +
+			"them; they're judged like any other message, and captured only if they state intent. " +
 			"If the words hold something that looks like a secret, the tool commits nothing: tell the owner what " +
 			"kind (never the value) and ask whether to `--redact-secrets` or `--keep-secrets`. " +
 			"Verbatim means their literal words, not every character: a light edit that leaves the meaning " +
@@ -532,7 +536,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 		"The choices in `"+configShown+"` cite what set them under `\"sources\"`. The owner's answers "+
 			"at onboarding are cited by session and message (the words are in the record), not captured "+
 			"as intent: setting the project up isn't intent about the project. A change the owner asks "+
-			"for later is captured as intent like anything else, then cited by its I- id: "+
+			"for later is judged like any other message: if it states intent about the product, it is captured and cited by its I- id; otherwise it is recorded as a decision and cited by its D- id: "+
 			"`imgr kit cite <session-id> --msg <n> --keys <setting>` or edit the config by hand.")
 	return strings.ReplaceAll(strings.Join(parts, "\n")+"\n", "§/", k.KitName+"/")
 }

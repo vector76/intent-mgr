@@ -47,10 +47,14 @@ edit doesn't change it: redacting a key, a private path or a personal detail, or
 up the slips, filler words and typos of dictated text. Those are allowed, and an entry
 that has any says so. The words exactly as typed are still in the session's transcript.
 
-Intent about how the project is run counts too. Choosing where the record lives, or how
-work lands, is the owner's intent like anything else, and it goes in the same log. A
-reader who wants only one kind can ask for a rendering that picks it out. The log
-doesn't have to be split for that.
+Intent is the what and the why of the product: what it should do, why, what problem it
+solves and why that matters. The owner directing the process ("do this task now", "go
+ahead", agreeing that a worker should make a commit) generally isn't intent. Whether
+words are intent is judged from what they say and their context, not from where they
+were typed. Standing project rules that only concern how development is managed, such as
+where the record lives or how work lands, are recorded as decisions, not in the intent
+log. A rule that also applies to the product (American English, which covers the kit
+itself) can be intent.
 
 ## Projections: the current view
 
@@ -174,8 +178,9 @@ Some choices belong to the project, and the owner makes them when it's set up:
 The answers go into the project's configuration, which cites the owner's words in the
 record. They don't open the project's intent log: setting the method up isn't intent
 about the project, and the log starts with what the project is for. When the owner later
-changes one of these choices, that is intent like any other, captured in the log and
-cited by the configuration.
+changes one of these choices, it is judged like any other message: intent only if it
+concerns the product (then captured in the log and cited by the configuration), otherwise
+recorded as a decision that the configuration cites.
 
 A project gets the method, not anyone's history. Its log, decisions and lessons start
 empty and fill with its own.
