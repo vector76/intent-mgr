@@ -262,6 +262,15 @@ func (h *Hub) auditPacket(p *Project, a *Audit, it *Item) string {
 	return b.String()
 }
 
+// auditJunkIntentCheck is the check both scopes share: a citation of an intent entry that
+// isn't intent under the definition in intent-kit/METHOD-RULES.md rule 1 (R-SAN4).
+const auditJunkIntentCheck = `the intent log is append-only, so an entry that isn't intent under the current definition stays, but anything that cites it is a finding. ` +
+	`Apply the definition in ` + "`intent-kit/METHOD-RULES.md`" + ` rule 1: intent is the what and the why of the product, and how the product should work, architecture and implementation included, can be intent; ` +
+	`only what has no bearing on the product is excluded (process direction such as "go ahead, create the task" or "yes, run it"). Judge an entry by what it says and its context. ` +
+	`Report each citation of an entry that isn't intent as ` + "`--about project`" + ` (unless the scope says otherwise), saying where it is cited (file and line), why the entry isn't intent, ` +
+	`and whether the point it supports has another basis (a real intent entry or a decision, named by ID) or none. You only report; the steward removes the citation. ` +
+	`Citations in decisions (their ` + "`from:`" + ` lists record what they rested on when made), in experiments (records of their time) and in ` + "`docs/founding-design.md`" + ` (context) are not findings.`
+
 const globalAuditScope = `## Scope: the whole project
 
 This is a global audit: check every layer against the one it rests on, across the whole project.
@@ -270,6 +279,9 @@ This is a global audit: check every layer against the one it rests on, across th
 - Every requirement against the vision points and intent entries it cites.
 - The vision against the intent log as a whole, later entries included.
 - Anything built that no requirement asks for.
+- Citations of intent that isn't intent: ` + auditJunkIntentCheck + `
+
+For this scope, judge every intent entry cited by the vision, ` + "`intent-kit/plan/requirements.md`" + ` or code comments.
 
 There is no work item in scope, so every finding is ` + "`--about project`" + `. Be thorough but proportionate: read the requirements and the vision in full, then the code each requirement points to.`
 
@@ -280,6 +292,9 @@ func itemAuditScope(p *Project, it *Item, files []string) string {
 	b.WriteString("Audit only what this work item touched: the files it changed, the requirements it cites, and the vision points and intent entries those requirements rest on. " +
 		"Its worker has reviewed its code already and reports it done; its changes aren't committed yet. " +
 		"Findings about the item go back to its worker, to fix before the commit; findings about the project go to the steward.\n\n")
+	b.WriteString("Also check citations of intent that isn't intent: " + auditJunkIntentCheck + " " +
+		"Here, judge the intent entries cited by the requirements the item cites (below) and by any vision, requirements or code text the item adds or changes. " +
+		"A citation of a non-intent entry that the item itself added is `--about item` (it goes back to its worker); one that was already there before the item is `--about project` (it goes to the steward).\n\n")
 	fmt.Fprintf(&b, "### %s: %s\n\n%s\n\n", it.ID, it.Title, strings.TrimSpace(it.Goal))
 	fmt.Fprintf(&b, "### Its acceptance checks (approved by the owner)\n\n%s\n\n", strings.TrimSpace(orNone(it.Checks)))
 	b.WriteString("### Requirements it cites\n\n")

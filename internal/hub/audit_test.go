@@ -713,3 +713,28 @@ func TestAuditThatCannotStartIsHeldOnce(t *testing.T) {
 		t.Errorf("item %s (due %v, %s), audit %s", it.Status, it.AuditDue, it.HoldReason, a.State)
 	}
 }
+
+// Citations of entries that aren't intent are caught by both scopes (R-SAN4).
+func TestAuditScopesCheckNonIntentCitations(t *testing.T) {
+	it := &Item{ID: "W-TEST", Title: "t", Cites: []string{"R-AB12"}}
+	p := &Project{Path: t.TempDir()}
+	item := itemAuditScope(p, it, nil)
+	for name, scope := range map[string]string{"global": globalAuditScope, "item": item} {
+		for _, want := range []string{
+			"isn't intent", "another basis", "intent-kit/METHOD-RULES.md", "architecture and implementation",
+			"Citations in decisions", "experiments", "docs/founding-design.md", "are not findings", "code comments",
+		} {
+			if want == "code comments" && name == "item" {
+				continue
+			}
+			if !strings.Contains(scope, want) {
+				t.Errorf("%s audit scope lacks %q", name, want)
+			}
+		}
+	}
+	for _, want := range []string{"itself added", "back to its worker", "already there", "steward", "cited by the requirements the item cites"} {
+		if !strings.Contains(item, want) {
+			t.Errorf("item audit scope lacks %q", want)
+		}
+	}
+}

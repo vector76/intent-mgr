@@ -48,7 +48,9 @@ up the slips, filler words and typos of dictated text. Those are allowed, and an
 that has any says so. The words exactly as typed are still in the session's transcript.
 
 Intent is the what and the why of the product: what it should do, why, what problem it
-solves and why that matters. The owner directing the process ("do this task now", "go
+solves and why that matters. How the product should work, its architecture and
+implementation included, can be intent too; only what has no bearing on the product is
+excluded. The owner directing the process ("do this task now", "go
 ahead", agreeing that a worker should make a commit) generally isn't intent. Whether
 words are intent is judged from what they say and their context, not from where they
 were typed. Standing project rules that only concern how development is managed, such as

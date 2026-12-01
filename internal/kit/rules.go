@@ -227,6 +227,7 @@ func (k *Kit) RenderRules(cfg *pyObj) string {
 			"--slug <name> --msg <n> [...]` (see `§/intent/README.md`); it commits the entry " +
 			where +
 			"Intent is the what and the why of the product: what it should do, why, what problem it solves and why that matters. " +
+			"How the product should work, its architecture and implementation included, can be intent too; only what has no bearing on the product is excluded. " +
 			"The owner directing the process (\"do this task now\", \"go ahead\", agreeing that a worker should make a commit) generally isn't intent. " +
 			"Judge a message by what it says and its context, not by where it was typed (chat, answer box, reply). " +
 			"Standing project rules that only concern how development is managed (where the record lives, say) are recorded as decisions, not as intent; " +

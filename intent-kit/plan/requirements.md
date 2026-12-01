@@ -448,8 +448,7 @@ what workers send up, built without stopping for the owner's questions.
   owner directing the process isn't intent, a message is judged from what it says and its
   context, and standing project rules that only concern how development is managed are
   recorded as decisions, not in the intent log. (I-VBA9, I-S9GS, I-P4RS, I-Q375)
-  *Status: built by W-K7TA, apart from saying that architecture and implementation can be
-  intent.*
+  *Status: built by W-K7TA and W-GPJN.*
 
 ## Committing work
 
@@ -505,6 +504,8 @@ what workers send up, built without stopping for the owner's questions.
   and report a citation of an entry that isn't intent (process direction with no bearing
   on the product). The steward removes such citations, citing instead a real intent entry
   or decision that supports the point, and asks the owner where nothing does. (I-Q375)
+  *Status: built by W-GPJN (both audit scopes carry the check; citations in decisions,
+  experiments and the founding design aren't findings).*
 
 ## Quota pace
 

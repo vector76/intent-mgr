@@ -10,7 +10,9 @@ point of keeping it verbatim. Asides ("that's interesting, but not now") count a
 too and get captured.
 
 Intent is the what and the why of the product: what it should do, why, what problem it
-solves and why that matters. The owner directing the process ("do this task now", "go
+solves and why that matters. How the product should work, its architecture and
+implementation included, can be intent too; only what has no bearing on the product is
+excluded. The owner directing the process ("do this task now", "go
 ahead", agreeing that a worker should make a commit) generally isn't intent. A message is
 judged by what it says and its context, not by where it was typed. Standing project
 rules that only concern how development is managed (where the record lives, say) are
