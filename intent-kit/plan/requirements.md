@@ -207,8 +207,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-25QW** (hard) The hub's state doesn't grow indefinitely without the owner knowing.
   A work item that has ended is deleted automatically, with its runs, questions,
   decisions and history, a set time after it ends, unless decisions made in it still
-  wait for the owner to confirm them (D-5J0K). The time is the owner's to set; the
-  default is a provisional choice (D-5J0K). Chats, steward turns and their logs are kept
+  wait for the owner to confirm them (D-5XGE). The time is the owner's to set; the
+  default is a provisional choice (D-5XGE). Chats, steward turns and their logs are kept
   until the owner purges them, since the steward looks things up in past chats (R-89EY).
   What the hub keeps, and how much space it takes, is always shown on the Storage page,
   and a warning shows once the total passes the threshold (R-M5ZB). (I-HHXT, I-MDBJ)
@@ -433,12 +433,14 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built.*
 - **R-5XFT** (target) The owner can let a held work item go on without their words being
   recorded as intent, from the command line or a button in the UI. (I-8FYT, I-D0CZ)
-  *Status: built (audit AU-1).*
+  *Status: built. In the UI it is an empty reply box (R-GJ61); on the command line,
+  imgr continue.*
 - **R-GJ61** (target) A held work item has one box and one button for letting it go on;
   an empty box continues it with no instructions. Words in the box go to the worker and
   reach the steward like a chat message, which judges whether they are intent; they are
   never recorded as intent automatically, and nothing in the UI, command line or API
   says they will be. (I-S9GS, I-VBA9)
+  *Status: built by W-R0D0 (audit AU-5).*
 - **R-0Z3B** (target) Where intent is defined (the kit's generated rules, METHOD.md, the
   intent README, in this repository and in the starter kit the tool writes, and the
   steward's and workers' prompts), intent is the what and the why of the product. The
