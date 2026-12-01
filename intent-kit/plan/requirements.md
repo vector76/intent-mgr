@@ -342,6 +342,11 @@ what workers send up, built without stopping for the owner's questions.
   Shift+Enter adds a new line, as in other chat tools, so the owner's habits carry between
   them. A setting switches it to Enter adding a new line and Ctrl+Enter sending. (I-GGZZ)
   *Status: built (audit AU-13).*
+- **R-BD56** (target) When the owner sends a chat message, the UI acknowledges it at
+  once, before the hub responds: the message appears in the chat marked as sending and
+  the box shows it was sent. If the hub refuses it or can't be reached, the mark says so
+  and the owner's text is back in the box, unlost. (I-WYNM)
+  *Status: not built (W-SV9P).*
 - **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
   intent entry made from chat is written by the hub from those stored words, never
   retyped by the steward; the steward only chooses which messages state, refine or

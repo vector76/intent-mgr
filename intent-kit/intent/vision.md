@@ -490,6 +490,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   (I-GY1Z)
   Enter sends a chat message and Shift+Enter adds a line, as in other chat tools; a
   setting swaps that for Enter adding a line and Ctrl+Enter sending. (I-GGZZ)
+  The chat acknowledges a message as soon as the owner sends it, before the hub has
+  answered, so sending feels snappy even though the steward's reply takes time. (I-WYNM)
   The owner can start a fresh chat with the steward, to save the steward's context. Past
   chats go to a list where they can be read and resumed. (I-GVWH)
   The steward side has a bar fixed at its top, the same height as the Inbox & work /
