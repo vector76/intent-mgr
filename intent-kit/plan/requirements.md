@@ -503,7 +503,7 @@ what workers send up, built without stopping for the owner's questions.
   intent entry the vision, requirements or code cite against the definition of intent,
   and report a citation of an entry that isn't intent (process direction with no bearing
   on the product). The steward removes such citations, citing instead a real intent entry
-  or decision that supports the point, and asks the owner where nothing does. (I-Q375)
+  or decision that supports the point, and asks the owner where nothing does. (I-Q375, D-MQY9)
   *Status: built by W-GPJN (both audit scopes carry the check; citations in decisions,
   experiments and the founding design aren't findings).*
 
