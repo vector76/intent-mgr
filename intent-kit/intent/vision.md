@@ -568,6 +568,16 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
+- **What counts as intent.** Intent is the idea behind the product: what it should do,
+  why, what problem it solves and why that matters. The owner directing the process ("do
+  this task now", agreeing to let a worker commit, a reason for continuing after a
+  refusal) isn't intent, and shouldn't be asked for or recorded as intent (I-VBA9). The
+  kit's rules, its METHOD.md and the hub's prompts and owner commands say otherwise in
+  places: the rules count intent about how the project is run and recorded as intent, and
+  an answer, a reply to a held item and an overturn are each recorded as intent. Where the
+  line falls for standing project rules (American English, I-TZMG; where the record lives)
+  is open, as is what happens to the owner's words that direct the process.
+
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).
