@@ -109,7 +109,7 @@
     var box = document.getElementById("attached");
     if (!box) return;
     box.innerHTML = "";
-    images.forEach(function (im, i) {
+    if (!sending) images.forEach(function (im, i) {
       var d = document.createElement("div"); d.className = "thumb";
       var img = document.createElement("img"); img.src = im.url; img.alt = im.file.name || "pasted image"; img.title = (im.file.name || "pasted image") + ", " + mb(im.file.size);
       var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Remove this image"; x.setAttribute("data-remove", i);
@@ -157,25 +157,52 @@
     if (e.target && e.target.id === "imgfile") { add(Array.prototype.slice.call(e.target.files)); e.target.value = ""; }
   });
   var sending = false;
+  function esc(x) { var d = document.createElement("div"); d.textContent = x; return d.innerHTML; }
+  function sendBtn() { var f = form(); return f && f.querySelector("button.primary"); }
+  // At once, before the hub answers: the message shows in the chat marked as sending (R-BD56).
+  function provisional(text, n) {
+    var chat = document.getElementById("chat");
+    if (!chat) return null;
+    var d = document.createElement("div"); d.className = "msg owner"; d.id = "pendingmsg"; d.style.opacity = "0.7";
+    d.innerHTML = '<div class="meta">You · Sending…</div>' + (text.trim() ? '<div class="text">' + esc(text) + '</div>' : "") +
+      (n ? '<div class="meta">' + n + (n === 1 ? " image" : " images") + " attached</div>" : "");
+    chat.appendChild(d); d.scrollIntoView({block: "end"});
+    return d;
+  }
   function send() {
     var f = form(), t = document.getElementById("chattext");
     if (!f || sending) return;
     if (!t.value.trim() && !images.length) return;
     var fd = new FormData(f);
     fd.delete("image");
-    images.forEach(function (im) { fd.append("image", im.file, im.file.name || "pasted"); });
+    var sent = images.slice(), text = t.value;
+    sent.forEach(function (im) { fd.append("image", im.file, im.file.name || "pasted"); });
     sending = true;
+    t.value = ""; showErr("");
+    var btn = sendBtn(); if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+    draw();
+    provisional(text, sent.length);
+    function undo(msg) { // nothing is lost: the text and images go back in the box
+      var p = document.getElementById("pendingmsg"); if (p) p.remove();
+      var tb = document.getElementById("chattext");
+      if (tb) tb.value = tb.value ? text + "\n" + tb.value : text;
+      showErr(msg);
+    }
     fetch(f.action, {method: "POST", body: fd}).then(function (r) {
       var u = new URL(r.url, location.href);
       var err = u.searchParams.get("err");
       if (!r.ok) err = err || ("the hub refused it (HTTP " + r.status + ")");
-      if (err) { showErr("Nothing was sent: " + err.replace(/^nothing was sent: /, "")); return; }
-      t.value = ""; clear();
+      if (err) { undo("Nothing was sent: " + err.replace(/^nothing was sent: /, "")); return; }
+      sent.forEach(function (im) { var i = images.indexOf(im); if (i >= 0) images.splice(i, 1); URL.revokeObjectURL(im.url); });
+      draw();
       // Only the left half shows the new message; the right half stays as it is (R-3B5K).
       return r.text().then(function (html) { window.imgrLeft.show(html, true); });
     }).catch(function (e) {
-      showErr("Nothing was sent: the hub couldn't be reached (" + e + ").");
-    }).finally(function () { sending = false; });
+      undo("Nothing was sent: the hub couldn't be reached (" + e + ").");
+    }).finally(function () {
+      sending = false; draw();
+      var b = sendBtn(); if (b) { b.disabled = false; b.textContent = "Send"; }
+    });
   }
   document.addEventListener("submit", function (e) {
     if (e.target && e.target.id === "chatform") { e.preventDefault(); send(); }
