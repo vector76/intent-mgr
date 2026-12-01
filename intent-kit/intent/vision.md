@@ -48,7 +48,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   solves and why that matters. The owner directing the process ("do this task now",
   letting a worker make a commit, a reason for going on after a refusal) generally isn't
   intent. Whether words are intent is judged from what is said and its context, not from
-  where they were typed. (I-VBA9, I-S9GS)
+  where they were typed. (I-VBA9, I-S9GS) How the product should work, its architecture
+  and implementation included, can be intent: it may overspecify, but it matters. What's
+  excluded is what has no bearing on the product at all, such as "create the task".
+  (I-Q375)
 - Standing project rules are recorded, but not as intent. A rule that only concerns how
   development is managed, such as where the record lives, is a project rule. A rule that
   also applies to the product is intent: American English covers this product, intent-kit
@@ -555,6 +558,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   reconciliation, because Claude Code on its own, or another agent or process working on
   the repository, won't have the same rigor or the same rules for what counts as
   reconciled. (I-YK7Z)
+- Entries in the intent log that aren't intent (process direction with no bearing on the
+  product) can't be removed, since the log is append-only, but nothing should rest on
+  them. The audits find what cites them, so the citations are cleaned up on an ongoing
+  basis rather than once. (I-Q375)
 
 ## Cutting over to the steward
 

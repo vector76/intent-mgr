@@ -443,11 +443,13 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built by W-R0D0 (audit AU-5).*
 - **R-0Z3B** (target) Where intent is defined (the kit's generated rules, METHOD.md, the
   intent README, in this repository and in the starter kit the tool writes, and the
-  steward's and workers' prompts), intent is the what and the why of the product. The
+  steward's and workers' prompts), intent is the what and the why of the product, and
+  how it should work, architecture and implementation included, can be intent. The
   owner directing the process isn't intent, a message is judged from what it says and its
   context, and standing project rules that only concern how development is managed are
-  recorded as decisions, not in the intent log. (I-VBA9, I-S9GS, I-P4RS)
-  *Status: built by W-K7TA.*
+  recorded as decisions, not in the intent log. (I-VBA9, I-S9GS, I-P4RS, I-Q375)
+  *Status: built by W-K7TA, apart from saying that architecture and implementation can be
+  intent.*
 
 ## Committing work
 
@@ -498,6 +500,11 @@ what workers send up, built without stopping for the owner's questions.
   row, reached through the item's page. An ended global audit is archived and deleted
   after the retention period like an ended work item (R-QQZ1, R-25QW). (I-9JXD)
   *Status: built by W-945B.*
+- **R-SAN4** (target) The global audit, and an item's audit within its scope, judge each
+  intent entry the vision, requirements or code cite against the definition of intent,
+  and report a citation of an entry that isn't intent (process direction with no bearing
+  on the product). The steward removes such citations, citing instead a real intent entry
+  or decision that supports the point, and asks the owner where nothing does. (I-Q375)
 
 ## Quota pace
 
