@@ -53,7 +53,7 @@
 <h2>Goal</h2><div class="card"><div class="text">{{.Goal}}</div></div>
 <h2>Acceptance checks {{if .ApprovedAt}}<span class="meta">(approved {{when .ApprovedAt}})</span>{{end}}</h2>
 <div class="card"><div class="text">{{if .Checks}}{{.Checks}}{{else}}(none){{end}}</div>
-{{if eq .Status "proposed"}}<div class="row"><form method="post" action="/ui/items/{{.ID}}/approve" style="display:inline"><input type="hidden" name="back" value="/items/{{.ID}}"><button class="primary">Approve the checks</button></form>
+{{if eq .Status "proposed"}}<div class="row"><form method="post" action="/ui/items/{{.ID}}/approve" style="display:inline" data-busy="Approving…"><input type="hidden" name="back" value="/items/{{.ID}}"><button class="primary">Approve the checks</button></form>
 <form method="post" action="/ui/items/{{.ID}}/stop" style="display:inline" onsubmit="return confirm('Drop {{.ID}}? No worker will start for it.')"><input type="hidden" name="back" value="/items/{{.ID}}"><button>Drop</button></form>
 <span class="meta">To change the goal or checks, ask the steward in the chat.</span></div>{{end}}
 </div>

@@ -730,12 +730,23 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
     var side = left.contains(f) ? "left" : right.contains(f) ? "right" : "";
     if (!side) return;
     e.preventDefault();
+    // A form that says what it is doing (data-busy, "Approving…") shows it at once and takes no
+    // second click while the hub answers; the button comes back if the hub can't be reached.
+    // (R-4M8D) A refusal comes back as the page with its reason, which replaces the form.
+    var busy = f.getAttribute("data-busy"), btn = busy ? f.querySelector("button") : null, was = btn ? btn.textContent : "";
+    if (busy) {
+      if (f.imgrBusy) return;
+      f.imgrBusy = true;
+      if (btn) { btn.disabled = true; btn.textContent = busy; }
+    }
+    function unbusy() { if (!busy) return; f.imgrBusy = false; if (btn) { btn.disabled = false; btn.textContent = was; } }
     var fd;
     try { fd = e.submitter ? new FormData(f, e.submitter) : new FormData(f); } catch (x) { fd = new FormData(f); }
     var body = f.enctype === "multipart/form-data" ? fd : new URLSearchParams(fd);
     fetch(f.action, {method: "POST", body: body, headers: headers()}).then(function (r) {
       var u = new URL(r.url, location.href);
       return r.text().then(function (html) {
+        unbusy();
         if (side === "right") { showRight(html, u, "push", r.ok); return; }
         var err = u.searchParams.get("err");
         if (!r.ok) err = err || ("the hub refused it (HTTP " + r.status + ")");
@@ -743,6 +754,7 @@ label { display:block; margin:8px 0 2px; font-size:13px; color:var(--muted); }
       });
     }).catch(function (x) {
       // Not sent again: it may have reached the hub before the connection failed.
+      unbusy();
       var t = "The hub couldn't be reached (" + x + "); it may or may not have been done.";
       if (side === "right") rightError(t); else leftError(t);
     });

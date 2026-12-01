@@ -394,9 +394,15 @@ func (h *Hub) Approve(id string) (string, error) {
 	if h.holdForPrereqs(it) {
 		return fmt.Sprintf("%s approved; it is waiting to start: it %s. It starts on its own when nothing holds it back.", it.ID, h.startWaitText(it)), nil
 	}
-	h.poke()
+	// Starting the worker takes the hub's lock for a while (its packet, git, the process), and the
+	// page the owner's click comes back to needs that lock. So the start waits until the answer
+	// and that page are out (R-4M8D, W-0SBP).
+	time.AfterFunc(approveStartDelay, h.poke)
 	return fmt.Sprintf("%s approved; a worker starts when a slot is free.", it.ID), nil
 }
+
+// approveStartDelay is how long after an approval the scheduler is woken to start its worker.
+const approveStartDelay = 750 * time.Millisecond
 
 // SetItemModel changes the model a work item's runs use from the next run on (R-53Y1);
 // "default" goes back to the hub's.

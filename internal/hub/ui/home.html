@@ -51,7 +51,7 @@
   <div class="meta"><a href="/items/{{.ID}}">{{.ID}}</a> ({{.Title}}) waits for its acceptance checks to be approved</div>
   <pre>{{.Checks}}</pre>
   {{if .PrereqList}}<div class="meta">Prerequisites, waited for before it starts: {{range $i, $p := .PrereqList}}{{if $i}}, {{end}}<a href="/items/{{$p.ID}}">{{$p.ID}}</a> ({{$p.State}}){{end}}</div>{{end}}
-  <form method="post" action="/ui/items/{{.ID}}/approve" class="row">
+  <form method="post" action="/ui/items/{{.ID}}/approve" class="row" data-busy="Approving…">
     <input type="hidden" name="back" value="/"><button class="primary">Approve the checks</button>
   </form>
 </div>
