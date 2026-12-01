@@ -346,12 +346,12 @@ what workers send up, built without stopping for the owner's questions.
   once, before the hub responds: the message appears in the chat marked as sending and
   the box shows it was sent. If the hub refuses it or can't be reached, the mark says so
   and the owner's text is back in the box, unlost. (I-WYNM)
-  *Status: not built (W-SV9P).*
+  *Status: built by W-SV9P.*
 - **R-4M8D** (target) Clicking "Approve checks" on a proposed item shows at once that the
   approval is under way, until the hub accepts or refuses it, and the hub's side is quick:
   the item moves to the work list without a noticeable wait. A refusal is shown and the
   item stays proposed. (I-2TWY)
-  *Status: not built (W-0SBP).*
+  *Status: built by W-0SBP (audit AU-13).*
 - **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
   intent entry made from chat is written by the hub from those stored words, never
   retyped by the steward; the steward only chooses which messages state, refine or
@@ -506,8 +506,8 @@ what workers send up, built without stopping for the owner's questions.
   splitting the work if one session can't cover it, and its report shows its coverage
   and names anything it didn't cover. Its findings go to the steward. (I-CE6N, I-W4BT,
   I-V6FZ, I-G4SX, I-6DWW)
-  *Status: partly built (audit AU-1). The audit runs, but AU-9 and AU-10 showed it
-  samples instead of covering everything; W-VDHQ makes it systematic.*
+  *Status: built by W-VDHQ (audit AU-12); not yet confirmed by a global audit run on
+  the rebuilt hub.*
 - **R-HGS2** (target) Inbox & work is the main dashboard of what is running: every run the
   hub starts shows there, a global audit included, with its state and a link to its run.
   The steward's turns are the only exception. An item's own audit shows on its item's
