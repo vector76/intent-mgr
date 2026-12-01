@@ -357,6 +357,7 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	}
 	session := s.SessionID
 	var words, stamps []string
+	var contexts []string // what messages from workers' questions or decisions respond to
 	var msgs []*ChatMessage
 	for _, id := range ids {
 		m := h.st.chat(id)
@@ -380,6 +381,9 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 			return "", refuse(400, "%s has no text, only images; an intent entry holds the owner's words, so there is nothing to capture", m.ID)
 		}
 		msgs = append(msgs, m)
+		if m.Context != "" {
+			contexts = append(contexts, m.Context)
+		}
 		words = append(words, m.Text)
 		stamps = append(stamps, m.At)
 	}
@@ -414,7 +418,8 @@ func (h *Hub) Capture(steward string, ids, questions []string, slug string, tags
 	// changes, in one commit, or the hub does when the turn ends (R-B11Z)
 	intentID, path, cerr := h.writeIntent(root, session, slug, words, stamps,
 		fmt.Sprintf("hub, chat with the steward of %s, message(s) %s", p.Name, strings.Join(mids, ", ")),
-		"the steward's words that these words answer, quoted from the same chat.", strings.Join(questions, "\n\n"), tags, true)
+		"what these words respond to: the steward's words quoted from the same chat, a worker's question or a decision a worker made, as the hub has them.",
+		strings.Join(append(append([]string{}, questions...), contexts...), "\n\n"), tags, true)
 	if cerr != nil {
 		return "", refuse(500, "not recorded: %v", cerr)
 	}
@@ -778,12 +783,20 @@ func (h *Hub) tellStewardFollowup(it *Item, f *Followup) {
 		f.Worker, it.ID, f.ID, f.Title, f.Body, f.ID, f.ID), false)
 }
 
-func (h *Hub) tellStewardOwnerWords(project, what, intentID, words string) {
-	where := "recorded as " + intentID
-	if intentID == "" || intentID == "hub-only" {
-		where = "kept in the hub only"
-	}
-	h.notifySteward(project, fmt.Sprintf("The owner %s (%s):\n%s\n\n"+
-		"Bring the vision and requirements up to date if this changes them (commit with imgr commit-docs), "+
-		"and flag work items it affects (imgr flag-item). It is already recorded; don't capture it again.", what, where, words), true)
+// tellStewardOwnerWords puts the owner's words to a worker (an answer, a reply, words
+// overturning a decision) into the project's chat as a message from the owner, and tells the
+// steward, which judges them like any chat message. what names what they respond to (a
+// worker's question, a decision) and context is its text: both are kept with the message and
+// quoted as not intent if the steward captures it. Nothing is written to the intent log here.
+// Callers hold h.mu.
+func (h *Hub) tellStewardOwnerWords(project, words, what, context, detail string) *ChatMessage {
+	m := h.addChat(project, "owner", words, "")
+	m.Context = what + ":\n" + strings.TrimRight(context, "\n")
+	h.notifySteward(project, fmt.Sprintf("Message %s from the owner:\n%s\n\n(%s)\n\n"+
+		"Judge them like any chat message: if, by what they say, they are intent about the product, capture them "+
+		"(imgr capture %s --slug ...; the hub quotes what they respond to as not intent, so you don't retype it), "+
+		"then bring the vision and requirements up to date. Many such answers are mundane and say nothing about the product; "+
+		"then nothing more is needed. Flag work items they affect (imgr flag-item).",
+		m.ID, words, detail, m.ID), true)
+	return m
 }

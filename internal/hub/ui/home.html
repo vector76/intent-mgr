@@ -13,10 +13,9 @@
   {{if .Q.Restated}}<div class="meta">The steward's restatement:</div>{{expand (print "restated-" .Q.ID) .Q.Restated}}<div class="meta">The worker's own words:</div>{{expand (print "q-" .Q.ID) .Q.Text}}
   {{else}}{{expand (print "q-" .Q.ID) .Q.Text}}{{end}}
   {{if .Q.Recommendation}}<div class="meta">Recommends:</div>{{expand (print "rec-" .Q.ID) .Q.Recommendation}}{{end}}
-  {{if .Q.CaptureError}}<div class="flash err">Your answer is saved but was not recorded as intent: {{.Q.CaptureError}}. Answer again to retry.</div>{{end}}
   <form method="post" action="/ui/questions/{{.Q.ID}}/answer">
     <input type="hidden" name="back" value="/">
-    <textarea name="answer" placeholder="Your answer. It is recorded word for word as intent, then given to the worker.">{{.Q.Answer}}</textarea>
+    <textarea name="answer" placeholder="Your answer. The worker gets it as you write it, and the steward sees it.">{{.Q.Answer}}</textarea>
     <div class="row"><button class="primary">Answer {{.Q.ID}}</button></div>
   </form>
 </div>
@@ -63,7 +62,7 @@
 {{if .Digest}}
 <details class="sec" id="sec-decided" data-sec="decided" open>
 <summary><h2>Decided for you ({{len .Digest}})</h2></summary>
-<p class="meta">Small choices workers made without asking. Confirm them, or overturn one by saying what you want instead; your words are recorded as intent and the worker is told when it next resumes.</p>
+<p class="meta">Small choices workers made without asking. Confirm them, or overturn one by saying what you want instead; the worker is told when it next resumes, and the steward sees your words.</p>
 {{range .Digest}}
 <div class="card" data-part="d-{{.D.ID}}">
   <div class="meta">{{.D.ID}} by {{.D.Worker}} on <a href="/items/{{.D.Item}}">{{.D.Item}}</a>{{if .Title}} ({{.Title}}){{end}}, {{when .D.At}}</div>

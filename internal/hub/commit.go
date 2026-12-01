@@ -129,8 +129,7 @@ func repoPrefix(root string) string {
 var kitEntryRe = regexp.MustCompile(`^Add [A-Z]-[0-9A-Z]{4}: `)
 
 // isKitEntry says whether c is an entry imgr entry committed, as the hub does for
-// a worker when it records the owner's answer, reply or overturn: it carries the worker's
-// session (kitEnv) but isn't the worker's own commit.
+// a worker: it carries the worker's session (kitEnv) but isn't the worker's own commit.
 func isKitEntry(c gitCommit) bool {
 	first, _, _ := strings.Cut(c.Message, "\n")
 	return kitEntryRe.MatchString(first)

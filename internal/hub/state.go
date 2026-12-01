@@ -174,14 +174,18 @@ type Run struct {
 
 type Question struct {
 	ID, Item, Worker, Run, Text, Recommendation, AskedAt string
-	Answer, AnsweredAt, IntentID, CaptureError           string `json:",omitempty"`
+	Answer, AnsweredAt, MessageID                        string `json:",omitempty"` // MessageID: the chat message that carries the answer to the steward
+	IntentID, CaptureError                               string `json:",omitempty"` // no longer set: answers aren't recorded as intent by the hub; kept to read older state
 	Delivered                                            bool   `json:",omitempty"`
 	MergedInto                                           string `json:",omitempty"` // the steward merged it into this question
 	Restated                                             string `json:",omitempty"` // the steward's restatement in the owner's terms
 }
 
-// Waiting reports whether the question still waits for a recorded answer.
-func (q *Question) Waiting() bool { return q.IntentID == "" && !q.Delivered }
+// Waiting reports whether the question still waits for the owner's answer. An answer an older
+// hub saved but refused to send (CaptureError) never reached the worker, so it still waits.
+func (q *Question) Waiting() bool {
+	return (q.Answer == "" || q.CaptureError != "") && q.IntentID == "" && !q.Delivered
+}
 
 // Open reports whether the owner answers it: waiting, and not merged into another question.
 func (q *Question) Open() bool { return q.Waiting() && q.MergedInto == "" }
@@ -189,7 +193,7 @@ func (q *Question) Open() bool { return q.Waiting() && q.MergedInto == "" }
 // Decision is a provisional decision a worker made on the owner's behalf.
 type Decision struct {
 	ID, Item, Worker, Run, Text, At, Status string
-	OwnerText, IntentID, DecidedAt          string `json:",omitempty"`
+	OwnerText, IntentID, DecidedAt, MessageID string `json:",omitempty"` // MessageID: the chat message that carries the overturn to the steward
 	Delivered                               bool   `json:",omitempty"`
 }
 
@@ -284,6 +288,7 @@ type ChatMessage struct {
 	Reply                       string      `json:",omitempty"` // for an owner's message: the message that answered it
 	Run                         string      `json:",omitempty"`
 	Images                      []ChatImage `json:",omitempty"` // attached by the owner, kept in the hub's data folder (chatimages.go)
+	Context                     string      `json:",omitempty"` // what the words respond to (a worker's question, a decision), quoted as not intent if captured
 	SetupFor                    []string    `json:",omitempty"` // the config settings it is cited for, as a setup answer and not intent (R-39RH)
 }
 

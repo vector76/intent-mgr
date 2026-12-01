@@ -79,16 +79,15 @@
 {{range .ItemQuestions}}<div class="card ask" data-part="q-{{.ID}}"><div class="meta">{{.ID}} from {{.Worker}}, {{when .AskedAt}}</div>{{if .Restated}}<div class="meta">The steward's restatement:</div><div class="md">{{md .Restated}}</div>{{end}}
 {{if .MergedInto}}<div class="meta">Merged into {{.MergedInto}}; its answer comes here too.</div>{{end}}
 <div class="md">{{md .Text}}</div>
-{{if .IntentID}}<div class="text"><b>Answer</b> ({{.IntentID}}): {{.Answer}}</div>
+{{if .Answer}}<div class="text"><b>Answer</b>: {{.Answer}}</div>
 {{else}}<form method="post" action="/ui/questions/{{.ID}}/answer"><input type="hidden" name="back" value="/items/{{.Item}}">
-<textarea name="answer" placeholder="Your answer. It is recorded word for word as intent, then given to the worker.">{{.Answer}}</textarea>
-{{if .CaptureError}}<div class="flash err">Not yet recorded: {{.CaptureError}}</div>{{end}}
+<textarea name="answer" placeholder="Your answer. The worker gets it as you write it, and the steward sees it.">{{.Answer}}</textarea>
 <div class="row"><button class="primary">Answer {{.ID}}</button></div></form>{{end}}
 </div>{{end}}{{end}}
 
 {{if .ItemDecisions}}<h2>Decisions made on your behalf</h2>
 {{range .ItemDecisions}}<div class="card" data-part="d-{{.ID}}"><div class="meta">{{.ID}} by {{.Worker}} · {{.Status}}</div><div class="md">{{md .Text}}</div>
-{{if .OwnerText}}<div class="text"><b>You said instead</b> ({{.IntentID}}): {{.OwnerText}}</div>{{end}}
+{{if .OwnerText}}<div class="text"><b>You said instead</b>: {{.OwnerText}}</div>{{end}}
 {{if eq .Status "unconfirmed"}}<a href="/#sec-decided">Confirm or overturn</a>{{end}}</div>{{end}}{{end}}
 
 {{if .ItemNotes}}<h2>Notes</h2>{{range .ItemNotes}}<div class="card"><div class="meta">{{.ID}} by {{.Worker}}</div><div class="md">{{md .Text}}</div></div>{{end}}{{end}}

@@ -308,7 +308,7 @@ func (h *Hub) AddProject(path, name string) (string, error) {
 	kit := ""
 	switch {
 	case !hasKit(abs):
-		kit += "\nNote: it has no intent-kit, so answers will be kept only in the hub, not recorded as intent. " +
+		kit += "\nNote: it has no intent-kit, so the owner's words will be kept only in the hub; there is no intent log to capture them in. " +
 			"Its steward can set it up from the chat, and offers to do so on its first turn."
 	case separateKit(abs):
 		kit += "\nIt has a separate intent-kit, a repository of its own: the record is committed there, and the code repository's commits " +
@@ -690,10 +690,8 @@ func (h *Hub) ItemText(id string) (string, error) {
 				fmt.Fprintf(&b, "  merged into %s; its answer comes here too\n", q.MergedInto)
 			}
 			switch {
-			case q.IntentID != "":
-				fmt.Fprintf(&b, "  answered (%s): %s\n", q.IntentID, oneLine(q.Answer, 300))
 			case q.Answer != "":
-				fmt.Fprintf(&b, "  answer not yet recorded: %s\n", q.CaptureError)
+				fmt.Fprintf(&b, "  answered: %s\n", oneLine(q.Answer, 300))
 			default:
 				b.WriteString("  open\n")
 			}
@@ -772,9 +770,6 @@ func (h *Hub) InboxText() string {
 		}
 		if q.Recommendation != "" {
 			fmt.Fprintf(&b, "  Recommends: %s\n", q.Recommendation)
-		}
-		if q.CaptureError != "" {
-			fmt.Fprintf(&b, "  Your answer is saved but not yet recorded as intent: %s\n  Answer again to retry.\n", q.CaptureError)
 		}
 		fmt.Fprintf(&b, "  Answer with: imgr answer %s --file PATH\n\n", q.ID)
 	}

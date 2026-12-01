@@ -16,8 +16,9 @@ One binary, `imgr`, is both the hub and its command-line client.
   `imgr` allowed by a permission rule. Each gets a goal packet (the work item, the
   requirements it cites, the project's decisions, the escalation contract, and the
   client's help text) and talks to the hub only through `imgr`.
-- **A blocking question** parks the item. Your answer is recorded word for word as an
-  intent entry in the project's intent-kit, then the same session is resumed with it.
+- **A blocking question** parks the item. The same session is resumed with your
+  answer as you wrote it; nothing is recorded as intent by the hub. The steward gets your
+  words with the question and judges them like chat.
 - **Refusals, a run without a report, a blocked report or a run outside auto mode** hold
   the item for you. The hub never retries on its own; you reply or stop the item.
 - **Each run has a Windows Job Object of its own**, nested in the hub's, holding everything
@@ -141,7 +142,7 @@ imgr chat --project NAME "what you want"     # the steward proposes work items; 
 imgr approve W-XXXX                      # approve a proposed item's checks, so work can start
 imgr prereqs W-XXXX --add W-AAAA         # it waits to start until W-AAAA's work is committed (--remove to drop one)
 imgr inbox                               # questions and held items
-imgr answer Q-1 --file answer.txt        # recorded as intent, then the worker resumes
+imgr answer Q-1 --file answer.txt        # the worker resumes with it; the steward judges it like chat
 imgr reply W-XXXX "how to go on"         # for a held item
 imgr digest                              # decisions made on your behalf
 imgr settings --model opus --retain-days 90   # worker model; how long ended items stay in the hub
@@ -167,7 +168,7 @@ the code instead: when a work item's code is committed, the hub writes a note in
 `intent-kit/code/W-XXXX.md` giving the item, the requirements it cites, its code commit's hash and
 branch, and commits it in the kit's repository. Audits find an item's code through those notes
 (`imgr code W-XXXX` shows the commit's changes; `imgr code` lists the notes). A project with no
-kit keeps answers in the hub only.
+kit keeps your words in the hub only.
 
 The kit's core is built into `imgr` too (R-PJP0). `imgr entry` works locally, with no hub, in
 either layout, from anywhere in the project:

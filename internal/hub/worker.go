@@ -302,57 +302,37 @@ func (h *Hub) ReadIntent(worker string, ids []string) (string, error) {
 
 // ======================================================================================
 // The owner's words going back to a worker: answers, replies, overturned decisions.
-// Each is recorded as intent first (record.go), and only then given to the worker.
+// Each is kept verbatim in the hub and given to the worker at once. None is written to the
+// intent log here: the words reach the steward as a message from the owner, with the worker's
+// question or the decision they answer, and the steward judges whether they are intent
+// about the product (R-XHF6, I-P4RS).
 // ======================================================================================
 
-// Answer records the owner's answer to a question. When every open question of the item's
-// worker has a recorded answer, the item is queued to resume with them.
+// Answer keeps the owner's answer to a question and tells the steward. When every open
+// question of the item's worker has an answer, the item is queued to resume with them.
 func (h *Hub) Answer(id, text string) (string, error) {
 	if strings.TrimSpace(text) == "" {
 		return "", refuse(400, "the answer is empty")
 	}
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	q := h.st.question(id)
 	if q == nil {
-		h.mu.Unlock()
 		return "", notFound("question", id)
 	}
 	if q.MergedInto != "" && q.Waiting() {
-		h.mu.Unlock()
 		return "", refuse(409, "%s was merged into %s; answer %s and both workers get it", q.ID, q.MergedInto, q.MergedInto)
 	}
 	if !q.Open() {
-		h.mu.Unlock()
 		return "", refuse(409, "%s is already answered", q.ID)
 	}
 	it := h.st.item(q.Item)
 	if it.Ended() {
-		h.mu.Unlock()
 		return "", refuse(409, "%s has ended (%s); the answer would reach no one", it.ID, it.Status)
 	}
-	q.Answer, q.AnsweredAt = text, now()
-	root := h.st.project(it.Project).Path
-	session := h.sessionOf(it.Worker)
-	qc := *q
-	h.changed()
-	h.mu.Unlock()
-
-	intentID, cerr := h.captureIntent(root, session, "answer-"+strings.ToLower(qc.ID), text, qc.AnsweredAt,
-		fmt.Sprintf("hub, answer to %s on work item %s", qc.ID, qc.Item),
-		"the worker's question these words answer, as the hub received it.", qc.Text, []string{"answer"})
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	q = h.st.question(id)
-	if cerr != nil {
-		q.CaptureError = cerr.Error()
-		h.changed()
-		return "", refuse(500, "your answer is saved but was NOT recorded as intent, so the worker hasn't been given it: %v\n"+
-			"Fix that and answer again to retry.", cerr)
-	}
-	q.IntentID, q.CaptureError = intentID, ""
-	h.st.log(it.ID, q.ID+" answered by the owner"+recorded(intentID))
-	msg := q.ID + " answered" + recorded(intentID) + "."
+	q.Answer, q.AnsweredAt, q.CaptureError = text, now(), ""
+	h.st.log(it.ID, q.ID+" answered by the owner")
+	msg := q.ID + " answered."
 	if h.queueResume(it) {
 		msg += " The worker resumes when a slot is free."
 	} else {
@@ -361,7 +341,7 @@ func (h *Hub) Answer(id, text string) (string, error) {
 	// Questions the steward merged into this one get the same answer.
 	for _, x := range h.st.Questions {
 		if x.MergedInto == q.ID && x.Waiting() {
-			x.Answer, x.AnsweredAt, x.IntentID = q.Answer, q.AnsweredAt, intentID
+			x.Answer, x.AnsweredAt = q.Answer, q.AnsweredAt
 			h.st.log(x.Item, x.ID+" answered through "+q.ID)
 			if xi := h.st.item(x.Item); xi != nil && !xi.Ended() {
 				h.queueResume(xi)
@@ -369,20 +349,16 @@ func (h *Hub) Answer(id, text string) (string, error) {
 			msg += " It also answers " + x.ID + "."
 		}
 	}
-	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("answered %s, from worker %s on %s (it asked: %s)", q.ID, q.Worker, it.ID, oneLine(q.Text, 300)), intentID, text)
+	m := h.tellStewardOwnerWords(it.Project, text,
+		fmt.Sprintf("The worker's question %s on %s, from %s, which these words answer", q.ID, it.ID, q.Worker), q.Text,
+		fmt.Sprintf("The worker has been given these words. It asked: %s", oneLine(q.Text, 300)))
+	q.MessageID = m.ID
 	h.changed()
 	return msg, nil
 }
 
-func recorded(intentID string) string {
-	if intentID == "" || intentID == "hub-only" {
-		return " (kept in the hub only: the project has no intent-kit)"
-	}
-	return " and recorded as " + intentID
-}
-
 // queueResume builds the resume message for an item whose worker's questions all have
-// recorded answers, and marks it ready. Callers hold h.mu.
+// answers, and marks it ready. Callers hold h.mu.
 func (h *Hub) queueResume(it *Item) bool {
 	if it.Status != StParked && it.Status != StHeld {
 		return false
@@ -390,7 +366,7 @@ func (h *Hub) queueResume(it *Item) bool {
 	var qs []*Question
 	for _, q := range h.st.Questions {
 		if q.Item == it.ID && q.Worker == it.Worker && !q.Delivered {
-			if q.IntentID == "" {
+			if q.Answer == "" || q.CaptureError != "" {
 				return false
 			}
 			qs = append(qs, q)
@@ -445,54 +421,37 @@ func (h *Hub) Reply(id, text string) (string, error) {
 	it.ReportStatus, it.Report = "", ""
 	it.HoldFull, it.HoldOf = "", ""
 	h.st.log(it.ID, "owner replied, with words for the worker (nothing recorded as intent)")
-	m := h.addChat(it.Project, "owner", text, "")
-	h.notifySteward(it.Project, fmt.Sprintf("Message %s from the owner:\n%s\n\n"+
-		"(It is the owner's reply to held work item %s, held because: %s. The worker has been given these words and resumes.)\n\n"+
-		"Judge them like any chat message: if, by what they say, they are intent about the product, capture them "+
-		"(imgr capture %s --slug ...), then bring the vision and requirements up to date. Otherwise nothing more is needed.",
-		m.ID, text, it.ID, oneLine(reason, 300), m.ID), true)
+	h.tellStewardOwnerWords(it.Project, text,
+		fmt.Sprintf("Why work item %s was held, as the hub put it to the owner, which these words reply to", it.ID), reason,
+		fmt.Sprintf("It is the owner's reply to held work item %s, held because: %s. The worker has been given these words and resumes.", it.ID, oneLine(reason, 300)))
 	h.changed()
 	h.poke()
 	return "Reply sent to the worker; nothing was recorded as intent. The worker resumes when a slot is free.", nil
 }
 
-// Overturn records the owner's words against a provisional decision. If the item's worker
-// is still active, they go with its next resume.
+// Overturn keeps the owner's words against a provisional decision and tells the steward. If
+// the item's worker is still active, they go with its next resume.
 func (h *Hub) Overturn(id, text string) (string, error) {
 	if strings.TrimSpace(text) == "" {
 		return "", refuse(400, "say what you want instead")
 	}
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	d := h.st.decision(id)
 	if d == nil {
-		h.mu.Unlock()
 		return "", notFound("decision", id)
 	}
 	if d.Status != "unconfirmed" {
-		h.mu.Unlock()
 		return "", refuse(409, "%s is already %s", d.ID, d.Status)
 	}
 	it := h.st.item(d.Item)
-	root := h.st.project(it.Project).Path
-	session := h.sessionOf(it.Worker)
-	dc := *d
-	h.mu.Unlock()
-
-	at := now()
-	intentID, cerr := h.captureIntent(root, session, "overturn-"+strings.ToLower(dc.ID), text, at,
-		fmt.Sprintf("hub, overturning decision %s on work item %s", dc.ID, dc.Item),
-		"the decision a worker made on the owner's behalf, which these words overturn.", dc.Text, []string{"overturn"})
-	if cerr != nil {
-		return "", refuse(500, "your words were NOT recorded as intent; the decision is unchanged: %v", cerr)
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	d = h.st.decision(id)
-	d.Status, d.OwnerText, d.IntentID, d.DecidedAt = "overturned", text, intentID, at
-	h.st.log(d.Item, d.ID+" overturned by the owner"+recorded(intentID))
-	msg := d.ID + " overturned" + recorded(intentID) + "."
-	it = h.st.item(d.Item)
-	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("overturned decision %s on %s (the decision: %s)", d.ID, it.ID, oneLine(d.Text, 300)), intentID, text)
+	d.Status, d.OwnerText, d.DecidedAt = "overturned", text, now()
+	h.st.log(d.Item, d.ID+" overturned by the owner")
+	msg := d.ID + " overturned."
+	m := h.tellStewardOwnerWords(it.Project, text,
+		fmt.Sprintf("Decision %s on %s, which a worker made on the owner's behalf and these words overturn", d.ID, it.ID), d.Text,
+		fmt.Sprintf("It overturns decision %s on %s (the decision: %s). The worker is told when it next resumes.", d.ID, it.ID, oneLine(d.Text, 300)))
+	d.MessageID = m.ID
 	switch {
 	case it.Ended():
 		msg += fmt.Sprintf(" %s has ended (%s), so no worker is told; it may need a follow-up work item.", it.ID, it.Status)
@@ -519,8 +478,8 @@ func (h *Hub) overturnsFor(it *Item) string {
 }
 
 // The fixed tags that mark a turn as written by the hub, so the kit's extractor doesn't take
-// it for the owner's own words (founding design 4.3). The owner's words inside are already
-// recorded as intent by the hub.
+// it for the owner's own words (founding design 4.3). The owner's words inside reach the
+// steward as chat messages, which judges whether they are intent.
 const (
 	packetTag = "goal-packet"
 	hubTag    = "hub-message"

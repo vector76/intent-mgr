@@ -115,9 +115,9 @@ func intentLogRefusal(problems []string) string {
 // hubWroteEntries are the intent entries the hub wrote that may reach the log through a
 // worker's commit: the project's steward's captures not yet committed (repo-relative paths,
 // as Steward.Waiting holds them), with the sum of each as capture wrote it where the hub has
-// one. The owner's answers, replies and overturns for a worker aren't among them: the hub
-// commits those at once, through the kit, in commits of its own (isKitEntry) that the check
-// leaves out. Callers hold h.mu.
+// one. The owner's answers, replies and overturns for a worker are not entries until the
+// steward captures them, so they are among these like any capture; entries committed at once
+// through the kit in commits of their own (isKitEntry) are left out of the check. Callers hold h.mu.
 func (h *Hub) hubWroteEntries(project string) (map[string]bool, map[string]string) {
 	wrote, sums := map[string]bool{}, map[string]string{}
 	if s := h.st.steward(project); s != nil {

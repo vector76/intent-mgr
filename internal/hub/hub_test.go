@@ -488,21 +488,9 @@ func TestAskParkAnswerResume(t *testing.T) {
 
 	answer := "JSON Lines, with exactly five fields.\nAnd a `.jsonl` default name."
 	out := th.must("POST", "/v1/questions/Q-1/answer", map[string]any{"answer": answer})
-	if !strings.Contains(out, "recorded as I-T001") {
-		t.Fatalf("answer: %s", out)
+	if strings.Contains(out, "I-T") || intentFiles(t, root) != 0 {
+		t.Fatalf("answer recorded intent: %s", out)
 	}
-	entry, err := os.ReadFile(filepath.Join(root, "intent-kit/intent/log/I-T001-answer-q-1.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := string(entry)
-	for _, want := range []string{"id: I-T001\n", "captured_from: hub, answer to Q-1 on work item " + id, "-->\n" + answer + "\n",
-		"<!-- Not intent: the worker's question", "> Which format should the export use? Two teams build on it."} {
-		if !strings.Contains(e, want) {
-			t.Errorf("entry lacks %q:\n%s", want, e)
-		}
-	}
-
 	done := th.waitStatus(id, StDone)
 	if done.FirstReport != "Export written as JSON Lines." {
 		t.Errorf("report: %q", done.FirstReport)
@@ -1158,7 +1146,7 @@ func TestOwnerWordsReachStewardWhenOff(t *testing.T) {
 	p := th.st.Projects[0]
 	s := th.stewardFor(p)
 	s.State = "running" // keep the turn from starting, so the inbox can be read
-	th.tellStewardOwnerWords(p.ID, "answered Q-1", "I-T001", "JSON Lines.")
+	th.tellStewardOwnerWords(p.ID, "JSON Lines.", "The worker's question Q-1", "Which format?", "answered Q-1")
 	th.notifySteward(p.ID, "a worker's question", false)
 	n := len(s.Inbox)
 	th.mu.Unlock()
