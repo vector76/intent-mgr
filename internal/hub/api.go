@@ -104,6 +104,12 @@ var Routes = []Route{
 	{"POST", "/v1/audit/findings", "Record one of the audit's findings: about the work item in scope, or about the project.", "auditor",
 		[]Field{f("about", "string", "item or project", true), f("text", "string", "the finding", true)},
 		func(h *Hub, c *call) (string, error) { return h.AuditFinding(c.worker, c.str("about"), c.str("text")) }},
+	{"POST", "/v1/audit/verdicts", "Give the verdict, with its reason, on one item of the global audit part's list.", "auditor",
+		[]Field{f("kind", "string", "requirement, intent or citation", true), f("id", "string", "the item's identifier", true),
+			f("verdict", "string", "the verdict, from the set the kind allows", true), f("reason", "string", "why", true)},
+		func(h *Hub, c *call) (string, error) {
+			return h.AuditVerdict(c.worker, c.str("kind"), c.str("id"), c.str("verdict"), c.str("reason"))
+		}},
 	{"GET", "/v1/code", "List the project's code notes: each finished work item's code commit, noted in its separate intent-kit.", "owner,steward,auditor", nil,
 		func(h *Hub, c *call) (string, error) { return h.CodeText(c.project, "") }},
 	{"GET", "/v1/code/{id}", "Show a work item's code commit, found through its note in the separate intent-kit, with its changes.", "owner,steward,auditor", nil,

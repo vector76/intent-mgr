@@ -418,7 +418,7 @@ func (h *Hub) storageView() StorageView {
 			e.Date = a.StartedAt
 		}
 		for _, r := range h.st.Runs {
-			if r.Kind == "audit" && r.Item == "" && r.Worker == a.ID {
+			if r.Kind == "audit" && r.Item == "" && a.ownsRun(r.Worker) {
 				e.Size += recSize(r) + logSize(r)
 				listed[strings.ToLower(r.Log)] = true
 				e.Link = "/runs/" + r.ID
@@ -745,7 +745,7 @@ func (h *Hub) purgeEntry(e StorageEntry) {
 		dropRun(func(r *Run) bool { return r.ID == e.Key })
 	case KindLogs:
 		if a := h.st.audit(e.Key); a != nil && a.Item == "" {
-			dropRun(func(r *Run) bool { return r.Kind == "audit" && r.Item == "" && r.Worker == a.ID })
+			dropRun(func(r *Run) bool { return r.Kind == "audit" && r.Item == "" && a.ownsRun(r.Worker) })
 			h.st.Audits = filter(h.st.Audits, func(x *Audit) bool { return x != a })
 			return
 		}

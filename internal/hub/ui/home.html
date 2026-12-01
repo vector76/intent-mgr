@@ -158,6 +158,7 @@
 {{end}}{{with .Audit}}
 <tr class="audit-row{{if .ArchivedAt}} archived{{end}}" id="audit-{{.ID}}"><td class="mono">{{if .Run}}<a href="/runs/{{.Run}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td><td><span class="st {{.StateClass}}">{{.State}}</span>{{if .StopWait}} <span class="st waiting" title="It waits because {{.StopWait}}">hub stopped</span>{{end}}{{if .ArchivedAt}} <span class="st archived">archived</span>{{end}}</td>
 <td>Global audit of project {{.ProjectName}}{{if .Run}} <span class="meta">(its run: <a href="/runs/{{.Run}}">{{.Run}}</a>)</span>{{end}}
+{{if .Manifest}}<div class="meta">{{.CoverageLine}}{{if eq .State "incomplete"}}; <b>not everything was covered</b>{{end}}. <a href="/audits/{{.ID}}">Coverage and every verdict</a></div>{{end}}
 {{if .IsEnded}}<div class="meta">Ended {{.State}}{{if .EndedAt}} {{when .EndedAt}}{{end}}: {{.ProjectFindings}} finding(s) about the project{{if .ProjectFindings}}, each a follow-up for the steward{{end}}.</div>
 {{if .Summary}}{{expand (print "audit-" .ID) .Summary}}{{end}}
 {{if .Findings}}<details><summary>Its findings ({{len .Findings}})</summary>{{range .Findings}}<div class="card"><div class="meta">{{.ID}}{{if .Followup}}, follow-up {{.Followup}}{{end}}</div>{{expand (print "finding-" .ID) .Text}}</div>{{end}}</details>{{end}}

@@ -93,7 +93,7 @@ func fakeClaude(mode string) int {
 		perm = "default"
 	}
 	if auditor {
-		return fakeAuditor(mode, session, perm, in)
+		return fakeAuditor(mode, session, perm, msg.Message.Content, in)
 	}
 	emit(map[string]any{"type": "system", "subtype": "init", "permissionMode": perm, "session_id": session, "model": "fake", "claude_code_version": "0.0.0"})
 	say := func(s string) {

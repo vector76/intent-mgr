@@ -24,9 +24,12 @@ import (
 // follows the audit directly.
 //
 // The global audit (R-7RQ2). The owner starts one for a project from the UI or with
-// `imgr audit PROJECT`: the same kind of run over the whole project. All its findings are
-// about the project and go to the steward. It takes no worker slot and isn't throttled: the
-// owner asked for it.
+// `imgr audit PROJECT`: the same kind of run over the whole project, systematic rather than
+// a spot check (auditcover.go): the hub draws up what must be covered from the files, splits
+// it into parts that run one after another, each a read-only run like the item audit's, and
+// the audit is complete only when every item has a verdict. All its findings are about the
+// project and go to the steward. It takes no worker slot and isn't throttled: the owner asked
+// for it.
 //
 // Read-only is enforced by the run's permissions, not by asking (auditArgs): the auditor has
 // only the Read, Grep, Glob and Bash tools, in dontAsk mode where the only Bash commands it
@@ -180,25 +183,26 @@ func (h *Hub) StartAudit(project string) (string, error) {
 		h.changed()
 		return fmt.Sprintf("Audit %s of project %s waits to start: %s. %s", a.ID, p.Name, stopWaitReason, stopWaitNote), nil
 	}
-	if err := h.launchAudit(a, h.model()); err != nil {
-		a.State, a.Summary, a.EndedAt = AuFailed, "the audit run could not start: "+err.Error(), now()
+	if err := h.launchGlobalAudit(a, h.model()); err != nil {
+		a.State, a.Summary, a.EndedAt = AuFailed, "the audit could not start: "+err.Error(), now()
 		h.changed()
 		return "", refuse(500, "audit %s could not start: %v", a.ID, err)
 	}
-	h.st.log("", fmt.Sprintf("the owner started global audit %s of project %s (%s)", a.ID, p.Name, a.Run))
-	return fmt.Sprintf("Audit %s of project %s started (%s): a read-only run in a fresh session. Its findings go to the steward as follow-ups.",
-		a.ID, p.Name, a.Run), nil
+	h.st.log("", fmt.Sprintf("the owner started global audit %s of project %s (%d parts; %s)", a.ID, p.Name, len(a.Parts), a.CoverageTotals()))
+	return fmt.Sprintf("Audit %s of project %s started: the hub drew up what it must cover (%s) and split it into %d parts, each a read-only run in a fresh session, one after another. "+
+		"Its page, /audits/%s, shows its coverage and every verdict. Its findings go to the steward as follow-ups.",
+		a.ID, p.Name, a.CoverageTotals(), len(a.Parts), a.ID), nil
 }
 
 // startQueuedAudits starts the global audits asked for while the hub was stopped (stop.go).
 // Like any global audit, each takes no worker slot. Callers hold h.mu.
 func (h *Hub) startQueuedAudits() {
 	for _, a := range h.st.Audits {
-		if a.Item != "" || a.State != AuQueued {
+		if a.Item != "" || a.Parent != "" || a.State != AuQueued {
 			continue
 		}
-		if err := h.launchAudit(a, h.model()); err != nil {
-			a.State, a.Summary, a.EndedAt = AuFailed, "the audit run could not start: "+err.Error(), now()
+		if err := h.launchGlobalAudit(a, h.model()); err != nil {
+			a.State, a.Summary, a.EndedAt = AuFailed, "the audit could not start: "+err.Error(), now()
 			h.st.log("", fmt.Sprintf("global audit %s could not start: %v", a.ID, err))
 			h.changed()
 			continue
@@ -207,7 +211,7 @@ func (h *Hub) startQueuedAudits() {
 		if p := h.st.project(a.Project); p != nil {
 			name = p.Name
 		}
-		h.st.log("", fmt.Sprintf("global audit %s of project %s started (%s), now that the hub isn't stopped", a.ID, name, a.Run))
+		h.st.log("", fmt.Sprintf("global audit %s of project %s started or went on (%s), now that the hub isn't stopped", a.ID, name, a.Run))
 	}
 }
 
@@ -255,6 +259,9 @@ func (h *Hub) auditPacket(p *Project, a *Audit, it *Item) string {
 		b.WriteString(itemAuditScope(p, it, h.itemFiles(it)))
 	} else {
 		b.WriteString(globalAuditScope)
+		if a.Parent != "" {
+			b.WriteString(h.partScope(p, a))
+		}
 	}
 	b.WriteString("\n\n## Hub tools\n\nThe hub's command-line client is `imgr`; it is on the PATH. Its help text:\n\n```\n")
 	b.WriteString(strings.TrimSpace(cli.AllHelp("auditor")))
@@ -273,17 +280,15 @@ const auditJunkIntentCheck = `the intent log is append-only, so an entry that is
 
 const globalAuditScope = `## Scope: the whole project
 
-This is a global audit: check every layer against the one it rests on, across the whole project.
+This is a global audit, and it is systematic: it runs only now and then, so it takes as much time and as many tokens as being complete needs. The item audits check each work item as it lands; this one catches the drift that slipped past them, including divergence at a level above any one item. It checks every layer against the one it rests on, across the whole project, and gives a verdict on every item: no sampling, no stopping at the first few things that stand out.
 
-- Every requirement in ` + "`intent-kit/plan/requirements.md`" + `: does the implementation do what it says, and is its status line right?
-- Every requirement against the vision points and intent entries it cites.
-- The vision against the intent log as a whole, later entries included.
-- Anything built that no requirement asks for.
-- Citations of intent that isn't intent: ` + auditJunkIntentCheck + `
+The hub, not you, drew up from the files what must be covered: every requirement in ` + "`intent-kit/plan/requirements.md`" + `, every intent entry in the log, and every intent ID cited by the vision, the requirements or code comments, with where each citation is. The work is split into parts, each its own run; you have one part, below.
 
-For this scope, judge every intent entry cited by the vision, ` + "`intent-kit/plan/requirements.md`" + ` or code comments.
+- A requirement: does the implementation do what it says, is its status line right, and do its citations support it?
+- An intent entry: is it intent under rule 1 of ` + "`intent-kit/METHOD-RULES.md`" + `, and is it reflected in the vision (or deliberately not, being process direction or superseded by a later entry)?
+- A cited intent ID: ` + auditJunkIntentCheck + `
 
-There is no work item in scope, so every finding is ` + "`--about project`" + `. Be thorough but proportionate: read the requirements and the vision in full, then the code each requirement points to.`
+There is no work item in scope, so every finding is ` + "`--about project`" + `. Read the requirements and the vision in full, and the code each requirement points to. Judge from what you read, not from names.`
 
 // itemAuditScope is the scope of an item's audit: the item, what it cites, the files it touched.
 func itemAuditScope(p *Project, it *Item, files []string) string {
@@ -438,6 +443,14 @@ func (h *Hub) AuditDone(auditor, summary string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if left := a.missing(); len(left) > 0 {
+		show, more := left, ""
+		if len(show) > 15 {
+			show, more = show[:15], ", and more"
+		}
+		return "", refuse(409, "you haven't given a verdict on %d of your part's %d item(s), so this isn't finished: %s%s. Give each with imgr verdict, then report again",
+			len(left), len(a.Assigned), strings.Join(show, ", "), more)
+	}
 	a.Summary = strings.TrimSpace(summary)
 	if a.Item != "" {
 		h.st.log(a.Item, "audit "+a.ID+" reported")
@@ -478,6 +491,8 @@ func (h *Hub) auditSettle(r *Run, pr *proc, gotResult bool, errTail []string) {
 		why = "the audit run ended without finishing its turn: " + oneLine(strings.Join(errTail, " "), 300)
 	case a.Summary == "":
 		why = "the audit run ended without its report (imgr audit-done): " + oneLine(r.Result, 300)
+	case len(a.missing()) > 0: // (audit-done refuses this; checked again here)
+		why = fmt.Sprintf("the part ended with %d of its %d item(s) without a verdict", len(a.missing()), len(a.Assigned))
 	default:
 		a.State = AuDone
 	}
@@ -486,6 +501,10 @@ func (h *Hub) auditSettle(r *Run, pr *proc, gotResult bool, errTail []string) {
 			a.State = AuFailed
 		}
 		a.Summary = strings.TrimSpace(why + ". " + a.Summary)
+	}
+	if a.Parent != "" {
+		h.partSettled(a, r, pr, why)
+		return
 	}
 	nItem, nProject := a.counts()
 	if r.Outcome == "" {
@@ -555,6 +574,11 @@ func (a *Audit) snapshot() *Audit {
 	for _, f := range a.Findings {
 		fc := *f
 		c.Findings = append(c.Findings, &fc)
+	}
+	c.Verdicts = append([]*AuditVerdict(nil), a.Verdicts...)
+	c.Parts = nil
+	for _, p := range a.Parts {
+		c.Parts = append(c.Parts, p.snapshot())
 	}
 	return &c
 }
@@ -671,6 +695,21 @@ func (h *Hub) auditText(it *Item) string {
 func recoverAudits(st *State) {
 	for _, a := range st.Audits {
 		if a.State != AuRunning {
+			continue
+		}
+		if len(a.Parts) > 0 { // a global audit: the part that was running, then the whole (auditcover.go)
+			for _, p := range a.Parts {
+				switch p.State {
+				case AuRunning:
+					p.State, p.Token, p.EndedAt = AuInterrupted, "", now()
+					p.Summary = strings.TrimSpace("the hub stopped during the audit run. " + p.Summary)
+				case AuQueued:
+					p.State = AuNotRun
+				}
+			}
+			a.gather()
+			a.State, a.Token, a.EndedAt = AuInterrupted, "", now()
+			a.Summary = globalReport(a)
 			continue
 		}
 		a.State, a.Token, a.EndedAt = AuInterrupted, "", now()

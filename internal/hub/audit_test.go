@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ import (
 // fakeAuditor is the auditor's side of fakeClaude. It records the arguments it was started
 // with (FAKECLAUDE_OUT/audit-args-*), so tests can see the session was fresh and the tools
 // read-only.
-func fakeAuditor(mode, session, perm string, in *bufio.Scanner) int {
+func fakeAuditor(mode, session, perm, packet string, in *bufio.Scanner) int {
 	if dir := os.Getenv("FAKECLAUDE_OUT"); dir != "" {
 		os.WriteFile(filepath.Join(dir, "audit-args-"+session+".txt"), []byte(strings.Join(os.Args[1:], "\n")), 0o600)
 	}
@@ -25,6 +26,25 @@ func fakeAuditor(mode, session, perm string, in *bufio.Scanner) int {
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": s}}}})
 	}
 	var denials []any
+	// A global audit's part (auditcover.go) lists its items; the fake gives a verdict on each.
+	// auditglobalfail: the part with requirements ends without reporting; auditglobalskip: it
+	// gives all but its last verdict, then tries to report, which is refused.
+	partItems := regexp.MustCompile(`(?m)^#### requirement (R-\w+)|^- \*\*intent (I-\w+)\*\*|^- \*\*citation (I-\w+)\*\*`).FindAllStringSubmatch(packet, -1)
+	giveVerdicts := func(skipLast bool) {
+		for i, m := range partItems {
+			if skipLast && i == len(partItems)-1 {
+				break
+			}
+			switch {
+			case m[1] != "":
+				say(client("verdict", "--kind", "requirement", "--id", m[1], "--verdict", "ok", "Checked against the code."))
+			case m[2] != "":
+				say(client("verdict", "--kind", "intent", "--id", m[2], "--verdict", "reflected", "In the vision."))
+			default:
+				say(client("verdict", "--kind", "citation", "--id", m[3], "--verdict", "intent", "Real intent."))
+			}
+		}
+	}
 	item := "R-AB12 says notes can be exported, but export.go writes only the first note: the item's code contradicts the requirement it cites."
 	project := "R-CD34's status line says implemented, but nothing in the code does it: the status line is wrong."
 	switch mode {
@@ -38,10 +58,24 @@ func fakeAuditor(mode, session, perm string, in *bufio.Scanner) int {
 		say(client("finding", "--about", "item", item))
 		say(client("finding", "--about", "project", project))
 		say(client("audit-done", "One of each."))
-	case "auditglobal":
-		say(client("finding", "--about", "item", "no item here")) // refused: a global audit has no item
-		say(client("finding", "--about", "project", project))
-		say(client("audit-done", "Checked every requirement: one finding."))
+	case "auditglobal", "auditglobalfail", "auditglobalskip", "auditglobalwrite":
+		if mode == "auditglobalfail" && strings.Contains(packet, "#### requirement") {
+			say("I looked around and forgot to report.")
+			break
+		}
+		if mode == "auditglobalwrite" {
+			emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "w1", "name": "Bash", "input": map[string]any{"command": "git commit -am x"}}}}})
+			emit(map[string]any{"type": "system", "subtype": "permission_denied", "tool_use_id": "w1", "decision_reason_type": "mode", "decision_reason": "don't ask mode"})
+			denials = []any{map[string]any{"tool_use_id": "w1", "tool_name": "Bash", "tool_input": map[string]any{"command": "git commit -am x"}}}
+		}
+		if len(partItems) == 0 {
+			say(client("finding", "--about", "item", "no item here")) // refused: a global audit has no item
+			say(client("finding", "--about", "project", project))
+			say(client("audit-done", "Looked for what the lists can't show: one finding."))
+			break
+		}
+		giveVerdicts(mode == "auditglobalskip")
+		say(client("audit-done", "Checked every item of my part."))
 	case "auditwrite":
 		// what claude does in dontAsk mode with a tool the auditor isn't allowed: it refuses the call
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "w1", "name": "Bash", "input": map[string]any{"command": "git commit -am x"}}}}})

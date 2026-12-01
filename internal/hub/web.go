@@ -69,7 +69,7 @@ func (a uiAudit) StateClass() string {
 	switch a.State {
 	case AuQueued:
 		return "waiting"
-	case AuFailed, AuInterrupted:
+	case AuFailed, AuInterrupted, AuIncomplete, AuNotRun:
 		return "failed"
 	}
 	return a.State
@@ -132,6 +132,7 @@ type page struct {
 	ArchivedCount   int                // archived items and global audits, listed only when "Show archived" is ticked
 	Projects        []Project
 	ShownProjects   []Project    // the projects that count as shown (hide.go, R-70NW): the steward's list of projects
+	AuditPage       *uiAuditPage // a global audit's page (audit.html)
 	ProjectCol      bool         // the work table has a Project column: two or more projects count as shown (R-X38C, R-70NW)
 	Digest          []uiDecision // decisions made on the owner's behalf: the inbox's Decided for you (R-ZYGD)
 	BlockedCount    int          // the inbox's Blocked or waiting section: deadlocks, blocked and stuck waiting items
@@ -194,6 +195,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /chat/{id}/{chat}", h.uiPage("chat")) // a past chat, read-only
 	mux.HandleFunc("GET /items/{id}", h.uiPage("item"))
 	mux.HandleFunc("GET /runs/{id}", h.uiPage("run"))
+	mux.HandleFunc("GET /audits/{id}", h.uiPage("audit")) // a global audit's coverage and every verdict (auditcover.go)
 	mux.HandleFunc("GET /ui/version", h.uiVersion)
 	mux.HandleFunc("GET /ui/runs/{id}/lines", h.uiRunLines)
 
@@ -603,6 +605,13 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 				p.History = append(p.History, *e)
 			}
 		}
+	case "audit":
+		a := h.st.audit(id)
+		if a == nil || a.Item != "" || a.Parent != "" {
+			return nil, false
+		}
+		p.AuditPage = h.uiAuditPageOf(a)
+		p.Title = "Audit " + a.ID
 	case "run":
 		r := h.st.run(id)
 		if r == nil {
@@ -849,4 +858,76 @@ func (h *Hub) fillInbox(p *page) {
 		}
 	}
 	p.BlockedCount = len(p.Deadlocks) + len(p.Blocked) + len(p.Waiting)
+}
+
+// uiAuditPage is a global audit's page: its coverage, its parts, and every verdict.
+type uiAuditPage struct {
+	*Audit      // a snapshot, its findings gathered from the parts
+	ProjectName string
+	Counts      []CoverCount
+	Groups      []uiVerdictGroup
+	Uncovered   []*CoverItem
+	PartsDone   int
+	PartsTotal  int
+	Complete    bool
+}
+
+func (a uiAuditPage) IsEnded() bool { return a.ended() }
+
+func (a uiAuditPage) StateClass() string { return uiAudit{Audit: a.Audit}.StateClass() }
+
+// PartClass is the badge style for a part's state.
+func (uiAuditPage) PartClass(state string) string { return uiAudit{Audit: &Audit{State: state}}.StateClass() }
+
+// uiVerdictGroup is one kind's items with their verdicts.
+type uiVerdictGroup struct {
+	Kind, Name string
+	Checked    int
+	Rows       []uiVerdictRow
+}
+
+type uiVerdictRow struct {
+	ID, Title, Verdict, Reason, Part string
+	Where                            []string
+	Problem                          bool // the verdict is one that carries a finding
+}
+
+// uiAuditPageOf builds the page of a global audit. Callers hold h.mu.
+func (h *Hub) uiAuditPageOf(a *Audit) *uiAuditPage {
+	snap := a.snapshot()
+	snap.gather()
+	u := &uiAuditPage{Audit: snap, ProjectName: a.Project, Counts: snap.Coverage(), Uncovered: snap.Uncovered()}
+	if pr := h.st.project(a.Project); pr != nil {
+		u.ProjectName = pr.Name
+	}
+	u.PartsDone, u.PartsTotal = snap.PartsDone()
+	u.Complete = snap.State == AuDone
+	type given struct {
+		v    *AuditVerdict
+		part string
+	}
+	have := map[string]given{}
+	for _, p := range snap.Parts {
+		for _, v := range p.Verdicts {
+			have[v.Kind+":"+v.ID] = given{v, p.ID}
+		}
+	}
+	for _, k := range coverKinds {
+		g := uiVerdictGroup{Kind: k, Name: coverNames[k]}
+		for _, c := range snap.Manifest {
+			if c.Kind != k {
+				continue
+			}
+			row := uiVerdictRow{ID: c.ID, Title: c.Title, Where: c.Where, Verdict: "no verdict"}
+			if gv, ok := have[c.Key()]; ok {
+				row.Verdict, row.Reason, row.Part, row.Problem = gv.v.Verdict, gv.v.Reason, gv.part, verdictSets[k][gv.v.Verdict]
+				g.Checked++
+			}
+			g.Rows = append(g.Rows, row)
+		}
+		if len(g.Rows) > 0 {
+			u.Groups = append(u.Groups, g)
+		}
+	}
+	return u
 }

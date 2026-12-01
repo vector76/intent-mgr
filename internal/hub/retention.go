@@ -229,7 +229,7 @@ func (h *Hub) purgeEnded(at time.Time) int {
 // dropGlobalAuditRuns deletes a global audit's runs and their logs. Callers hold h.mu.
 func (h *Hub) dropGlobalAuditRuns(a *Audit) {
 	h.st.Runs = filter(h.st.Runs, func(r *Run) bool {
-		if r.Kind == "audit" && r.Item == "" && r.Worker == a.ID && h.procs[r.ID] == nil {
+		if r.Kind == "audit" && r.Item == "" && a.ownsRun(r.Worker) && h.procs[r.ID] == nil {
 			if r.Log != "" {
 				_ = os.Remove(dataPath(h.cfg.Dir, "runs", r.Log))
 			}

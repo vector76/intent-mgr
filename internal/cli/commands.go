@@ -118,6 +118,15 @@ var Commands = []Command{
 			Desc: "item: the work item should fix it before its commit; project: its implications are for the project, and it goes to the steward"}},
 		Notes: "One finding per call, understandable on its own: what disagrees with what, with IDs and paths.\n" +
 			"A global audit has no work item in scope: all its findings are --about project."},
+	{Name: "verdict", Role: "auditor", Summary: "Give your verdict, with its reason, on one item of your part of a global audit.",
+		Method: "POST", Path: "/v1/audit/verdicts", Positional: "[REASON]", TextField: "reason",
+		Flags: []Flag{{Name: "kind", Arg: "requirement|intent|citation", Required: true, Desc: "what the item is"},
+			{Name: "id", Arg: "ID", Required: true, Desc: "the item's identifier (R-xxxx for a requirement, I-xxxx for an intent entry or a cited intent ID)"},
+			{Name: "verdict", Arg: "VERDICT", Required: true, Desc: "requirement: ok or finding. intent entry: reflected, superseded, process or not-reflected. cited ID: intent, not-intent, unsupported or unknown-id"}},
+		Notes: "Only in a global audit, whose parts each have a list of items to give a verdict on: every item, no sampling.\n" +
+			"The reason is the argument, in quotes: what you found. A verdict that is a problem (finding, not-reflected, not-intent,\n" +
+			"unsupported, unknown-id) is refused until you have recorded a finding naming the item's ID with imgr finding.\n" +
+			"imgr audit-done is refused while an item of your part has no verdict. Giving a verdict again replaces the earlier one."},
 	{Name: "audit-done", Role: "auditor", Summary: "Report that your audit is finished: what you checked and what you found.",
 		Method: "POST", Path: "/v1/audit/report", Positional: "[SUMMARY]", TextField: "summary",
 		Notes: "Report once, after your last finding, then end your turn. A run that ends without it counts as failed."},
@@ -295,8 +304,10 @@ var Commands = []Command{
 			"done items are waiting. With nothing to commit, it says so and starts no task."},
 	{Name: "audit", Role: "owner", Summary: "Start a global audit of a project: implementation, requirements, vision and intent checked against each other.",
 		Method: "POST", Path: "/v1/projects/{id}/audit", Positional: "PROJECT", IDParam: true,
-		Notes: "The audit is a read-only run in a fresh session: it changes no file and makes no commit. It checks the\n" +
-			"implementation against the requirements (each one's status line included), the requirements against the vision,\n" +
+		Notes: "The audit is systematic, not a spot check: the hub lists every requirement, every intent entry and every cited intent ID,\n" +
+			"and read-only runs in fresh sessions (parts, one after another) give a verdict on each; none changes a file or makes a commit.\n" +
+			"The audit's page (/audits/ID in the UI) shows its coverage and every verdict, and its report names anything left uncovered.\n" +
+			"It checks the implementation against the requirements (each one's status line included), the requirements against the vision,\n" +
 			"and the vision against the intent log. Its findings go to the steward as follow-ups. One at a time per project."},
 	{Name: "projects", Role: "owner", Summary: "List the projects.", Method: "GET", Path: "/v1/projects"},
 	{Name: "items", Role: "owner,steward", Summary: "List the work items; archived ones only with --archived.", Method: "GET", Path: "/v1/items",

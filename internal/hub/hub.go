@@ -135,6 +135,13 @@ func New(cfg Config) (*Hub, error) {
 			s.Batch = nil
 		}
 	}
+	// A global audit that was running when the hub stopped is interrupted now (recoverAudits):
+	// its findings from the parts that ran still go to the steward (R-7RQ2).
+	for _, a := range st.Audits {
+		if a.Item == "" && len(a.Parts) > 0 && a.ended() {
+			h.auditFollowups(a)
+		}
+	}
 	h.ownerToken = token()
 	if err := h.writeGuardSettings(); err != nil {
 		return nil, err

@@ -23,18 +23,18 @@
   {{else}}<span class="st done">on</span> each work item is committed when it is done
   <input type="hidden" name="commit_per_item" value="off"> <button class="small">Turn off</button>{{end}}
 </form></td>
-<td>{{$a := index $.ProjectAudits .Name}}{{if and $a (or (eq $a.State "running") (eq $a.State "queued"))}}<span class="st running">auditing</span> {{$a.ID}}{{if $a.Run}} (<a href="/runs/{{$a.Run}}">{{$a.Run}}</a>){{end}}
+<td>{{$a := index $.ProjectAudits .Name}}{{if and $a (or (eq $a.State "running") (eq $a.State "queued"))}}<span class="st running">auditing</span> <a href="/audits/{{$a.ID}}">{{$a.ID}}</a>{{if $a.Run}} (<a href="/runs/{{$a.Run}}">{{$a.Run}}</a>){{end}}
   <button class="small" disabled title="An audit of this project is already going">Audit now</button>
   {{else if index $.ProjectAuditOK .Name}}<form method="post" action="/ui/projects/{{.Name}}/audit" class="inline">
   <input type="hidden" name="back" value="/projects"><button class="small">Audit now</button></form>
-  {{if $a}}<span class="meta">last: {{$a.ID}} {{$a.State}}{{if $a.Run}} (<a href="/runs/{{$a.Run}}">{{$a.Run}}</a>){{end}}, {{len $a.Findings}} finding(s){{range $a.Findings}}{{if .Followup}} {{.Followup}}{{end}}{{end}}</span>{{end}}
+  {{if $a}}<span class="meta">last: <a href="/audits/{{$a.ID}}">{{$a.ID}}</a> {{$a.State}}{{if $a.Run}} (<a href="/runs/{{$a.Run}}">{{$a.Run}}</a>){{end}}, {{len $a.Findings}} finding(s){{range $a.Findings}}{{if .Followup}} {{.Followup}}{{end}}{{end}}</span>{{end}}
   {{else}}<span class="meta">no intent-kit record to audit</span>{{end}}</td></tr>{{end}}
 </table>
 <p class="meta">Shown or hidden cuts clutter: a hidden project's ended work items are left out of the work item lists, archived or not, and it isn't offered in the steward's list of projects. Hiding never hides anything active: while a hidden project has active work items or inbox items, they still show, and so does the project. A steward chat already open stays open.</p>
 <p class="meta">Record says how the project keeps its intent-kit: "intent-kit" when the project's repository tracks it, "separate intent-kit" when it is a repository of its own inside the project folder (the record is committed there, and the code repository's commits get plain messages with no identifiers or Session lines), or "no intent-kit" when the hub keeps answers only for itself.</p>
 <p class="meta">Commit per item is each project's own setting. With it off, done items show as done but not committed, and the Inbox has a button that commits them together in one commit.
 "Commit now" works either way: it starts a commit task that commits every uncommitted change in the project's folder in one commit (done items waiting, and changes nobody committed), leaving out what work items still going hold or changed. It can be started only while no runs are working (no worker run, commit task or steward turn).</p>
-<p class="meta">"Audit now" starts a global audit of the project: a read-only run in a fresh session that checks the implementation against the requirements (each one's status line included), the requirements against the vision, and the vision against the intent log. It changes no file and makes no commit; its findings go to the steward as follow-ups. Each work item also gets an audit of what it touched, after its review and before its commit.</p>
+<p class="meta">"Audit now" starts a global audit of the project: a systematic check, not a spot check. The hub draws up from the files every requirement, every intent entry and every cited intent ID, and the audit gives a verdict on each, in several read-only runs (each in a fresh session). Its page shows its coverage and every verdict, and says what it left uncovered. It checks the implementation against the requirements (each one's status line included), the requirements against the vision, and the vision against the intent log. It changes no file and makes no commit; its findings go to the steward as follow-ups. Each work item also gets an audit of what it touched, after its review and before its commit.</p>
 {{else}}<p class="meta">No projects yet.</p>{{end}}
 <h2>Add a project</h2>
 <form method="post" action="/ui/projects" class="card">

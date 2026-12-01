@@ -307,6 +307,16 @@ type Audit struct {
 	// empty when it isn't archived. An item's audit is listed and archived with its item.
 	CreatedAt  string `json:",omitempty"`
 	ArchivedAt string `json:",omitempty"`
+	// A global audit is systematic (auditcover.go, R-7RQ2): the hub draws up Manifest from the
+	// files, splits it into Parts (each a read-only run of its own, a part being an Audit whose
+	// Parent is the global audit), and the audit is complete only when every manifest item has a
+	// verdict. The global audit's own State is the whole's; Verdicts and Assigned belong to a part.
+	Manifest []*CoverItem    `json:",omitempty"`
+	Parts    []*Audit        `json:",omitempty"`
+	Parent   string          `json:",omitempty"`
+	Label    string          `json:",omitempty"` // a part's: what it covers, for the page
+	Assigned []string        `json:",omitempty"` // a part's: the manifest items it must give a verdict on (CoverItem.Key)
+	Verdicts []*AuditVerdict `json:",omitempty"` // a part's
 }
 
 // ended says whether the audit's run is over, however it ended.
@@ -327,6 +337,8 @@ const (
 	AuFailed      = "failed"  // its run ended without a report, or couldn't start
 	AuStopped     = "stopped" // the owner stopped its item
 	AuInterrupted = "interrupted"
+	AuNotRun      = "not run"    // a part of a global audit that was never started
+	AuIncomplete  = "incomplete" // a global audit whose parts ended but left something uncovered (auditcover.go)
 )
 
 // Settings are the owner's choices for this hub, changed with `imgr settings` or the UI.
@@ -550,10 +562,16 @@ func (st *State) stewardByName(name string) *Steward {
 	return nil
 }
 
+// audit is the audit id names; a global audit's part (AU-n.k) is found through its parent.
 func (st *State) audit(id string) *Audit {
 	for _, a := range st.Audits {
 		if strings.EqualFold(a.ID, id) {
 			return a
+		}
+		for _, p := range a.Parts {
+			if strings.EqualFold(p.ID, id) {
+				return p
+			}
 		}
 	}
 	return nil
@@ -563,6 +581,11 @@ func (st *State) auditByToken(tok string) *Audit {
 	for _, a := range st.Audits {
 		if a.Token != "" && a.Token == tok {
 			return a
+		}
+		for _, p := range a.Parts {
+			if p.Token != "" && p.Token == tok {
+				return p
+			}
 		}
 	}
 	return nil

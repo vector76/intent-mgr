@@ -67,7 +67,11 @@ One binary, `imgr`, is both the hub and its command-line client.
   read-only run in a fresh session checks what the item touched against the requirements it
   cites and the vision and intent they rest on. Findings about the item go back to its worker
   for one fix turn; findings about the project go to the steward as follow-ups. *Audit now*
-  under *Projects & settings*, or `imgr audit NAME`, runs the same check over the whole project.
+  under *Projects & settings*, or `imgr audit NAME`, runs the same check over the whole project,
+  systematically (R-7RQ2): the hub lists every requirement, intent entry and cited intent ID, and
+  read-only parts, one after another, give a verdict on each. The audit's page shows its coverage
+  and every verdict, and a report that names anything left uncovered; it never ends looking complete
+  when it isn't.
 
 ## Use
 
