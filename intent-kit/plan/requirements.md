@@ -89,8 +89,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
   worker. They reach the steward like a chat message, which judges whether they are
   intent; one captured as intent carries the question or decision it answers. Nothing
   records them as intent automatically. (I-Z63A, I-VE32, I-P4RS; E-QF07)
-  *Status: not yet built: the hub still records every answer and overturn as intent
-  before the worker gets it.*
+  *Status: built by W-6488 (audit AU-6). A question whose answer failed to record before
+  this change still waits, and is answered again in the new way.*
 - **R-ZDAP** (target) The goal packet carries the work item, the full text of the
   requirements it cites, the project's decisions, the escalation contract, and a tool
   section generated from the client's help text, and starts with a tag marking it as
