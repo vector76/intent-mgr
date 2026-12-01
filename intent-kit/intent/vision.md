@@ -412,7 +412,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   It doesn't need to wait for other runs, because it is aware of the reservations and
   commits mostly only the files its item reserved. (I-Y0ZD)
 - **Named with a dash**: `intent-mgr` for the folder and the tool. One convention,
-  adopted early. (I-XG5R, I-XD7S, I-QT54)
+  adopted early. (I-XG5R, I-XD7S)
 
 ## The owner's part
 
