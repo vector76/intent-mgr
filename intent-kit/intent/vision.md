@@ -492,6 +492,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   setting swaps that for Enter adding a line and Ctrl+Enter sending. (I-GGZZ)
   The chat acknowledges a message as soon as the owner sends it, before the hub has
   answered, so sending feels snappy even though the steward's reply takes time. (I-WYNM)
+  Approving an item's checks is quick too, and shows that it is under way between the
+  click and the item being accepted or refused. (I-2TWY)
   The owner can start a fresh chat with the steward, to save the steward's context. Past
   chats go to a list where they can be read and resumed. (I-GVWH)
   The steward side has a bar fixed at its top, the same height as the Inbox & work /

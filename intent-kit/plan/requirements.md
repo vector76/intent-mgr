@@ -347,6 +347,11 @@ what workers send up, built without stopping for the owner's questions.
   the box shows it was sent. If the hub refuses it or can't be reached, the mark says so
   and the owner's text is back in the box, unlost. (I-WYNM)
   *Status: not built (W-SV9P).*
+- **R-4M8D** (target) Clicking "Approve checks" on a proposed item shows at once that the
+  approval is under way, until the hub accepts or refuses it, and the hub's side is quick:
+  the item moves to the work list without a noticeable wait. A refusal is shown and the
+  item stays proposed. (I-2TWY)
+  *Status: not built (W-0SBP).*
 - **R-PMNJ** (hard) The hub keeps each chat message exactly as the owner wrote it. An
   intent entry made from chat is written by the hub from those stored words, never
   retyped by the steward; the steward only chooses which messages state, refine or
