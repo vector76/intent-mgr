@@ -133,8 +133,8 @@ func TestAutoContinueSecondRefusalHolds(t *testing.T) {
 	if s := th.ItemTextOrFail(id); !strings.Contains(s, "Automatic continue: used") {
 		t.Errorf("show:\n%s", s)
 	}
-	if page := th.page("/"); !strings.Contains(page, "/ui/items/"+id+"/continue") {
-		t.Error("the inbox page doesn't offer Continue for the held item")
+	if page := th.page("/"); !strings.Contains(page, "/ui/items/"+id+"/reply") {
+		t.Error("the inbox page doesn't offer the one box for the held item")
 	}
 }
 

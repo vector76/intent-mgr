@@ -780,7 +780,7 @@ func (h *Hub) InboxText() string {
 	}
 	for _, it := range h.st.Items {
 		if it.Status == StHeld {
-			fmt.Fprintf(&b, "%s (%s) is held: %s\n  Reply with: imgr reply %s TEXT   or let it go on, recording nothing: imgr continue %s   or stop it: imgr stop %s\n\n",
+			fmt.Fprintf(&b, "%s (%s) is held: %s\n  Let it go on with words: imgr reply %s TEXT   or with none: imgr continue %s   or stop it: imgr stop %s\n\n",
 				it.ID, it.Title, it.HoldReason, it.ID, it.ID, it.ID)
 		}
 		if it.Status == StProposed {

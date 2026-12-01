@@ -12,12 +12,8 @@
 {{if .HoldReason}}<div class="card held" data-part="held">{{holdText .Item}}
   <form method="post" action="/ui/items/{{.ID}}/reply">
     <input type="hidden" name="back" value="/items/{{.ID}}">
-    <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
-    <div class="row"><button class="primary">Reply and resume</button></div>
-  </form>
-  <form method="post" action="/ui/items/{{.ID}}/continue" class="row">
-    <input type="hidden" name="back" value="/items/{{.ID}}">
-    <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
+    <textarea name="text" placeholder="Say how to go on, or leave it empty to let it go on with no new instructions. The worker and the steward see your words."></textarea>
+    <div class="row"><button class="primary">Let it go on</button></div>
   </form></div>{{end}}
 {{if .WaitsFor}}<div class="card held"><div class="meta">Blocked: waits for files other workers hold</div>
   {{range .WaitsFor}}<div class="text">{{.Text}}{{if .HolderItem}} · <a href="/items/{{.HolderItem}}">{{.HolderItem}}</a>{{end}}</div>{{end}}

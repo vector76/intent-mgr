@@ -414,40 +414,24 @@ func (h *Hub) queueResume(it *Item) bool {
 	return true
 }
 
-// Reply records the owner's words about a held item, then queues the worker to resume with them.
+// Reply lets a held item's worker go on, with the owner's words if there are any. An empty
+// reply is exactly Continue. Words are given to the worker and reach the steward as a chat
+// message from the owner, which judges whether they are intent about the product; nothing is
+// written to the intent log here (R-GJ61, I-S9GS, I-VBA9).
 func (h *Hub) Reply(id, text string) (string, error) {
 	if strings.TrimSpace(text) == "" {
-		return "", refuse(400, "the reply is empty")
+		return h.Continue(id)
 	}
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	it := h.st.item(id)
 	if it == nil {
-		h.mu.Unlock()
 		return "", notFound("work item", id)
 	}
 	if it.Status != StHeld {
-		h.mu.Unlock()
 		return "", refuse(409, "%s is %s, not held; a reply is for a held item (a question is answered with imgr answer)", it.ID, it.Status)
 	}
 	reason := it.HoldReason
-	root := h.st.project(it.Project).Path
-	session := h.sessionOf(it.Worker)
-	h.mu.Unlock()
-
-	at := now()
-	intentID, cerr := h.captureIntent(root, session, "reply-"+strings.ToLower(it.ID), text, at,
-		fmt.Sprintf("hub, reply about held work item %s", id),
-		"why the work item was held, as the hub put it to the owner.", reason, []string{"reply"})
-	if cerr != nil {
-		return "", refuse(500, "your reply was NOT recorded as intent, so the worker hasn't been given it: %v", cerr)
-	}
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	it = h.st.item(id)
-	if it.Status != StHeld {
-		return "", refuse(409, "%s changed to %s meanwhile; your words are recorded%s but not sent", it.ID, it.Status, recorded(intentID))
-	}
 	msg := fmt.Sprintf("The work stopped (%s).\n\nThe owner replied:\n%s\n%s\nCarry on with work item %s.",
 		reason, text, h.overturnsFor(it), it.ID)
 	w := h.st.worker(it.Worker)
@@ -459,11 +443,17 @@ func (h *Hub) Reply(id, text string) (string, error) {
 	// The owner's reply gets through the quota throttle like an answer (Q-3 on W-NDNF).
 	it.Status, it.HoldReason, it.AnswerDue = StReady, "", true
 	it.ReportStatus, it.Report = "", ""
-	h.st.log(it.ID, "owner replied"+recorded(intentID))
-	h.tellStewardOwnerWords(it.Project, fmt.Sprintf("replied about held work item %s (held because: %s)", it.ID, oneLine(reason, 300)), intentID, text)
+	it.HoldFull, it.HoldOf = "", ""
+	h.st.log(it.ID, "owner replied, with words for the worker (nothing recorded as intent)")
+	m := h.addChat(it.Project, "owner", text, "")
+	h.notifySteward(it.Project, fmt.Sprintf("Message %s from the owner:\n%s\n\n"+
+		"(It is the owner's reply to held work item %s, held because: %s. The worker has been given these words and resumes.)\n\n"+
+		"Judge them like any chat message: if, by what they say, they are intent about the product, capture them "+
+		"(imgr capture %s --slug ...), then bring the vision and requirements up to date. Otherwise nothing more is needed.",
+		m.ID, text, it.ID, oneLine(reason, 300), m.ID), true)
 	h.changed()
 	h.poke()
-	return fmt.Sprintf("Reply recorded%s. The worker resumes when a slot is free.", recorded(intentID)), nil
+	return "Reply sent to the worker; nothing was recorded as intent. The worker resumes when a slot is free.", nil
 }
 
 // Overturn records the owner's words against a provisional decision. If the item's worker

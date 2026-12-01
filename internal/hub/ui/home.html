@@ -33,12 +33,8 @@
   {{holdText .Item}}
   <form method="post" action="/ui/items/{{.ID}}/reply">
     <input type="hidden" name="back" value="/">
-    <textarea name="text" placeholder="Say how to go on. Your words are recorded as intent, then the worker resumes."></textarea>
-    <div class="row"><button class="primary">Reply and resume</button></div>
-  </form>
-  <form method="post" action="/ui/items/{{.ID}}/continue" class="row">
-    <input type="hidden" name="back" value="/">
-    <button>Continue</button><span class="meta">The worker carries on with no new instructions; nothing is recorded as intent.</span>
+    <textarea name="text" placeholder="Say how to go on, or leave it empty to let it go on with no new instructions. The worker and the steward see your words."></textarea>
+    <div class="row"><button class="primary">Let it go on</button></div>
   </form>
   <form method="post" action="/ui/items/{{.ID}}/stop" class="row" onsubmit="return confirm('Stop {{.ID}} for good?')">
     <input type="hidden" name="back" value="/"><button>Stop the item</button>

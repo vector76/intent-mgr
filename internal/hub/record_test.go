@@ -96,8 +96,8 @@ func TestWorkerKitCommitCarriesItsSession(t *testing.T) {
 	if _, err := h.Reply("W-TEST", "Go on."); err != nil {
 		t.Fatal(err)
 	}
-	if got := headSessions(t, root); len(got) != 1 || got[0] != "worker-session" {
-		t.Errorf("reply's commit has Session %v, want the worker's", got)
+	if cs, err := commitsSince(root, "HEAD~1"); err == nil && len(cs) != 0 {
+		t.Errorf("a reply committed %d entries; it records no intent", len(cs))
 	}
 
 	env := strings.Join(kitEnv(""), "\n")

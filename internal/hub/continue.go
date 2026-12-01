@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Continue lets a held item's worker carry on with no words from the owner (R-5XFT). Nothing
+// Continue (also an empty reply) lets a held item's worker carry on with no words from the owner (R-5XFT). Nothing
 // is recorded as intent, nothing is committed and the steward isn't told: there are no
 // owner's words to bring into the projections. The item's history says the owner let it go on.
 func (h *Hub) Continue(id string) (string, error) {

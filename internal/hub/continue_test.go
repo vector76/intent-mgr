@@ -89,9 +89,14 @@ func TestContinueFromTheUI(t *testing.T) {
 	th.waitStatus(id2, StHeld)
 	for _, p := range []string{"/", "/items/" + id} {
 		page := th.page(p)
-		for _, want := range []string{"/ui/items/" + id + "/continue", ">Continue</button>", "nothing is recorded as intent", "Reply and resume"} {
+		for _, want := range []string{"/ui/items/" + id + "/reply", "Let it go on"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s lacks %q", p, want)
+			}
+		}
+		for _, bad := range []string{"/continue", ">Continue</button>", "recorded as intent"} {
+			if strings.Contains(page, bad) {
+				t.Errorf("%s still has %q", p, bad)
 			}
 		}
 		if strings.Contains(page, `name="token"`) {
@@ -247,5 +252,56 @@ func TestContinueInterrupted(t *testing.T) {
 	r := th.resumes()
 	if len(r) != 1 || !strings.Contains(r[0], "interrupted") || !strings.Contains(r[0], "no new instructions") {
 		t.Fatalf("resume: %q", r)
+	}
+}
+
+// An empty reply is Continue; a reply with words goes to the worker and to the steward as an
+// owner's message the steward can capture, and writes nothing to the intent log (R-GJ61).
+func TestReplyEmptyAndWithWords(t *testing.T) {
+	th := newTestHub(t, "noreport")
+	root := makeProject(t, true)
+	id := th.addItem(root)
+	id2 := th.newItem(NewItem{Project: "notes", Title: "Second", Goal: "Another.", Checks: "it is done", Approve: true})
+	th.waitStatus(id, StHeld)
+	th.waitStatus(id2, StHeld)
+
+	out := th.must("POST", "/v1/items/"+id+"/reply", map[string]any{"text": "  \n"})
+	if !strings.Contains(out, "no new instructions") || strings.Contains(out, "recorded as I-") {
+		t.Errorf("empty reply: %s", out)
+	}
+	th.waitStatus(id, StDone)
+	if h := th.history(id); !strings.Contains(h, "the owner let it continue, with no new instructions") {
+		t.Errorf("history:\n%s", h)
+	}
+	if th.stewardHeard() {
+		t.Error("an empty reply told the steward")
+	}
+
+	words := "Make the export CSV, not JSON."
+	out = th.must("POST", "/v1/items/"+id2+"/reply", map[string]any{"text": words})
+	if strings.Contains(out, "recorded as I-") {
+		t.Errorf("reply: %s", out)
+	}
+	th.waitStatus(id2, StDone)
+	if r := th.resumes(); len(r) != 2 || !strings.Contains(r[1], "The owner replied:\n"+words) {
+		t.Errorf("resumes: %q", r)
+	}
+	if intentFiles(t, root) != 0 {
+		t.Error("an intent entry was written")
+	}
+	th.mu.Lock()
+	var msgID string
+	for _, m := range th.st.Chat {
+		if m.From == "owner" && m.Text == words {
+			msgID = m.ID
+		}
+	}
+	th.mu.Unlock()
+	if msgID == "" {
+		t.Fatal("the steward's queue has no owner message with the exact words")
+	}
+	// The steward's turn takes it as an owner message, so its reply is linked to it.
+	if r := th.waitReply(msgID); r == "" {
+		t.Error("the steward's reply isn't linked to the owner's message")
 	}
 }

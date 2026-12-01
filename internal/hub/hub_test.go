@@ -585,8 +585,8 @@ func TestNoReportThenReply(t *testing.T) {
 		t.Errorf("answer to nothing: %d %s", code, msg)
 	}
 	out := th.must("POST", "/v1/items/"+id+"/reply", map[string]any{"text": "Go on and report when done."})
-	if !strings.Contains(out, "I-T001") {
-		t.Fatalf("reply: %s", out)
+	if strings.Contains(out, "I-T") || intentFiles(t, root) != 0 {
+		t.Fatalf("reply recorded intent: %s", out)
 	}
 	th.waitStatus(id, StDone)
 	if r := th.resumes(); len(r) != 1 || !strings.Contains(r[0], "The owner replied:\nGo on and report when done.") {

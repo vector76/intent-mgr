@@ -348,12 +348,12 @@ var Commands = []Command{
 		Method: "GET", Path: "/v1/inbox"},
 	{Name: "answer", Role: "owner", Summary: "Answer a worker's question. Your words are recorded as intent, then given to the worker.",
 		Method: "POST", Path: "/v1/questions/{id}/answer", Positional: "QUESTION [ANSWER]", IDParam: true, TextField: "answer"},
-	{Name: "reply", Role: "owner", Summary: "Reply to a held work item; your words are recorded as intent and the worker resumes.",
+	{Name: "reply", Role: "owner", Summary: "Let a held work item go on with your words. They go to the worker and, as a message from you, to the steward; nothing is recorded as intent.",
 		Method: "POST", Path: "/v1/items/{id}/reply", Positional: "ITEM [TEXT]", IDParam: true, TextField: "text"},
-	{Name: "continue", Role: "owner", Summary: "Let a held work item go on with no new instructions; nothing is recorded as intent.",
+	{Name: "continue", Role: "owner", Summary: "Let a held work item go on with no new instructions (what an empty reply box does in the UI).",
 		Method: "POST", Path: "/v1/items/{id}/continue", Positional: "ITEM", IDParam: true,
 		Notes: "The worker resumes in the same session, told that you let it carry on and why it was held.\n" +
-			"Nothing is recorded as intent or committed, and the steward isn't told; the item's history says you let it continue.\n" +
+			"Nothing is committed, and the steward isn't told; the item's history says you let it continue.\n" +
 			"After a guard block or a refusal, the block still stands. A held item with a question waiting is\n" +
 			"refused: answer the question instead (imgr answer). To say how to go on, use imgr reply."},
 	{Name: "digest", Role: "owner", Summary: "Show the decisions workers made on your behalf, not yet confirmed, and the items continued automatically.",
