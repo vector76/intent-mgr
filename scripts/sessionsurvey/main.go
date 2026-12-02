@@ -2,7 +2,7 @@
 // counts the friction in them: failed tool calls, auto-mode refusals and what the agent did
 // next, command-guard blocks, commands retried after failing, edits redone, questions to the
 // owner, review turns that changed code, items stopped or held, and owner corrections
-// (I-T1DG, W-F4AJ). It reuses guardcorpus's reading of transcripts and its privacy rule.
+// (W-F4AJ). It reuses guardcorpus's reading of transcripts and its privacy rule.
 //
 //	go run ./scripts/sessionsurvey -out DIR [-sessions DIR] [-skip-item W-XXXX]...
 //

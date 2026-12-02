@@ -1,7 +1,7 @@
 // Package kit is intent-kit's core in Go: the kit's layout and config, identifiers, and the
-// entries and document commits that the kit's entry.py makes (R-PJP0, D-F3Z4). It works
-// locally, with no hub, and writes what entry.py writes on the same input (I-GWQ9): the same
-// files, the same commits and the same messages, refusals included.
+// entries and document commits (R-PJP0, D-F3Z4). It works
+// locally, with no hub, and writes the record's current format (R-PJP0): the entries, documents and
+// commits the rest of the kit reads.
 package kit
 
 import (
