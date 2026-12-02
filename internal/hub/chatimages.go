@@ -1,11 +1,14 @@
 package hub
 
 import (
+	"bytes"
 	"encoding/base64"
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 // Images in the steward chat (R-A4XN). The owner can attach images to a chat message, from
@@ -19,9 +22,22 @@ import (
 // one message, through --input-format stream-json, shrinking them itself before they reach
 // the model; these limits stay well inside what was tried.
 const (
-	maxChatImageBytes = 10 << 20 // per image
-	maxChatImages     = 4        // per message
+	maxChatImageBytes = 10 << 20  // per image
+	maxChatImages     = 4         // per message (images and text files together)
+	maxChatTextBytes  = 256 << 10 // per .txt or .md file: it goes into the steward's turn as text
 )
+
+// chatTextExt is each text file extension the chat takes, with its type.
+var chatTextExt = map[string]string{".txt": "text/plain", ".md": "text/markdown"}
+
+// textType is the type of a .txt or .md file the chat takes (by its name, the content being
+// checked for text), or "" if it isn't one.
+func textType(name string) string {
+	return chatTextExt[strings.ToLower(filepath.Ext(name))]
+}
+
+// IsText says (exported for the chat page's template) whether the attachment is a text file rather than an image.
+func (c ChatImage) IsText() bool { return strings.HasPrefix(c.Type, "text/") }
 
 // chatImageExt is each type the chat takes, with the file extension it is kept under.
 var chatImageExt = map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp"}
@@ -29,8 +45,9 @@ var chatImageExt = map[string]string{"image/png": "png", "image/jpeg": "jpg", "i
 // ChatImage is one image attached to a chat message, kept in the hub's data folder.
 type ChatImage struct {
 	File string // the file's name in the message's folder: 1.png
-	Type string // image/png, image/jpeg, image/gif or image/webp
+	Type string // image/png, image/jpeg, image/gif, image/webp, text/plain or text/markdown
 	Size int
+	Name string `json:",omitempty"` // the file's name as the owner had it (kept for text files)
 }
 
 // ImageUpload is an image the owner attaches to a message, before it is kept.
@@ -53,7 +70,7 @@ func imageType(data []byte) string {
 // the owner hears about each one that is refused, not only the first.
 func checkImages(ups []ImageUpload) error {
 	if len(ups) > maxChatImages {
-		return refuse(400, "a message can carry at most %d images; this one has %d", maxChatImages, len(ups))
+		return refuse(400, "a message can carry at most %d images or files; this one has %d", maxChatImages, len(ups))
 	}
 	var probs []string
 	for i, u := range ups {
@@ -64,10 +81,21 @@ func checkImages(ups []ImageUpload) error {
 		switch {
 		case len(u.Data) == 0:
 			probs = append(probs, name+" is empty")
+		case imageType(u.Data) != "":
+			if len(u.Data) > maxChatImageBytes {
+				probs = append(probs, fmt.Sprintf("%s is %s, over the limit of %s", name, sizeText(len(u.Data)), sizeText(maxChatImageBytes)))
+			}
+		case textType(u.Name) != "":
+			switch {
+			case len(u.Data) > maxChatTextBytes:
+				probs = append(probs, fmt.Sprintf("%s is %s, over the limit of %s for a text file", name, sizeText(len(u.Data)), sizeText(maxChatTextBytes)))
+			case !utf8.Valid(u.Data) || bytes.IndexByte(u.Data, 0) >= 0:
+				probs = append(probs, name+" isn't a text file (it isn't UTF-8 text)")
+			}
 		case len(u.Data) > maxChatImageBytes:
 			probs = append(probs, fmt.Sprintf("%s is %s, over the limit of %s", name, sizeText(len(u.Data)), sizeText(maxChatImageBytes)))
-		case imageType(u.Data) == "":
-			probs = append(probs, fmt.Sprintf("%s isn't a PNG, JPEG, GIF or WebP image (it looks like %s)", name, http.DetectContentType(u.Data)))
+		default:
+			probs = append(probs, fmt.Sprintf("%s isn't a PNG, JPEG, GIF or WebP image or a .txt or .md file (it looks like %s)", name, http.DetectContentType(u.Data)))
 		}
 	}
 	if len(probs) > 0 {
@@ -123,6 +151,10 @@ func (h *Hub) saveChatImages(msgID string, ups []ImageUpload) ([]ChatImage, erro
 	for i, u := range ups {
 		t := imageType(u.Data)
 		img := ChatImage{File: fmt.Sprintf("%d.%s", i+1, chatImageExt[t]), Type: t, Size: len(u.Data)}
+		if t == "" { // a text file (checkImages let nothing else through)
+			ext := strings.ToLower(filepath.Ext(u.Name))
+			img = ChatImage{File: fmt.Sprintf("%d%s", i+1, ext), Type: chatTextExt[ext], Size: len(u.Data), Name: cleanFileName(u.Name)}
+		}
 		if err := os.WriteFile(dataPath(dir, img.File), u.Data, 0o600); err != nil {
 			_ = os.RemoveAll(dir)
 			return nil, err
@@ -142,15 +174,15 @@ func (h *Hub) imageBlocks(m *ChatMessage) []map[string]any {
 	if len(m.Images) == 0 {
 		return nil
 	}
-	n := "image"
-	if len(m.Images) > 1 {
-		n = fmt.Sprintf("%d images", len(m.Images))
-	}
-	blocks := []map[string]any{{"type": "text", "text": wrapHub(fmt.Sprintf("The owner attached %s to message %s:", n, m.ID))}}
+	blocks := []map[string]any{{"type": "text", "text": wrapHub(fmt.Sprintf("The owner attached %s to message %s:", imagesNote(m.Images), m.ID))}}
 	for _, img := range m.Images {
 		data, err := os.ReadFile(dataPath(h.chatImageDir(m.ID), img.File))
 		if err != nil {
 			blocks = append(blocks, map[string]any{"type": "text", "text": wrapHub(fmt.Sprintf("(%s of %s can't be read: %v)", img.File, m.ID, err))})
+			continue
+		}
+		if img.IsText() {
+			blocks = append(blocks, map[string]any{"type": "text", "text": fmt.Sprintf("<attached-file name=%q message=%q>\n%s\n</attached-file>", img.Name, m.ID, data)})
 			continue
 		}
 		blocks = append(blocks, map[string]any{"type": "image", "source": map[string]any{
@@ -183,19 +215,51 @@ func (h *Hub) serveChatImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the image is gone from the hub's data folder", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", img.Type)
+	if img.IsText() {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8") // never as markup, whatever the name
+	} else {
+		w.Header().Set("Content-Type", img.Type)
+	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(data)
 }
 
-// imagesNote is how a message's images show in text: in the chat log and the steward's inbox.
+// imagesNote is how a message's attachments show in text: in the chat log and the steward's inbox.
 func imagesNote(imgs []ChatImage) string {
-	switch len(imgs) {
-	case 0:
-		return ""
-	case 1:
-		return "1 image"
+	var ni, nt int
+	for _, c := range imgs {
+		if c.IsText() {
+			nt++
+		} else {
+			ni++
+		}
 	}
-	return fmt.Sprintf("%d images", len(imgs))
+	var parts []string
+	if ni > 0 {
+		parts = append(parts, plural(ni, "image", "images"))
+	}
+	if nt > 0 {
+		parts = append(parts, plural(nt, "text file", "text files"))
+	}
+	return strings.Join(parts, " and ")
+}
+
+// cleanFileName is the last part of a file name, without anything that could pass for a path
+// or markup, for showing the file back.
+func cleanFileName(n string) string {
+	n = strings.ReplaceAll(n, "\\", "/")
+	if i := strings.LastIndex(n, "/"); i >= 0 {
+		n = n[i+1:]
+	}
+	n = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == '<' || r == '>' || r == '"' {
+			return -1
+		}
+		return r
+	}, n)
+	if r := []rune(n); len(r) > 100 {
+		n = string(r[:100]) // by characters, so a name is never cut inside one
+	}
+	return n
 }

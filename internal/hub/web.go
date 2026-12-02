@@ -375,7 +375,7 @@ func bodyRefusal(err error) error {
 	return refuse(400, "the form could not be read: %v", err)
 }
 
-// formImages are the images the chat form posts as files ("image"), in a multipart request.
+// formImages are the images and .txt or .md files the chat form posts as files ("image"), in a multipart request.
 // It reads the form part by part, so a message with too many images is refused at the first
 // one over the limit, without the rest read into memory; the form's other fields are put in
 // r.Form for FormValue. The sizes and types are checked by Chat.
@@ -417,7 +417,7 @@ func formImages(r *http.Request) ([]ImageUpload, error) {
 		case name != "image":
 			// not a field the chat takes; the reader skips it
 		case len(ups) == maxChatImages:
-			return nil, refuse(400, "a message can carry at most %d images; this one has more", maxChatImages)
+			return nil, refuse(400, "a message can carry at most %d images or files; this one has more", maxChatImages)
 		default:
 			data, err := io.ReadAll(io.LimitReader(part, maxChatImageBytes+1))
 			if err != nil {

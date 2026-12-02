@@ -343,7 +343,7 @@ func (w *appWindow) guardNavigation() {
 		return 0
 	})
 	var tok2 [8]byte
-	comCall(w.webview, 39, onNew, uintptr(unsafe.Pointer(&tok2))) // add_NewWindowRequested
+	comCall(w.webview, 44, onNew, uintptr(unsafe.Pointer(&tok2))) // add_NewWindowRequested (ICoreWebView2 slot 44: after get_CanGoForward 39, GoBack 40, GoForward 41, GetDevToolsProtocolEventReceiver 42, Stop 43)
 }
 
 

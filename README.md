@@ -35,7 +35,10 @@ One binary, `imgr`, is both the hub and its command-line client.
   picks the messages that are intent and the hub records them verbatim as intent
   entries. It keeps the vision and requirements current, proposes work items for you to
   approve, restates or merges workers' questions, turns follow-ups into proposed items,
-  and is told each answer you give.
+  and is told each answer you give. You can attach images (PNG, JPEG, GIF or WebP, up to
+  10 MB each) and `.txt` or `.md` files (up to 256 KB each), four per message, by pasting,
+  by dropping them on the chat (in the browser or the app window) or with the attach button;
+  the steward receives them with the message. Dropping anything else does nothing.
 - **The command guard** (`imgr guard`, a PreToolUse hook on every run the hub starts)
   is a port of Jeffrey Emanuel's Destructive Command Guard (DCG): its 2,048 rules, run
   through a re-implementation of its pipeline (wrappers, nested shells, here-documents,

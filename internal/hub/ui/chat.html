@@ -6,6 +6,9 @@
 .msgimgs img { display:block; max-width:100%; max-height:320px; border-radius:6px; border:1px solid var(--line); background:var(--bg); }
 .attached { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .attached:empty { display:none; }
+.msgfile { display:inline-block; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); font-size:13px; }
+.thumb .file { display:flex; align-items:center; height:72px; max-width:160px; padding:0 10px; border:1px solid var(--line); border-radius:6px; font-size:12px; overflow:hidden; word-break:break-all; }
+.chatdrop { outline:2px dashed var(--line); outline-offset:-2px; }
 .thumb { position:relative; }
 .thumb img { display:block; height:72px; max-width:140px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
 .thumb button { position:absolute; top:-7px; right:-7px; padding:0 6px; line-height:18px; border-radius:10px; font-size:13px; }
@@ -67,7 +70,7 @@
 <div class="msg {{.From}}">
   <div class="meta">{{if eq .From "owner"}}You{{else if eq .From "steward"}}Steward{{else}}Hub{{end}} · {{.ID}} · {{when .At}}{{if .IntentID}} · recorded as {{.IntentID}}{{end}}{{if .Run}} · <a href="/runs/{{.Run}}">run</a>{{end}}</div>
   {{if eq .From "owner"}}{{if .Text}}<div class="text">{{.Text}}</div>{{end}}{{else}}<div class="md">{{md .Text}}</div>{{end}}
-  {{if .Images}}{{$id := .ID}}<div class="msgimgs">{{range .Images}}<a href="/chat-images/{{$id}}/{{.File}}" target="_blank" title="Open full size"><img src="/chat-images/{{$id}}/{{.File}}" alt="image attached to {{$id}}"></a>{{end}}</div>{{end}}
+  {{if .Images}}{{$id := .ID}}<div class="msgimgs">{{range .Images}}{{if .IsText}}<a class="msgfile" href="/chat-images/{{$id}}/{{.File}}" target="_blank" title="Open the file">&#128196; {{.Name}}</a>{{else}}<a href="/chat-images/{{$id}}/{{.File}}" target="_blank" title="Open full size"><img src="/chat-images/{{$id}}/{{.File}}" alt="image attached to {{$id}}"></a>{{end}}{{end}}</div>{{end}}
 </div>
 {{else}}
 <p class="meta">No messages yet. Say what you want; the steward takes it from there.</p>
@@ -78,18 +81,18 @@
 </div>
 {{if and .ChatProject (not .ChatPast)}}
 <form method="post" action="/ui/chat" class="chatbox" id="chatform" enctype="multipart/form-data"
-      data-max-bytes="10485760" data-max-count="4">
+      data-max-bytes="10485760" data-max-text-bytes="262144" data-max-count="4">
   <input type="hidden" name="project" value="{{.ChatProject.Name}}">
   <input type="hidden" name="back" value="/chat/{{.ChatProject.Name}}">
-  {{if .EnterNewline}}<textarea name="text" id="chattext" data-enter="newline" placeholder="Message the steward (Ctrl+Enter to send; paste images with Ctrl+V)"></textarea>
-  {{else}}<textarea name="text" id="chattext" data-enter="send" placeholder="Message the steward (Enter to send, Shift+Enter for a new line; paste images with Ctrl+V)"></textarea>{{end}}
+  {{if .EnterNewline}}<textarea name="text" id="chattext" data-enter="newline" placeholder="Message the steward (Ctrl+Enter to send; paste or drop images and .txt/.md files)"></textarea>
+  {{else}}<textarea name="text" id="chattext" data-enter="send" placeholder="Message the steward (Enter to send, Shift+Enter for a new line; paste or drop images and .txt/.md files)"></textarea>{{end}}
   <div class="attached" id="attached"></div>
   <div class="flash err" id="imgerr"></div>
   <div class="row">
     <button class="primary">Send</button>
-    <button type="button" id="pickimg">Attach image…</button>
-    <input type="file" id="imgfile" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
-    <span class="meta">Images: PNG, JPEG, GIF or WebP, up to 10 MB each and 4 per message.</span>
+    <button type="button" id="pickimg">Attach image or file…</button>
+    <input type="file" id="imgfile" accept="image/png,image/jpeg,image/gif,image/webp,.txt,.md,text/plain,text/markdown" multiple hidden>
+    <span class="meta">Attach by pasting, by dropping on the chat, or with the button: images (PNG, JPEG, GIF or WebP, up to 10 MB each) and text files (.txt or .md, up to 256 KB each), 4 per message in all.</span>
   </div>
 </form>
 {{end}}
@@ -100,7 +103,7 @@
 // strip under the box is drawn again after each. Listeners sit on the document for the same reason.
 (function () {
   var types = {"image/png": 1, "image/jpeg": 1, "image/gif": 1, "image/webp": 1};
-  var images = []; // {file, url}
+  var images = []; // {file, url, text}
   var errText = "";
   function form() { return document.getElementById("chatform"); }
   function mb(n) { return (n / 1048576).toFixed(1) + " MB"; }
@@ -111,28 +114,32 @@
     box.innerHTML = "";
     if (!sending) images.forEach(function (im, i) {
       var d = document.createElement("div"); d.className = "thumb";
-      var img = document.createElement("img"); img.src = im.url; img.alt = im.file.name || "pasted image"; img.title = (im.file.name || "pasted image") + ", " + mb(im.file.size);
-      var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Remove this image"; x.setAttribute("data-remove", i);
+      var img;
+      if (im.text) { img = document.createElement("div"); img.className = "file"; img.textContent = "\uD83D\uDCC4 " + im.file.name; }
+      else { img = document.createElement("img"); img.src = im.url; img.alt = im.file.name || "pasted image"; }
+      img.title = (im.file.name || "pasted image") + ", " + mb(im.file.size);
+      var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = im.text ? "Remove this file" : "Remove this image"; x.setAttribute("data-remove", i);
       d.appendChild(img); d.appendChild(x); box.appendChild(d);
     });
     var e = document.getElementById("imgerr"); if (e) e.textContent = errText;
   }
   function add(files) {
     var f = form(); if (!f) return;
-    var max = +f.getAttribute("data-max-bytes"), count = +f.getAttribute("data-max-count");
+    var max = +f.getAttribute("data-max-bytes"), maxText = +f.getAttribute("data-max-text-bytes"), count = +f.getAttribute("data-max-count");
     var probs = [];
     files.forEach(function (file) {
       var name = file.name || "the pasted image";
-      if (!types[file.type]) probs.push(name + " isn't a PNG, JPEG, GIF or WebP image" + (file.type ? " (it is " + file.type + ")" : ""));
-      else if (file.size > max) probs.push(name + " is " + mb(file.size) + ", over the limit of " + mb(max));
-      else if (images.length >= count) probs.push(name + " wasn't attached: a message can carry at most " + count + " images");
-      else images.push({file: file, url: URL.createObjectURL(file)});
+      var isText = !types[file.type] && /\.(txt|md)$/i.test(file.name || "");
+      if (!types[file.type] && !isText) probs.push(name + " isn't a PNG, JPEG, GIF or WebP image or a .txt or .md file" + (file.type ? " (it is " + file.type + ")" : ""));
+      else if (file.size > (isText ? maxText : max)) probs.push(name + " is " + (isText ? Math.ceil(file.size / 1024) + " KB" : mb(file.size)) + ", over the limit of " + (isText ? Math.round(maxText / 1024) + " KB" : mb(max)));
+      else if (images.length >= count) probs.push(name + " wasn't attached: a message can carry at most " + count + " images or files");
+      else images.push({file: file, text: isText, url: isText ? "" : URL.createObjectURL(file)});
     });
     showErr(probs.length ? "Not attached: " + probs.join("; ") + "." : "");
     draw();
   }
   function clear() {
-    images.forEach(function (im) { URL.revokeObjectURL(im.url); });
+    images.forEach(function (im) { if (im.url) URL.revokeObjectURL(im.url); });
     images = []; showErr(""); draw();
   }
   document.addEventListener("paste", function (e) {
@@ -148,7 +155,7 @@
     var t = e.target;
     if (t && t.hasAttribute && t.hasAttribute("data-remove")) {
       var i = +t.getAttribute("data-remove");
-      URL.revokeObjectURL(images[i].url); images.splice(i, 1); showErr(""); draw();
+      if (images[i].url) URL.revokeObjectURL(images[i].url); images.splice(i, 1); showErr(""); draw();
     } else if (t && t.id === "pickimg") {
       document.getElementById("imgfile").click();
     }
@@ -156,6 +163,37 @@
   document.addEventListener("change", function (e) {
     if (e.target && e.target.id === "imgfile") { add(Array.prototype.slice.call(e.target.files)); e.target.value = ""; }
   });
+  // Dropping files. Whatever is dropped, on any page, the web view must not open it: the page
+  // takes every file drag itself (preventDefault), which stops the browser or the app window from
+  // navigating to the file or opening a window for it. Only a drop on the chat attaches files;
+  // anywhere else does nothing.
+  function hasFiles(e) {
+    var t = e.dataTransfer && e.dataTransfer.types;
+    if (!t) return false;
+    for (var i = 0; i < t.length; i++) if (t[i] === "Files") return true;
+    return false;
+  }
+  function onChat(e) {
+    var el = e.target && e.target.closest ? e.target : (e.target && e.target.parentElement);
+    return !!(el && form() && el.closest && el.closest("#chat, #chatform, .chatbar"));
+  }
+  function mark(on) { var c = document.getElementById("chat"), f = form(); if (c) c.classList.toggle("chatdrop", on); if (f) f.classList.toggle("chatdrop", on); }
+  window.addEventListener("dragover", function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    var ok = onChat(e) && !sending;
+    e.dataTransfer.dropEffect = ok ? "copy" : "none";
+    mark(ok);
+  }, true);
+  window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) mark(false); }, true);
+  window.addEventListener("drop", function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    mark(false);
+    if (sending || !onChat(e)) return;
+    e.stopPropagation();
+    add(Array.prototype.slice.call(e.dataTransfer.files));
+  }, true);
   var sending = false;
   function esc(x) { var d = document.createElement("div"); d.textContent = x; return d.innerHTML; }
   function sendBtn() { var f = form(); return f && f.querySelector("button.primary"); }
@@ -165,7 +203,7 @@
     if (!chat) return null;
     var d = document.createElement("div"); d.className = "msg owner"; d.id = "pendingmsg"; d.style.opacity = "0.7";
     d.innerHTML = '<div class="meta">You · Sending…</div>' + (text.trim() ? '<div class="text">' + esc(text) + '</div>' : "") +
-      (n ? '<div class="meta">' + n + (n === 1 ? " image" : " images") + " attached</div>" : "");
+      (n ? '<div class="meta">' + n + (n === 1 ? " image or file" : " images or files") + " attached</div>" : "");
     chat.appendChild(d); d.scrollIntoView({block: "end"});
     return d;
   }
@@ -193,7 +231,7 @@
       var err = u.searchParams.get("err");
       if (!r.ok) err = err || ("the hub refused it (HTTP " + r.status + ")");
       if (err) { undo("Nothing was sent: " + err.replace(/^nothing was sent: /, "")); return; }
-      sent.forEach(function (im) { var i = images.indexOf(im); if (i >= 0) images.splice(i, 1); URL.revokeObjectURL(im.url); });
+      sent.forEach(function (im) { var i = images.indexOf(im); if (i >= 0) images.splice(i, 1); if (im.url) URL.revokeObjectURL(im.url); });
       draw();
       // Only the left half shows the new message; the right half stays as it is (R-3B5K).
       return r.text().then(function (html) { window.imgrLeft.show(html, true); });

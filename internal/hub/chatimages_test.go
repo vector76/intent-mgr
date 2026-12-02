@@ -391,7 +391,8 @@ func TestChatPageLimits(t *testing.T) {
 	}
 	page := string(data)
 	for _, want := range []string{fmt.Sprintf(`data-max-bytes="%d"`, maxChatImageBytes), fmt.Sprintf(`data-max-count="%d"`, maxChatImages),
-		fmt.Sprintf("up to %d MB each and %d per message", maxChatImageBytes>>20, maxChatImages)} {
+		fmt.Sprintf("up to %d MB each", maxChatImageBytes>>20), fmt.Sprintf("up to %d KB each", maxChatTextBytes>>10),
+		fmt.Sprintf("data-max-text-bytes=\"%d\"", maxChatTextBytes), fmt.Sprintf("%d per message", maxChatImages)} {
 		if !strings.Contains(page, want) {
 			t.Errorf("chat.html lacks %s", want)
 		}
@@ -399,6 +400,40 @@ func TestChatPageLimits(t *testing.T) {
 	for t2 := range chatImageExt {
 		if !regexp.MustCompile(`accept="[^"]*` + regexp.QuoteMeta(t2)).MatchString(page) {
 			t.Errorf("the file picker doesn't accept %s", t2)
+		}
+	}
+}
+
+// .txt and .md files attach like images and reach the steward as text.
+func TestChatTextFiles(t *testing.T) {
+	th, _ := newImageHub(t)
+	notes := []byte("# Notes\nthe owner's own words\n")
+	if _, err := th.Chat("notes", "see the file", ImageUpload{Name: `C:\docs\plan.md`, Data: notes}, ImageUpload{Name: "a.txt", Data: []byte("plain")}); err != nil {
+		t.Fatal(err)
+	}
+	th.mu.Lock()
+	m := th.st.Chat[0]
+	th.mu.Unlock()
+	if len(m.Images) != 2 || !m.Images[0].IsText() || m.Images[0].Name != "plan.md" || m.Images[0].File != "1.md" || m.Images[1].File != "2.txt" {
+		t.Fatalf("stored: %+v", m.Images)
+	}
+	if got := imagesNote(m.Images); got != "2 text files" {
+		t.Errorf("note: %q", got)
+	}
+	blocks := th.imageBlocks(m)
+	if len(blocks) != 3 || !strings.Contains(blocks[1]["text"].(string), "the owner's own words") || !strings.Contains(blocks[1]["text"].(string), `name="plan.md"`) {
+		t.Errorf("blocks: %v", blocks)
+	}
+	// refusals: wrong type, too large, binary content, nameless text
+	for name, up := range map[string]ImageUpload{
+		"a zip":   {Name: "x.zip", Data: []byte("PK\x03\x04 stuff")},
+		"an exe":  {Name: "x.exe", Data: []byte("MZ stuff")},
+		"too big": {Name: "big.txt", Data: bytes.Repeat([]byte("a"), maxChatTextBytes+1)},
+		"binary":  {Name: "b.txt", Data: []byte("a\x00b")},
+		"no name": {Data: []byte("plain text")},
+	} {
+		if err := checkImages([]ImageUpload{up}); err == nil {
+			t.Errorf("%s: accepted", name)
 		}
 	}
 }
