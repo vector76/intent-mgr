@@ -354,6 +354,12 @@ what workers send up, built without stopping for the owner's questions.
   doesn't change. (I-GY1Z, I-V90G)
   *Status: built by W-9KRS (audit AU-22). The owner has dropped an image and a .md file
   on the chat in the app window, and both reached the steward.*
+- **R-AR5Q** (target) Clicking an attached image or text file in the steward chat, before
+  or after sending, shows it in a view over the whole UI, covering both halves, in the
+  app window and in the browser; nothing opens in another browser, window or tab. An image
+  is shown as large as fits; a text file's text is shown in a scrollable panel. Clicking
+  anywhere outside the view closes it. (I-7BP6)
+  *Status: not yet implemented; today a click opens the file in the default browser.*
 - **R-MV1P** (target) In the steward chat's text box, Enter sends the message and
   Shift+Enter adds a new line, as in other chat tools, so the owner's habits carry between
   them. A setting switches it to Enter adding a new line and Ctrl+Enter sending. (I-GGZZ)
@@ -707,5 +713,6 @@ what workers send up, built without stopping for the owner's questions.
   application. On Windows the warning is a standard Windows dialog. (I-H6GE, I-5VH0, I-PETH)
   *Status: built for Windows: the shared quit check and the setting by W-KT6V (audit
   AU-18); X, Alt+F4 and the task bar's Close through it, and hiding to the tray on
-  minimize when the setting is on, by W-MZ7W (audit AU-20). The owner has seen X warn
-  while a run went on and keep it running; minimizing hasn't been checked on screen.*
+  minimize when the setting is on, by W-MZ7W (audit AU-20). The owner has checked on
+  screen that X warns while a run goes on and keeps it running, and that minimizing
+  behaves as set with the setting on and off.*

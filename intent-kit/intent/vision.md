@@ -519,6 +519,11 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   .md file, because attaching such files and talking about them will be wanted (I-V90G).
   Dropping anything else, or anywhere else, does nothing: it opens no window and doesn't
   leave the hub's page.
+  Clicking an attached file shows it in a view over the whole UI, over both the steward
+  and the other half, so it appears larger and easier to see, in the app window and the
+  browser alike, rather than in a separate browser or application: it feels more
+  integrated and self-contained. Clicking anywhere outside the view closes it, with no X
+  or Close to find. (I-7BP6)
   Enter sends a chat message and Shift+Enter adds a line, as in other chat tools; a
   setting swaps that for Enter adding a line and Ctrl+Enter sending. (I-GGZZ)
   The chat acknowledges a message as soon as the owner sends it, before the hub has
