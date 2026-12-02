@@ -90,7 +90,11 @@ var skipDirs = map[string]bool{"intent-kit": true, "docs": true, "node_modules":
 const maxScanFile = 2 << 20
 
 // buildManifest draws up what a global audit of the project at root must cover, from its files.
-func buildManifest(root string) ([]*CoverItem, error) {
+//
+// An ID-shaped text that names no entry in the log (a format example, a placeholder in help text,
+// an error message or a test) isn't a citation of intent: it is left out of the manifest and
+// returned apart, for the report to list once.
+func buildManifest(root string) ([]*CoverItem, []*CoverItem, error) {
 	var out []*CoverItem
 	reqPath := filepath.Join(root, "intent-kit", "plan", "requirements.md")
 	visionPath := filepath.Join(root, "intent-kit", "intent", "vision.md")
@@ -107,13 +111,13 @@ func buildManifest(root string) ([]*CoverItem, error) {
 			out = append(out, &CoverItem{Kind: CoverRequirement, ID: m[1], Title: oneLine(m[2], 120)})
 		}
 	}); err != nil && !os.IsNotExist(err) {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Intent entries, by identifier.
 	entries, err := os.ReadDir(filepath.Join(root, "intent-kit", "intent", "log"))
 	if err != nil && !os.IsNotExist(err) {
-		return nil, err
+		return nil, nil, err
 	}
 	var intents []*CoverItem
 	for _, e := range entries {
@@ -140,10 +144,10 @@ func buildManifest(root string) ([]*CoverItem, error) {
 		return nil
 	}
 	if err := scan(visionPath); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := scan(reqPath); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -164,32 +168,23 @@ func buildManifest(root string) ([]*CoverItem, error) {
 		return scan(path)
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	titles := map[string]string{}
 	for _, it := range intents {
 		titles[it.ID] = it.Title
 	}
-	var cited []*CoverItem
+	var cited, noEntry []*CoverItem
 	for id, w := range where {
-		if _, real := titles[id]; !real && onlyTests(w) {
-			continue // an identifier made up in a test's fixture, not a citation
+		if _, real := titles[id]; !real {
+			noEntry = append(noEntry, &CoverItem{Kind: CoverCitation, ID: id, Where: dedupe(w)})
+			continue
 		}
 		cited = append(cited, &CoverItem{Kind: CoverCitation, ID: id, Title: titles[id], Where: dedupe(w)})
 	}
 	sort.Slice(cited, func(i, j int) bool { return cited[i].ID < cited[j].ID })
-	return append(out, cited...), nil
-}
-
-// onlyTests says whether every place is in a Go test file.
-func onlyTests(where []string) bool {
-	for _, w := range where {
-		file, _, _ := strings.Cut(w, ":")
-		if !strings.HasSuffix(file, "_test.go") {
-			return false
-		}
-	}
-	return true
+	sort.Slice(noEntry, func(i, j int) bool { return noEntry[i].ID < noEntry[j].ID })
+	return append(out, cited...), noEntry, nil
 }
 
 func dedupe(in []string) []string {
@@ -338,6 +333,41 @@ func (a *Audit) CoverageLine() string {
 	return strings.Join(parts, "; ")
 }
 
+// Disagreements lists each entry judged intent by one verdict and not intent by another (as a
+// cited ID in one part, as an entry in another), so the report shows it for the steward to resolve.
+func (a *Audit) Disagreements() []string {
+	judged := map[string]map[bool][]string{} // ID -> isIntent -> the verdicts that say so
+	for _, v := range a.AllVerdicts() {
+		var isIntent bool
+		switch {
+		case v.Kind == CoverCitation && (v.Verdict == "intent" || v.Verdict == "unsupported"):
+			isIntent = true
+		case v.Kind == CoverCitation && v.Verdict == "not-intent":
+		case v.Kind == CoverIntent && v.Verdict == "process":
+		case v.Kind == CoverIntent:
+			isIntent = true
+		default:
+			continue // unknown-id: no entry to judge
+		}
+		if judged[v.ID] == nil {
+			judged[v.ID] = map[bool][]string{}
+		}
+		judged[v.ID][isIntent] = append(judged[v.ID][isIntent], v.Kind+" "+v.Verdict)
+	}
+	var ids []string
+	for id, m := range judged {
+		if len(m[true]) > 0 && len(m[false]) > 0 {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	var out []string
+	for _, id := range ids {
+		out = append(out, fmt.Sprintf("- %s: intent per %s; not intent per %s", id, strings.Join(judged[id][true], ", "), strings.Join(judged[id][false], ", ")))
+	}
+	return out
+}
+
 // PartsDone is how many of the parts reported, and how many there are.
 func (a *Audit) PartsDone() (done, total int) {
 	for _, p := range a.Parts {
@@ -390,11 +420,11 @@ func (h *Hub) launchGlobalAudit(a *Audit, model string) error {
 		return fmt.Errorf("its project is gone")
 	}
 	if len(a.Parts) == 0 {
-		m, err := buildManifest(p.Path)
+		m, noEntry, err := buildManifest(p.Path)
 		if err != nil {
 			return fmt.Errorf("the hub couldn't draw up what to cover: %v", err)
 		}
-		a.Manifest = m
+		a.Manifest, a.NoEntry = m, noEntry
 		h.makeParts(a)
 	}
 	a.State = AuRunning
@@ -494,6 +524,16 @@ func globalReport(a *Audit) string {
 		}
 	}
 	fmt.Fprintf(&b, "Findings about the project: %d. Every verdict, with its reason, is on the audit's page.\n", np)
+	if len(a.NoEntry) > 0 {
+		var ids []string
+		for _, c := range a.NoEntry {
+			ids = append(ids, c.ID)
+		}
+		fmt.Fprintf(&b, "\nID-shaped text that names no entry (placeholders and examples, not audited, not counted as citations): %s.\n", strings.Join(ids, ", "))
+	}
+	if dis := a.Disagreements(); len(dis) > 0 {
+		b.WriteString("\n**Verdicts that disagree** (the steward resolves each: the entry was judged intent in one place and not in the other):\n" + strings.Join(dis, "\n") + "\n")
+	}
 	var bad []string
 	for _, p := range a.Parts {
 		if p.State != AuDone {

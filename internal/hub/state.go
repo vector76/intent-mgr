@@ -192,9 +192,9 @@ func (q *Question) Open() bool { return q.Waiting() && q.MergedInto == "" }
 
 // Decision is a provisional decision a worker made on the owner's behalf.
 type Decision struct {
-	ID, Item, Worker, Run, Text, At, Status string
+	ID, Item, Worker, Run, Text, At, Status   string
 	OwnerText, IntentID, DecidedAt, MessageID string `json:",omitempty"` // MessageID: the chat message that carries the overturn to the steward
-	Delivered                               bool   `json:",omitempty"`
+	Delivered                                 bool   `json:",omitempty"`
 }
 
 type Note struct {
@@ -312,6 +312,7 @@ type Audit struct {
 	// Parent is the global audit), and the audit is complete only when every manifest item has a
 	// verdict. The global audit's own State is the whole's; Verdicts and Assigned belong to a part.
 	Manifest []*CoverItem    `json:",omitempty"`
+	NoEntry  []*CoverItem    `json:",omitempty"` // ID-shaped text that names no entry (placeholders, examples): not audited, listed in the report
 	Parts    []*Audit        `json:",omitempty"`
 	Parent   string          `json:",omitempty"`
 	Label    string          `json:",omitempty"` // a part's: what it covers, for the page
