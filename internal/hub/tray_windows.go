@@ -93,6 +93,7 @@ const (
 // The tray menu's items.
 const (
 	menuOpen = 1 + iota
+	menuOpenBrowser
 	menuStatus
 	menuQuit
 )
@@ -258,6 +259,9 @@ type trayUI struct {
 	popup     *trayPopup
 	popupPath string // what clicking the last popup opens
 	ended     bool
+
+	win        *appWindow // the app window, when there is one (webview2_windows.go)
+	noticeOpen int32      // a dialog about the window falling back to the browser is showing
 }
 
 var trayActive *trayUI // the window procedure's tray; there is one per process
@@ -311,8 +315,8 @@ func (t *trayUI) apply() {
 	}
 }
 
-// open opens path in the default browser, signed in as the owner with a fresh one-time key
-// (D-T2VB). rundll32 is a windowed program, so no console flashes.
+// open opens path in the owner's default browser, signed in as the owner with a fresh one-time
+// key (D-T2VB). rundll32 is a windowed program, so no console flashes.
 func (t *trayUI) open(path string) {
 	u := t.h.signInURL(path)
 	cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "rundll32.exe"), "url.dll,FileProtocolHandler", u)
@@ -330,6 +334,7 @@ func (t *trayUI) menu() {
 	}
 	defer procDestroyMenu.Call(m)
 	procAppendMenuW.Call(m, mfString, menuOpen, uintptr(unsafe.Pointer(utf16("Open Intent Manager"))))
+	procAppendMenuW.Call(m, mfString, menuOpenBrowser, uintptr(unsafe.Pointer(utf16("Open in browser"))))
 	procAppendMenuW.Call(m, mfString, menuStatus, uintptr(unsafe.Pointer(utf16("Status"))))
 	procAppendMenuW.Call(m, mfSeparator, 0, 0)
 	procAppendMenuW.Call(m, mfString, menuQuit, uintptr(unsafe.Pointer(utf16("Quit"))))
@@ -340,6 +345,8 @@ func (t *trayUI) menu() {
 	procPostMessageW.Call(t.hwnd, wmNull, 0, 0)
 	switch cmd {
 	case menuOpen:
+		t.openApp("")
+	case menuOpenBrowser:
 		t.open("/")
 	case menuStatus:
 		text := trayStatusText(t.h.StatusText(), t.h.trayView())
@@ -363,11 +370,13 @@ func trayWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	switch {
 	case msg == wmTrayCallback:
 		switch lparam & 0xffff { // NOTIFYICON_VERSION_4: the event is the low word
-		case ninSelect, ninKeySelect, wmContextMenu:
+		case ninSelect, ninKeySelect: // the icon's click opens the window; its menu is the right button's
+			t.openApp("")
+		case wmContextMenu:
 			t.menu()
 		case ninBalloonUserClick:
 			if t.popupPath != "" {
-				t.open(t.popupPath)
+				t.openApp(t.popupPath)
 			}
 		}
 		return 0
@@ -391,6 +400,9 @@ func trayWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		procDestroyWindow.Call(hwnd)
 		return 0
 	case msg == wmDestroy:
+		if t.win != nil {
+			t.win.destroy()
+		}
 		t.end()
 		procPostQuitMessage.Call(0)
 		return 0
@@ -413,13 +425,19 @@ func (t *trayUI) end() {
 }
 
 // runUI shows the tray until the owner quits (or Windows ends the session), then stops the
-// hub with stop. The tray's Open opens the owner's browser.
+// hub with stop. The tray's Open shows the UI in the app window (webview2_windows.go), or in
+// the owner's browser if the window can't be had; "Open in browser" always uses the browser.
 func runUI(h *Hub, stop func()) error {
 	// The window, its icon and its messages belong to one OS thread.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	procCoInitializeEx.Call(0, 2) // COINIT_APARTMENTTHREADED: WebView2's apartment is this thread
 	if procSetProcessDpiAwarenessCt.Find() == nil {
-		procSetProcessDpiAwarenessCt.Call(^uintptr(1)) // DPI_AWARENESS_CONTEXT_SYSTEM_AWARE (-2)
+		// Per-monitor aware (v2, -4) so the window and its page are sharp on every screen; where
+		// that isn't there, system aware (-2).
+		if r, _, _ := procSetProcessDpiAwarenessCt.Call(^uintptr(3)); r == 0 {
+			procSetProcessDpiAwarenessCt.Call(^uintptr(1))
+		}
 	} else {
 		procSetProcessDPIAware.Call()
 	}
