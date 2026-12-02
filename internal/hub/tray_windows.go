@@ -261,6 +261,7 @@ type trayUI struct {
 	ended     bool
 
 	win        *appWindow // the app window, when there is one (webview2_windows.go)
+	quitAsking bool       // the quit warning is showing (the tray's thread only)
 	noticeOpen int32      // a dialog about the window falling back to the browser is showing
 }
 
@@ -352,13 +353,26 @@ func (t *trayUI) menu() {
 		text := trayStatusText(t.h.StatusText(), t.h.trayView())
 		go messageBox(0, text, "Intent Manager status", mbOK|mbIconInfo)
 	case menuQuit:
-		if !t.h.confirmQuit(func(w string) bool {
-			return messageBox(t.hwnd, w, "Quit Intent Manager", mbYesNo|mbIconWarning|mbDefButton2) == idYes
-		}) {
-			return
-		}
-		procDestroyWindow.Call(t.hwnd)
+		t.quit(t.hwnd)
 	}
+}
+
+// quit is the quit check every way of quitting shares (the tray's Quit, the app window's X,
+// Alt+F4 and Close on its task bar button): with runs going it asks in a Windows dialog over
+// parent, and keeps running unless the owner chooses to quit anyway. It then ends the tray's
+// window, which closes the app window and stops the hub.
+func (t *trayUI) quit(parent uintptr) {
+	if t.quitAsking { // the warning is already up (the tray's dialog doesn't block the window)
+		return
+	}
+	t.quitAsking = true
+	defer func() { t.quitAsking = false }()
+	if !t.h.confirmQuit(func(w string) bool {
+		return messageBox(parent, w, "Quit Intent Manager", mbYesNo|mbIconWarning|mbDefButton2) == idYes
+	}) {
+		return
+	}
+	procDestroyWindow.Call(t.hwnd)
 }
 
 func trayWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {

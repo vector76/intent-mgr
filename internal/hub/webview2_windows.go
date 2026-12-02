@@ -43,6 +43,7 @@ var (
 const (
 	wmSize, wmSetFocus, wmSetIcon, wmExitSizeMove = 0x5, 0x7, 0x80, 0x232
 	wmDpiChanged                                  = 0x02E0
+	wmSysCommand, scMinimize                      = 0x0112, 0xF020
 	sizeMinimized                                 = 1
 	swHide, swShowNormal, swShowMaximized         = 0, 1, 3
 	swShow, swRestore                             = 5, 9
@@ -53,6 +54,13 @@ const (
 	smCxIcon, smCxScreen, smCyScreen              = 11, 0, 1
 	swpNoZOrder, swpNoActivate                    = 0x4, 0x10
 )
+
+// closeWhenMinimized reads the "close when minimized" setting.
+func (h *Hub) closeWhenMinimized() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.st.Settings.CloseWhenMinimized
+}
 
 type winRect struct{ Left, Top, Right, Bottom int32 }
 
@@ -441,8 +449,19 @@ func appWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 		case wmExitSizeMove:
 			w.remember()
 			return 0
+		case wmSysCommand:
+			// Minimize with "close when minimized" on hides the window, so it's only in the tray.
+			// It is hidden as it is (not minimized), so Open shows it back as it was.
+			if wp&0xFFF0 == scMinimize && w.t.h.closeWhenMinimized() {
+				procShowWindow.Call(hwnd, swHide)
+				return 0
+			}
+		case wmClose:
+			// X, Alt+F4 and the task bar button's Close quit the application, after the shared check.
+			w.t.quit(hwnd)
+			return 0
 		case wmDestroy:
-			// X closes the window (DefWindowProc's WM_CLOSE destroys it); a later item asks first.
+			// Reached only by quitting (the tray's window ending, or a failed start).
 			w.remember()
 			w.dead = true
 			if w.controller != 0 {
