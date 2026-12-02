@@ -359,6 +359,9 @@ type Settings struct {
 	// ChatEnterNewline makes Enter add a line in the steward chat's box, and only Ctrl+Enter
 	// send (R-MV1P); off by default, when Enter sends and Shift+Enter adds a line.
 	ChatEnterNewline bool `json:",omitempty"`
+	// CloseWhenMinimized makes a minimized app window leave the task bar and show only in the
+	// tray (R-TKJG); off by default. Stored and shown only, until the window exists.
+	CloseWhenMinimized bool `json:",omitempty"`
 	// The quota-pace throttle (quota.go, R-S53C): off by default; QuotaURL is the usage
 	// dashboard's address, empty for DefaultQuotaURL.
 	QuotaThrottle bool   `json:",omitempty"`

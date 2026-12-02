@@ -151,3 +151,36 @@ func TestTrayStatusAndQuit(t *testing.T) {
 		t.Errorf("status: %q", s)
 	}
 }
+
+func TestConfirmQuit(t *testing.T) {
+	h := waitHub(t, "W-1")
+	asked := false
+	if !h.confirmQuit(func(string) bool { asked = true; return false }) || asked {
+		t.Error("quit with nothing running must not ask")
+	}
+	h.procs["run-1"] = &proc{item: "W-1"}
+	h.st.Runs = append(h.st.Runs, &Run{ID: "run-1", Worker: "w-1", Item: "W-1", StartedAt: now()})
+	if h.confirmQuit(func(w string) bool { asked = strings.Contains(w, "run-1"); return false }) || !asked {
+		t.Error("keep running must not quit, and the warning names the run")
+	}
+	if !h.confirmQuit(func(string) bool { return true }) {
+		t.Error("quit anyway must quit")
+	}
+}
+
+func TestCloseWhenMinimizedSetting(t *testing.T) {
+	h := waitHub(t, "W-1")
+	if h.st.Settings.CloseWhenMinimized {
+		t.Fatal("must be off by default")
+	}
+	if _, err := h.changeSettingsWith(settingsChange{closeWhenMinimized: "maybe"}); err == nil {
+		t.Error("a bad value was accepted")
+	}
+	out, err := h.changeSettingsWith(settingsChange{closeWhenMinimized: "on"})
+	if err != nil || !h.st.Settings.CloseWhenMinimized || !strings.Contains(out, "close when minimized: on") {
+		t.Errorf("on: %v %q", err, out)
+	}
+	if _, err := h.changeSettingsWith(settingsChange{closeWhenMinimized: "off"}); err != nil || h.st.Settings.CloseWhenMinimized {
+		t.Error("off")
+	}
+}

@@ -56,6 +56,7 @@ type settingsChange struct {
 	model, retain, stewardModel, steward, guard, maxWorkers string
 	storageWarn                                             string // MB of hub data past which the header warns (storage.go, R-M5ZB)
 	chatEnter                                               string // what Enter does in the steward chat's box: send or newline (R-MV1P)
+	closeWhenMinimized                                      string // on or off: a minimized app window leaves the task bar (R-TKJG)
 }
 
 func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
@@ -73,6 +74,10 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 	chatEnter := strings.ToLower(strings.TrimSpace(c.chatEnter))
 	if chatEnter != "" && chatEnter != "send" && chatEnter != "newline" {
 		return "", refuse(400, "--chat-enter is send or newline, not %q", chatEnter)
+	}
+	closeMin := strings.ToLower(strings.TrimSpace(c.closeWhenMinimized))
+	if closeMin != "" && closeMin != "on" && closeMin != "off" {
+		return "", refuse(400, "--close-when-minimized is on or off, not %q", closeMin)
 	}
 	var days int
 	if retain != "" {
@@ -139,6 +144,9 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 	if chatEnter != "" && h.st.Settings.ChatEnterNewline != (chatEnter == "newline") {
 		h.st.Settings.ChatEnterNewline, changed = chatEnter == "newline", true
 	}
+	if closeMin != "" && h.st.Settings.CloseWhenMinimized != (closeMin == "on") {
+		h.st.Settings.CloseWhenMinimized, changed = closeMin == "on", true
+	}
 	if guardSw != "" && h.st.Settings.GuardOn != (guardSw == "on") {
 		h.st.Settings.GuardOn, changed = guardSw == "on", true
 		h.st.log("", "the owner turned the command guard "+guardSw+" (for every project and running agent, from their next command)")
@@ -164,9 +172,10 @@ func (h *Hub) changeSettingsWith(c settingsChange) (string, error) {
 		"  the header warns while the hub's data is over %d MB (imgr storage lists what it keeps).\n"+
 		"  steward model: %s. Workers' questions and follow-ups go to the steward: %s.\n"+
 		"  in the steward chat, %s.\n"+
+		"  close when minimized: %s (a minimized app window leaves the task bar and shows only in the tray; off by default).\n"+
 		"  %s\n  %s",
 		head, h.model(), src, h.maxWorkers(), limitSrc, h.retainDays(), h.storageWarnMB(), h.stewardModel(), onOff(!h.st.Settings.StewardOff),
-		chatEnterText(h.st.Settings.ChatEnterNewline), h.guardStateText(), h.quotaStateText()), nil
+		chatEnterText(h.st.Settings.ChatEnterNewline), onOff(h.st.Settings.CloseWhenMinimized), h.guardStateText(), h.quotaStateText()), nil
 }
 
 // chatEnterText says what the keys do in the steward chat's box under the setting (R-MV1P).

@@ -182,6 +182,7 @@ type page struct {
 	StorageWarnMB   int               // the threshold in force, for the settings form
 	EnterNewline    bool              // in the chat's box, Enter adds a line and Ctrl+Enter sends (R-MV1P)
 	Storage         *StorageView      // the storage view: what the hub keeps, by kind
+	CloseWhenMinimized bool            // a minimized app window leaves the task bar (R-TKJG); off by default
 }
 
 func (h *Hub) uiRoutes(mux *http.ServeMux) {
@@ -235,7 +236,7 @@ func (h *Hub) uiRoutes(mux *http.ServeMux) {
 	post("/ui/settings", func(r *http.Request) (string, error) {
 		return h.changeSettingsWith(settingsChange{model: r.FormValue("model"), retain: r.FormValue("retain_days"), stewardModel: r.FormValue("steward_model"),
 			steward: r.FormValue("steward"), maxWorkers: r.FormValue("max_workers"), storageWarn: r.FormValue("storage_warn_mb"),
-			chatEnter: r.FormValue("chat_enter")})
+			chatEnter: r.FormValue("chat_enter"), closeWhenMinimized: r.FormValue("close_when_minimized")})
 	})
 	// Purging by hand (storage.go): the page's confirmation says what goes and what it frees
 	// before it sends yes; without yes the hub only says what would go.
@@ -499,7 +500,7 @@ func (h *Hub) buildSplitPage(name, id, chatSel string, strict bool) (*page, bool
 		GuardOn: h.st.Settings.GuardOn, GuardSince: h.guardChanged(), GuardMissing: h.guardMissing,
 		Stop: h.stopView(), Quota: h.quotaView(), QuotaURL: h.quotaURL(), QuotaDefaultURL: DefaultQuotaURL,
 		StorageWarn: storageWarnFor(h.dataTotal(), h.storageWarnMB()), StorageWarnMB: h.storageWarnMB(),
-		EnterNewline: h.st.Settings.ChatEnterNewline}
+		EnterNewline: h.st.Settings.ChatEnterNewline, CloseWhenMinimized: h.st.Settings.CloseWhenMinimized}
 	for _, pr := range h.st.Projects {
 		p.Projects = append(p.Projects, *pr)
 	}

@@ -345,8 +345,9 @@ func (t *trayUI) menu() {
 		text := trayStatusText(t.h.StatusText(), t.h.trayView())
 		go messageBox(0, text, "Intent Manager status", mbOK|mbIconInfo)
 	case menuQuit:
-		if w := trayQuitWarning(t.h.trayView()); w != "" &&
-			messageBox(t.hwnd, w, "Quit Intent Manager", mbYesNo|mbIconWarning|mbDefButton2) != idYes {
+		if !t.h.confirmQuit(func(w string) bool {
+			return messageBox(t.hwnd, w, "Quit Intent Manager", mbYesNo|mbIconWarning|mbDefButton2) == idYes
+		}) {
 			return
 		}
 		procDestroyWindow.Call(t.hwnd)
@@ -411,9 +412,9 @@ func (t *trayUI) end() {
 	t.stop()
 }
 
-// runTray shows the tray until the owner quits (or Windows ends the session), then stops the
-// hub with stop.
-func runTray(h *Hub, stop func()) error {
+// runUI shows the tray until the owner quits (or Windows ends the session), then stops the
+// hub with stop. The tray's Open opens the owner's browser.
+func runUI(h *Hub, stop func()) error {
 	// The window, its icon and its messages belong to one OS thread.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()

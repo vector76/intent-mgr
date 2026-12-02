@@ -222,11 +222,12 @@ var Routes = []Route{
 			f("steward", "string", "on or off: whether workers' questions and follow-ups go to the steward", false),
 			f("guard", "string", "on or off: the command guard, for every project and running agent", false),
 			f("storage_warn_mb", "string", "MB of hub data past which the header warns; 'default' for 200", false),
-			f("chat_enter", "string", "send or newline: what Enter does in the steward chat's box (Shift+Enter adds a line, Ctrl+Enter always sends)", false)},
+			f("chat_enter", "string", "send or newline: what Enter does in the steward chat's box (Shift+Enter adds a line, Ctrl+Enter always sends)", false),
+			f("close_when_minimized", "string", "on or off: a minimized app window leaves the task bar and shows only in the tray (off by default)", false)},
 		func(h *Hub, c *call) (string, error) {
 			return h.changeSettingsWith(settingsChange{model: c.str("model"), retain: c.str("retain_days"), stewardModel: c.str("steward_model"),
 				steward: c.str("steward"), guard: c.str("guard"), maxWorkers: c.str("max_workers"), storageWarn: c.str("storage_warn_mb"),
-				chatEnter: c.str("chat_enter")})
+				chatEnter: c.str("chat_enter"), closeWhenMinimized: c.str("close_when_minimized")})
 		}},
 	{"GET", "/v1/storage", "List what the hub keeps in its data folder, by kind, with each entry's date and size and the totals.", "owner",
 		[]Field{f("kind", "string", "only this kind: chats, turns, items, logs or images (a query parameter)", false),

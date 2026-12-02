@@ -23,7 +23,10 @@ import (
 // its data folder. Tray mode prints no owner token: the owner works in the browser.
 //
 // What the tray shows is worked out here from the hub's state, the same on every platform;
-// tray_windows.go draws it and tray_other.go says tray mode is only on Windows.
+// tray_windows.go draws it and tray_other.go says tray mode is only on Windows. The UI loop
+// sits behind one per-platform function, runUI(h, stop): it shows the UI until the owner quits,
+// then calls stop. Later the Windows window is added there, and other platforms need only
+// their own files.
 
 // trayLogName is the log tray mode writes in the hub's data folder.
 const trayLogName = "hub.log"
@@ -115,7 +118,7 @@ func TrayMain(args []string) int {
 		_ = os.Remove(infoPath)
 		logLine("stopped")
 	}
-	if err := runTray(h, stop); err != nil {
+	if err := runUI(h, stop); err != nil {
 		stop()
 		return fatal("the tray icon: " + err.Error())
 	}
@@ -357,6 +360,16 @@ func trayQuitWarning(v trayView) string {
 	}
 	b.WriteString("\n" + stopNote + "\n\nQuit Intent Manager anyway?")
 	return b.String()
+}
+
+// confirmQuit is the one quit check, shared by every way the owner quits (the tray's Quit, and
+// later the app window's X; R-TKJG). With nothing running it says yes without asking. While
+// runs are going it passes the warning to ask, which shows the platform's dialog and says
+// whether the owner chose to quit anyway. Windows ending the session doesn't come here: it
+// quits without asking.
+func (h *Hub) confirmQuit(ask func(warning string) bool) bool {
+	w := trayQuitWarning(h.trayView())
+	return w == "" || ask(w)
 }
 
 // trayNotifier decides when to show a popup: it remembers what it has seen waiting, gathers

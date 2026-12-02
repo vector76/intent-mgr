@@ -260,6 +260,7 @@ var Commands = []Command{
 			{Name: "guard", Arg: "on|off", Desc: "the command guard, for every project and every agent, running ones from their next command"},
 			{Name: "storage-warn-mb", Arg: "MB", Key: "storage_warn_mb", Desc: "the size of the hub's data, in MB, past which the header shows a warning; 'default' for 200"},
 			{Name: "chat-enter", Arg: "send|newline", Key: "chat_enter", Desc: "what Enter does in the steward chat's box: send (the default; Shift+Enter adds a line) or newline (Ctrl+Enter sends). Ctrl+Enter sends either way"},
+			{Name: "close-when-minimized", Arg: "on|off", Key: "close_when_minimized", Desc: "whether a minimized app window leaves the task bar and shows only in the tray (off by default)"},
 		},
 		Notes: "A work item's own --model overrides the hub's. Deleting ended items keeps the hub's state from\n" +
 			"growing for good; what must last is in the project's record. Items with decisions still waiting to be\n" +

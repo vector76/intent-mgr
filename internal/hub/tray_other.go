@@ -18,4 +18,4 @@ func windowlessConsole(io.Writer, string) error { return nil }
 
 func trayFatal(msg string) { fmt.Fprintln(os.Stderr, msg) }
 
-func runTray(*Hub, func()) error { return errors.New("tray mode is only on Windows") }
+func runUI(*Hub, func()) error { return errors.New("tray mode is only on Windows") }
