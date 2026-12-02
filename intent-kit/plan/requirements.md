@@ -695,9 +695,10 @@ what workers send up, built without stopping for the owner's questions.
   owner's browser instead and says why. Console mode and opening the owner's browser stay
   available. (I-H6GE, I-5VH0, I-PETH)
   *Status: partly built. Windows: the per-platform seam by W-KT6V; the WebView2 window,
-  its cookie, the browser fallback and "Open in browser" by W-X9EV (audit AU-19), not
-  checked on screen by an audit. Outside links and the UI check in the window are still to
-  come (W-23VC). Mac and Linux deferred.*
+  its cookie, the browser fallback and "Open in browser" by W-X9EV (audit AU-19); outside
+  links and the new-window guard by W-23VC. The owner has used the window on screen and
+  pasted an image in it; the new-window guard was registered wrongly, so a dropped file
+  opened a second window, which W-9KRS is fixing. Mac and Linux deferred.*
 - **R-TKJG** (target) Clicking the window's X quits the application, as does Quit on the
   tray's right-click menu. While any run is going, either one first warns the owner and
   offers two choices: keep running, or quit anyway and end the runs. A setting, "close
@@ -706,4 +707,5 @@ what workers send up, built without stopping for the owner's questions.
   application. On Windows the warning is a standard Windows dialog. (I-H6GE, I-5VH0, I-PETH)
   *Status: built for Windows: the shared quit check and the setting by W-KT6V (audit
   AU-18); X, Alt+F4 and the task bar's Close through it, and hiding to the tray on
-  minimize when the setting is on, by W-MZ7W (audit AU-20). Not yet checked on screen.*
+  minimize when the setting is on, by W-MZ7W (audit AU-20). The owner has seen X warn
+  while a run went on and keep it running; minimizing hasn't been checked on screen.*
