@@ -352,8 +352,8 @@ what workers send up, built without stopping for the owner's questions.
   and through the attach button; the steward receives them with the message. Dropping any
   other file, or dropping anywhere but the chat, does nothing: no window opens and the page
   doesn't change. (I-GY1Z, I-V90G)
-  *Status: not yet implemented; in the app window a drop currently opens a second window
-  showing the file.*
+  *Status: built by W-9KRS (audit AU-22). The owner has dropped an image and a .md file
+  on the chat in the app window, and both reached the steward.*
 - **R-MV1P** (target) In the steward chat's text box, Enter sends the message and
   Shift+Enter adds a new line, as in other chat tools, so the owner's habits carry between
   them. A setting switches it to Enter adding a new line and Ctrl+Enter sending. (I-GGZZ)
@@ -697,8 +697,8 @@ what workers send up, built without stopping for the owner's questions.
   *Status: partly built. Windows: the per-platform seam by W-KT6V; the WebView2 window,
   its cookie, the browser fallback and "Open in browser" by W-X9EV (audit AU-19); outside
   links and the new-window guard by W-23VC. The owner has used the window on screen and
-  pasted an image in it; the new-window guard was registered wrongly, so a dropped file
-  opened a second window, which W-9KRS is fixing. Mac and Linux deferred.*
+  pasted and dropped files in it; the new-window guard's registration was fixed by
+  W-9KRS, and dropped files no longer open a second window. Mac and Linux deferred.*
 - **R-TKJG** (target) Clicking the window's X quits the application, as does Quit on the
   tray's right-click menu. While any run is going, either one first warns the owner and
   offers two choices: keep running, or quit anyway and end the runs. A setting, "close
