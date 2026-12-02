@@ -66,3 +66,24 @@ func TestWebView2Switch(t *testing.T) {
 		t.Errorf("fallback message = %q", m)
 	}
 }
+
+func TestClassifyNav(t *testing.T) {
+	base := "http://127.0.0.1:8123"
+	for uri, want := range map[string]navAction{
+		"http://127.0.0.1:8123/items/W-1": navAllow,
+		"HTTP://127.0.0.1:8123/":          navAllow,
+		"https://example.com/a?b=1":       navExternal,
+		"http://127.0.0.1:9999/":          navExternal,
+		"file:///C:/Users/x/pic.png":      navBlock,
+		"javascript:alert(1)":             navBlock,
+		"about:blank":                     navBlock,
+		"":                                navBlock,
+	} {
+		if got := classifyNav(base, uri); got != want {
+			t.Errorf("classifyNav(%q) = %d, want %d", uri, got, want)
+		}
+	}
+	if p := hubPathOf("http://127.0.0.1:8123/chat-images/a/1.png?x=1"); p != "/chat-images/a/1.png?x=1" {
+		t.Errorf("hubPathOf = %q", p)
+	}
+}

@@ -77,5 +77,9 @@ func (h *Hub) signInURL(path string) string {
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
 		path = "/"
 	}
-	return strings.TrimRight(h.URL(), "/") + path + "?key=" + h.newSignInKey()
+	sep := "?"
+	if strings.Contains(path, "?") { // a path with a query (a link the app window hands over)
+		sep = "&"
+	}
+	return strings.TrimRight(h.URL(), "/") + path + sep + "key=" + h.newSignInKey()
 }

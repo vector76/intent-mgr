@@ -98,7 +98,7 @@ stale second copy.
 ### Tray mode (Windows)
 
 `imgr tray` runs the same hub, with the same options as `imgr serve`, as an icon in the
-notification area, with no window or console (R-53W3). Build the tray build with
+notification area, with no console window and the app window opened from it (R-53W3, R-C3ME). Build the tray build with
 `-H=windowsgui`, which starts with no console. Two batch files in the repository root do it
 (R-DM4W):
 
@@ -124,12 +124,27 @@ bin/imgr-tray.exe tray
 The console build's `imgr tray` works too, but leaves its terminal waiting until the hub quits.
 `imgr serve` in a console stays as it is.
 
-- **Open Intent Manager** opens the UI in the default browser, signed in as the owner. Each
-  click makes a new sign-in key that works once and expires within seconds (D-T2VB); the
-  owner's token is not in the URL, not shown and not put on the clipboard. Tray mode prints no
-  token for owner commands: the owner works in the browser.
+- **Open Intent Manager** shows the UI in the app window: a window of its own that draws the
+  page with the system's WebView2 runtime (Windows 11 has it; nothing is shipped with the hub).
+  The window is signed in as the owner without a link or key, remembers its size and position,
+  and is raised if it is already open. Clicking a tray popup opens its page there too.
+- **Open in browser** opens the UI in the default browser, signed in as the owner. Each click
+  makes a new sign-in key that works once and expires within seconds (D-T2VB); the owner's
+  token is not in the URL, not shown and not put on the clipboard. Tray mode prints no token
+  for owner commands.
+- If WebView2 can't be started (the runtime is missing, or `IMGR_NO_WEBVIEW2` is set to anything
+  to try it), the hub opens the default browser instead, signed in, and a dialog says why.
+- **Closing the window.** X, Alt+F4 and the task bar's Close quit the application, the same as
+  the tray's Quit: while runs are going they are named first, and the quit can be canceled.
+  Minimizing keeps the window (and the app) as usual, unless **close when minimized** is turned
+  on in the settings: then minimizing hides the window, leaving only the tray icon, and Open
+  shows it again.
+- **Links.** Pages of the hub stay in the window. A link to anywhere else opens in the default
+  browser and the window stays where it was; so does a hub link that asks for a new window
+  (the chat's image thumbnails), opened signed in. The window never makes a second WebView2
+  window, and a file dropped on it does nothing: it doesn't navigate away from the hub.
 - **Status** shows what `imgr status` says, and what waits for the owner.
-- **Quit** stops the hub; while runs are going it first says which, and can be canceled.
+- **Quit** stops the hub, and closes the window; while runs are going it first says which, and can be canceled.
 - Hovering the icon says how many workers run, on which items, and whether something waits for
   the owner. A popup says when an item is held or parked or a question arrives; clicking it
   opens that item's page (Inbox & work when several came together), signed in the same way.

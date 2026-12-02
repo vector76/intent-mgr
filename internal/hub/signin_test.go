@@ -88,3 +88,12 @@ func TestSignInKeyExpires(t *testing.T) {
 		t.Error("the owner's token or nothing passes as a sign-in key")
 	}
 }
+
+// A path that already has a query gets the key added with &, not a second ?.
+func TestSignInURLWithQuery(t *testing.T) {
+	h := waitHub(t, "W-1")
+	u := h.signInURL("/runs/r1?tail=50")
+	if !strings.HasPrefix(u, h.URL()+"/runs/r1?tail=50&key=s-") || strings.Count(u, "?") != 1 {
+		t.Fatalf("URL: %s", u)
+	}
+}

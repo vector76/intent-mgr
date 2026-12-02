@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -28,6 +29,7 @@ import (
 var (
 	ole32                  = syscall.NewLazyDLL("ole32.dll")
 	procCoInitializeEx     = ole32.NewProc("CoInitializeEx")
+	procCoTaskMemFree      = ole32.NewProc("CoTaskMemFree")
 	procShowWindow         = user32.NewProc("ShowWindow")
 	procIsIconic           = user32.NewProc("IsIconic")
 	procGetClientRect      = user32.NewProc("GetClientRect")
@@ -264,6 +266,7 @@ func (t *trayUI) newAppWindow(path string) error {
 		var wv uintptr
 		comCall(ctl, 25, uintptr(unsafe.Pointer(&wv))) // get_CoreWebView2
 		w.webview = wv
+		w.guardNavigation()
 		comCall(ctl, 4, 1) // put_IsVisible
 		w.resize()
 		w.startPage()
@@ -286,6 +289,72 @@ func (t *trayUI) newAppWindow(path string) error {
 		return fmt.Errorf("WebView2's loader refused to start: %#x", r)
 	}
 	return nil
+}
+
+// comString reads and frees a string a WebView2 getter allocated (the call is made by f).
+func comString(f func(out *uintptr)) string {
+	var p uintptr
+	f(&p)
+	if p == 0 {
+		return ""
+	}
+	s := utf16At(p)
+	procCoTaskMemFree.Call(p)
+	return s
+}
+
+// guardNavigation keeps the window on the hub (R-C3ME). A navigation to anywhere else is
+// canceled, and if it is a web address the owner's default browser opens it (a link, a redirect;
+// a file dropped on the window is a file: address, which only gets canceled). A request for a new
+// window (target="_blank", window.open) is always handled here so WebView2 never makes a second
+// window: a page of the hub opens in the owner's browser, signed in (the chat's image thumbnails
+// are such links; the window has no back button, so showing one in place would strand the owner),
+// and an outside address opens in the browser too.
+func (w *appWindow) guardNavigation() {
+	var tok [8]byte // the event registration token (never used: the handlers live as long as the window)
+	onNav := comHandler(func(_, args uintptr) uintptr {
+		if w.dead {
+			return 0
+		}
+		uri := comString(func(o *uintptr) { comCall(args, 3, uintptr(unsafe.Pointer(o))) }) // get_Uri
+		switch classifyNav(w.t.h.URL(), uri) {
+		case navAllow:
+		case navExternal:
+			comCall(args, 8, 1) // put_Cancel
+			openInBrowser(uri)
+		default:
+			comCall(args, 8, 1)
+		}
+		return 0
+	})
+	comCall(w.webview, 7, onNav, uintptr(unsafe.Pointer(&tok))) // add_NavigationStarting
+	onNew := comHandler(func(_, args uintptr) uintptr {
+		if w.dead {
+			return 0
+		}
+		comCall(args, 6, 1) // put_Handled: no new WebView2 window, whatever the address
+		uri := comString(func(o *uintptr) { comCall(args, 3, uintptr(unsafe.Pointer(o))) })
+		switch classifyNav(w.t.h.URL(), uri) {
+		case navAllow:
+			w.t.open(hubPathOf(uri))
+		case navExternal:
+			openInBrowser(uri)
+		}
+		return 0
+	})
+	var tok2 [8]byte
+	comCall(w.webview, 39, onNew, uintptr(unsafe.Pointer(&tok2))) // add_NewWindowRequested
+}
+
+
+// openInBrowser opens a web address in the owner's default browser (as trayUI.open does).
+func openInBrowser(u string) {
+	cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "rundll32.exe"), "url.dll,FileProtocolHandler", u)
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(os.Stderr, time.Now().Format(time.RFC3339), "imgr tray: opening the browser:", err)
+		return
+	}
+	go func() { _ = cmd.Wait() }()
 }
 
 // startPage sets the owner's cookie in the web view (HttpOnly, through the DevTools protocol),

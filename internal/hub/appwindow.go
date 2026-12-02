@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,4 +76,53 @@ func savePlacement(dir string, p windowPlacement) error {
 	}
 	b, _ := json.Marshal(p)
 	return os.WriteFile(filepath.Join(dir, placementFile), b, 0o600)
+}
+
+// What the window does with an address it is asked to go to, whether by a link, a script, a
+// redirect or a file dropped on it (R-C3ME).
+type navAction int
+
+const (
+	navAllow    navAction = iota // a page of the hub: the window goes there
+	navExternal                  // a web address elsewhere: the owner's default browser opens it
+	navBlock                     // anything else (a file, a script, another scheme): nothing happens
+)
+
+// hubOrigin is scheme://host:port of an address, lower-cased, "" if it has none.
+func hubOrigin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host)
+}
+
+// classifyNav decides what to do with uri when the hub is at base.
+func classifyNav(base, uri string) navAction {
+	o := hubOrigin(uri)
+	switch {
+	case o == "":
+		return navBlock
+	case o == hubOrigin(base):
+		return navAllow
+	case strings.HasPrefix(o, "http://") || strings.HasPrefix(o, "https://"):
+		return navExternal
+	}
+	return navBlock
+}
+
+// hubPathOf is the path and query of an address on the hub ("/" if it has neither).
+func hubPathOf(uri string) string {
+	u, err := url.Parse(uri)
+	if err != nil {
+		return "/"
+	}
+	p := u.EscapedPath()
+	if p == "" {
+		p = "/"
+	}
+	if u.RawQuery != "" {
+		p += "?" + u.RawQuery
+	}
+	return p
 }
