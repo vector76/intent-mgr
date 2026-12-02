@@ -192,12 +192,14 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-53W3** (target) On Windows the hub has a tray mode, chosen by its own option
   beside the console mode, which stays as it is. In tray mode the hub has no window or
   console, and the programs it starts (workers, the steward, git, go and the like) open
-  no console windows either. The tray menu opens the UI signed in as the owner through a
-  query parameter, a temporary key that expires quickly (I-A9AE), with no token shown and nothing put on the clipboard (D-T2VB: a
-  fresh sign-in key per click); gives no token for owner commands; and quits the hub,
-  warning first while runs are going. Hovering the icon says how many workers run and
+  no console windows either. The tray menu's Open shows the UI in the app window (R-C3ME);
+  its "Open in browser", and Open when the app window can't start, open the owner's browser
+  signed in as the owner through a query parameter, a temporary key that expires quickly
+  (I-A9AE), with no token shown and nothing put on the clipboard (D-T2VB: a fresh sign-in
+  key per click). The tray gives no token for owner commands, and quits the hub, warning
+  first while runs are going (R-TKJG). Hovering the icon says how many workers run and
   whether something waits for the owner, and a popup says when the owner is needed,
-  opening the item's page when clicked. Errors go to a log file. The hub is not started
+  showing the item's page in the app window when clicked. Errors go to a log file. The hub is not started
   at sign-in. (I-JYAQ) The icon is a square cut into three horizontal layers stacked
   vertically with small gaps, like stacked flat boxes, in a medium-dark green, drawn so
   each layer's color can be set on its own. (I-HSJ5) The top layer shows the inbox in
@@ -685,11 +687,17 @@ what workers send up, built without stopping for the owner's questions.
   loader entry point, with no loader DLL shipped; if it can't be started, the hub opens the
   owner's browser instead and says why. Console mode and opening the owner's browser stay
   available. (I-H6GE, I-5VH0, I-PETH)
-  *Status: not yet implemented; Windows researched in E-VA59 and N-FQSC.*
+  *Status: partly built. Windows: the per-platform seam by W-KT6V; the WebView2 window,
+  its cookie, the browser fallback and "Open in browser" by W-X9EV (audit AU-19), not
+  checked on screen by an audit. Outside links and the UI check in the window are still to
+  come (W-23VC). Mac and Linux deferred.*
 - **R-TKJG** (target) Clicking the window's X quits the application, as does Quit on the
   tray's right-click menu. While any run is going, either one first warns the owner and
   offers two choices: keep running, or quit anyway and end the runs. A setting, "close
   when minimized", when on makes a minimized window leave the task bar and show only in
   the tray; when off, a minimized window shows in the task bar like any other
   application. On Windows the warning is a standard Windows dialog. (I-H6GE, I-5VH0, I-PETH)
-  *Status: not yet implemented.*
+  *Status: partly built by W-KT6V (audit AU-18): the shared quit check, used by the tray's
+  Quit with a Windows dialog, and the "close when minimized" setting, stored and shown but
+  with no effect yet. X on the window and minimizing to the tray are still to come
+  (W-MZ7W).*

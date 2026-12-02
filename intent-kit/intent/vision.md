@@ -435,8 +435,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   doesn't run agents as another user or add command-guard rules for it. (I-1RZ7)
 - **Tray mode on Windows.** Besides the console mode, the hub can run as a tray app with no
   window or console, modeled on the usage dashboard's tray app. Its "open" menu item
-  opens the UI already signed in as the owner through a query parameter, a temporary key
-  that expires quickly (I-A9AE), so the owner never
+  shows the UI in the app window (below); opening the owner's browser instead, by choice
+  or when the window can't start, signs the owner in through a query parameter, a
+  temporary key that expires quickly (I-A9AE, I-PETH), so the owner never
   sees a token and nothing touches the clipboard; the owner works in the UI, not the
   command line, so tray mode gives no token for owner commands. Popups can say when the
   owner is needed. It is started on demand, not at sign-in: unlike the usage dashboard,
