@@ -1,0 +1,20 @@
+15:24:40.244  runtime loader: C:\Program Files (x86)\Microsoft\EdgeWebView\Application\158.0.4370.45\EBWebView\x64\EmbeddedBrowserWebView.dll
+15:24:40.265  window created: hwnd=0x114c0
+15:24:40.271  environment ready, WebView2 158.0.4370.45
+15:24:40.275  CreateWebViewEnvironmentWithOptionsInternal -> 0x0
+15:24:40.620  Network.setCookie -> hr=0x0 {"success":true}
+15:24:40.620  Network.getCookies -> {"cookies":[{"domain":"127.0.0.1","expires":-1,"httpOnly":true,"name":"imgr_owner","path":"/","priority":"Medium","sameSite":"Strict","secure":false,"session":true,"size":36,"sourcePort":80,"sourceScheme":"NonSecure","value":"PROTOTYPE-NOT-A-REAL-TOKEN"},{"domain":"127.0.0.1","expires":1827782451.177707,"httpOnly":false,"name":"imgr_chat","path":"/","priority":"Medium","sameSite":"Strict","secure":false,"session":false,"size":18,"sourcePort":7420,"sourceScheme":"NonSecure","value":"Three-way"}]}
+15:24:40.743  NavigationCompleted: http://127.0.0.1:7420/
+15:24:40.755  page: "{\"title\":\"Intent Manager\",\"sse\":\"function\",\"ua\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0\"}"
+15:24:42.756  auto: minimize
+15:24:42.760  minimized, close-when-minimized=true: IsWindowVisible=0 (0: no task bar button)
+15:24:43.757  auto: restore (as a tray click would)
+15:24:44.767  auto: click X (SC_CLOSE)
+15:24:44.767  WM_CLOSE caught (#1) before the window closed
+15:24:44.767  auto answer: keepRunning=true
+15:24:45.767  auto: after the first X the window is still visible=1
+15:24:45.767  auto: click X again
+15:24:45.767  WM_CLOSE caught (#2) before the window closed
+15:24:45.767  auto answer: keepRunning=false
+15:24:45.789  WM_DESTROY: window gone, leaving the message loop
+15:24:45.792  exit
