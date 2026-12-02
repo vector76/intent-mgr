@@ -677,3 +677,16 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built by W-MQHY (audit AU-3): documents, code, UI text and the kit's starter
   files are in American spelling. The vendored DCG code and its notice keep theirs, and
   decisions, lessons and experiments are records and keep their wording.*
+- **R-C3ME** (target) The UI runs in an application window of its own that uses the
+  platform's system web view (WebView2 on Windows) and ships no browser engine, with the
+  tray kept. Its platform calls are the project's own code, not a library or framework,
+  arranged so Linux and Mac versions need only minor platform-dependent changes; the UI
+  isn't rewritten natively. (I-H6GE, I-5VH0)
+  *Status: not yet implemented; research first.*
+- **R-TKJG** (target) Clicking the window's X quits the application, as does Quit on the
+  tray's right-click menu. While any run is going, either one first warns the owner and
+  offers two choices: keep running, or quit anyway and end the runs. A setting, "close
+  when minimized", when on makes a minimized window leave the task bar and show only in
+  the tray; when off, a minimized window shows in the task bar like any other
+  application. (I-H6GE, I-5VH0)
+  *Status: not yet implemented.*

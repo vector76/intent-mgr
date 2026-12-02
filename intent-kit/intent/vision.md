@@ -454,14 +454,21 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   does, or gray when none runs only because the owner's stop or the quota throttle holds
   back work that would otherwise run; the middle layer is green while the steward is
   idle, and only the bottom layer turns gray. (I-SHR9, I-WGPA, I-XC3W)
-- **An app window, being considered.** The owner is weighing a normal application window
-  for the UI, in place of a browser tab, using the platform's own web view (WebView2 on
-  Windows, as Tauri does) rather than shipping a browser of its own as Electron does. The
-  tray icon may stay alongside it. Closing the window with its X detects whether runs are
-  still going and warns the owner. The same code should carry over to Linux and Mac
-  applications with a few minor platform-dependent tweaks, or none. A platform-native
-  rewrite of the UI is not on the table, and the hub doesn't become a Tauri application:
-  Tauri is only a point of comparison. (I-H6GE)
+- **An app window.** The UI gets a normal application window in place of a browser tab,
+  using the platform's own web view (WebView2 on Windows, as Tauri does) rather than
+  shipping a browser of its own as Electron does. The same code should carry over to
+  Linux and Mac applications with a few minor platform-dependent tweaks, or none. A
+  platform-native rewrite of the UI is not on the table, and the hub doesn't become a
+  Tauri application: Tauri is only a point of comparison. (I-H6GE) The window's platform
+  calls are written in the project rather than taken from a library or framework, if
+  each platform's share is a few hundred lines as Windows' is expected to be; "no outside
+  dependencies" isn't a hard rule, but here the alternative isn't too painful. (I-5VH0)
+  Like the Windows Task Manager, clicking X quits the application, and the tray menu
+  offers Quit too; either one, while runs are going, warns the owner and offers to keep
+  running or to quit anyway and end the runs. A setting, "close when minimized", makes
+  minimizing hide the window from the task bar so it shows only in the tray; with it off,
+  a minimized window stays in the task bar like any other application. (I-H6GE, I-5VH0)
+  A research item answers what has to be known before the work proper begins (I-5VH0).
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
@@ -615,11 +622,6 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 ## Open questions and tensions
 
-- **The app window's dependencies.** A web view window that runs on Windows, Linux and
-  Mac most readily comes from an outside library, often one that needs a C compiler,
-  which D-1PB8's "no outside dependencies" rules out; writing each platform's calls by
-  hand keeps the rule at a much higher cost. Which way to go is open, as is whether the X
-  only closes the window while the hub runs on in the tray, or stops the hub. (I-H6GE)
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
   whether the image belongs in the entry, and how, is open (I-GY1Z).
