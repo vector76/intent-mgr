@@ -418,6 +418,10 @@ what workers send up, built without stopping for the owner's questions.
   *Status: built by W-Z61R (audit AU-24).*
 - **R-82AJ** (target) The steward's model is a setting, Opus by default. (I-5DAC)
   *Status: built.*
+- **R-ZK40** (target) The steward can flag a work item that new intent touches, saying
+  how, and the flag shows on the item. A worker can leave a note on its item for the
+  record. (I-KDY8)
+  *Status: built (`imgr flag-item`, `POST /v1/notes`).*
 - **R-9MZ5** (hard) The command guard re-implements DCG's rules inside the hub's own
   binary, with no separate program, and is installed as a PreToolUse hook on the hub's
   workers. Its rules and code stay under DCG's license, rider included. (I-DYV8, I-GH7J,

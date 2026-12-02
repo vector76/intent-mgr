@@ -517,6 +517,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   latest state change since its previous turn, alongside what else the hub reports. The
   first turn of a new chat has none; the steward asks for the state when it matters.
   (I-BDR1)
+  The steward can flag a work item that new intent touches, saying how, and a worker can
+  leave a note on its item for the record. (I-KDY8)
 - **Quota pace, as an option.** The hub can be set to throttle its runs when the
   subscription's quota is being used beyond the owner's allowance, so the owner using the
   same subscription isn't starved. It's an option, not a hard requirement. (I-FH1N) The
