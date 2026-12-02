@@ -347,6 +347,13 @@ what workers send up, built without stopping for the owner's questions.
 - **R-A4XN** (target) The owner can paste images into the steward chat's text box in the
   UI, and the steward receives them with the message. (I-GY1Z)
   *Status: built (audit AU-1).*
+- **R-YASY** (target) Besides pasting, the owner can attach images and .txt or .md files to a
+  steward chat message by dropping them on the chat, in the browser and in the app window,
+  and through the attach button; the steward receives them with the message. Dropping any
+  other file, or dropping anywhere but the chat, does nothing: no window opens and the page
+  doesn't change. (I-GY1Z, I-V90G)
+  *Status: not yet implemented; in the app window a drop currently opens a second window
+  showing the file.*
 - **R-MV1P** (target) In the steward chat's text box, Enter sends the message and
   Shift+Enter adds a new line, as in other chat tools, so the owner's habits carry between
   them. A setting switches it to Enter adding a new line and Ctrl+Enter sending. (I-GGZZ)

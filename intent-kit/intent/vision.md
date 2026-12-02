@@ -515,7 +515,10 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   A new intent entry and the vision and requirements updated from it land in one commit,
   not a commit each, because they're tightly linked. (I-1XZX)
   The owner can paste images into the chat's text box, and they reach the steward.
-  (I-GY1Z)
+  (I-GY1Z) Dropping an image on the chat attaches it too, and so does dropping a .txt or
+  .md file, because attaching such files and talking about them will be wanted (I-V90G).
+  Dropping anything else, or anywhere else, does nothing: it opens no window and doesn't
+  leave the hub's page.
   Enter sends a chat message and Shift+Enter adds a line, as in other chat tools; a
   setting swaps that for Enter adding a line and Ctrl+Enter sending. (I-GGZZ)
   The chat acknowledges a message as soon as the owner sends it, before the hub has
@@ -633,7 +636,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 
 - **Images in the intent record.** An intent entry is the owner's words, in a repository
   meant to be publishable. When a message captured as intent carried a pasted image,
-  whether the image belongs in the entry, and how, is open (I-GY1Z).
+  whether the image belongs in the entry, and how, is open (I-GY1Z). The same goes for an
+  attached .txt or .md file (I-V90G).
 - **Intent rolling forward, against the kit's branch rule.** The intent-kit rules
   generated into this repository say a change is its intent, spec and code landed
   together, that entries travel with their branch, and that an abandoned branch takes its
