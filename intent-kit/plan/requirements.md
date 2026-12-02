@@ -681,12 +681,15 @@ what workers send up, built without stopping for the owner's questions.
   platform's system web view (WebView2 on Windows) and ships no browser engine, with the
   tray kept. Its platform calls are the project's own code, not a library or framework,
   arranged so Linux and Mac versions need only minor platform-dependent changes; the UI
-  isn't rewritten natively. (I-H6GE, I-5VH0)
-  *Status: not yet implemented; research first.*
+  isn't rewritten natively. Windows first: WebView2 is started through the runtime's own
+  loader entry point, with no loader DLL shipped; if it can't be started, the hub opens the
+  owner's browser instead and says why. Console mode and opening the owner's browser stay
+  available. (I-H6GE, I-5VH0, I-PETH)
+  *Status: not yet implemented; Windows researched in E-VA59 and N-FQSC.*
 - **R-TKJG** (target) Clicking the window's X quits the application, as does Quit on the
   tray's right-click menu. While any run is going, either one first warns the owner and
   offers two choices: keep running, or quit anyway and end the runs. A setting, "close
   when minimized", when on makes a minimized window leave the task bar and show only in
   the tray; when off, a minimized window shows in the task bar like any other
-  application. (I-H6GE, I-5VH0)
+  application. On Windows the warning is a standard Windows dialog. (I-H6GE, I-5VH0, I-PETH)
   *Status: not yet implemented.*

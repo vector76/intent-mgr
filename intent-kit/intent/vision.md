@@ -468,7 +468,12 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   running or to quit anyway and end the runs. A setting, "close when minimized", makes
   minimizing hide the window from the task bar so it shows only in the tray; with it off,
   a minimized window stays in the task bar like any other application. (I-H6GE, I-5VH0)
-  A research item answers what has to be known before the work proper begins (I-5VH0).
+  Windows comes first (I-PETH). There the window starts WebView2 through the runtime's own
+  loader entry point, undocumented but needing no extra file, rather than shipping
+  Microsoft's loader DLL; when WebView2 can't be started (the runtime missing, or that entry
+  point failing), the hub falls back to opening the owner's browser with a message; and the
+  quit warning is a standard Windows dialog, as the tray's Quit already uses. (I-PETH, E-VA59,
+  N-FQSC)
 - **Escalation.** When an agent deep in implementation reaches a significant choice with
   no guidance from the plan, spec or intent, there is a path to escalate to the owner's
   inbox. The answer flows back down as changes to intent, spec and plan, and the agent
@@ -574,6 +579,9 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - Resuming parked sessions is assumed to work as well after many days as at once,
   provided sessions are kept long enough. The terminal escape hatch is deferred for quite
   some time, and usage from a VM until the system works locally. (I-GH7J)
+- Mac and Linux app windows are deferred until one of them is wanted. Without a C
+  compiler they need a small outside loader library (`purego`, and a D-Bus library for a
+  Linux tray); with one, cgo. Which is decided then. (I-PETH, N-FQSC)
 
 ## Keeping the record in sync with the work
 
