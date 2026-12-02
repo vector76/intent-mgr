@@ -159,8 +159,8 @@ for the owner's questions (I-VVZK); small choices are recorded as provisional de
 - **R-36CG** (target) Each worker's transcript is copied into the project's private
   record after every run, including runs the hub ended. (I-QJMJ; E-QF07)
   *Status: built.*
-- **R-57QK** (expectation) The hub listens on localhost only and needs no login. (I-PKWE,
-  founding design 4.10 and section 7)
+- **R-57QK** (expectation) The hub listens on localhost only, and the owner types no login:
+  their authority comes through the startup link or the tray (R-G1CD). (I-VWN3, I-FEZJ)
   *Status: built.*
 - **R-SK68** (target) UI pages update live while the owner is typing: an update shows
   without waiting for the owner to finish, and leaves the text being typed, the cursor

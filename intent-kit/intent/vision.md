@@ -52,6 +52,8 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
   and implementation included, can be intent: it may overspecify, but it matters. What's
   excluded is what has no bearing on the product at all, such as "create the task".
   (I-Q375)
+  Agreeing to a product fix the steward proposes counts as intent: the agreement adopts
+  the fix as wanted. (I-VWN3)
 - Standing project rules are recorded, but not as intent. A rule that only concerns how
   development is managed, such as where the record lives, is a project rule. A rule that
   also applies to the product is intent: American English covers this product, intent-kit
@@ -364,6 +366,7 @@ work items and implementation from it. (I-PM7G, I-ANND, I-NY4J, I-XG5R)
 - **An outside Claude Code session can reserve files but not claim work items**, since
   code changes outside the hub aren't meant to happen. Its reservations expire after
   inactivity, because the hub can't see whether it is still alive. (I-A25N)
+- **The hub listens only on localhost.** (I-VWN3)
 - **The hub's database is local**, not kept in git or shared. It is inner work, like a
   developer's thinking about how to implement something; merging several people's
   in-flight plans is not advisable. Losing it is acceptable, like losing a compiled
