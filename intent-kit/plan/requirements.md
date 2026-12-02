@@ -697,7 +697,6 @@ what workers send up, built without stopping for the owner's questions.
   when minimized", when on makes a minimized window leave the task bar and show only in
   the tray; when off, a minimized window shows in the task bar like any other
   application. On Windows the warning is a standard Windows dialog. (I-H6GE, I-5VH0, I-PETH)
-  *Status: partly built by W-KT6V (audit AU-18): the shared quit check, used by the tray's
-  Quit with a Windows dialog, and the "close when minimized" setting, stored and shown but
-  with no effect yet. X on the window and minimizing to the tray are still to come
-  (W-MZ7W).*
+  *Status: built for Windows: the shared quit check and the setting by W-KT6V (audit
+  AU-18); X, Alt+F4 and the task bar's Close through it, and hiding to the tray on
+  minimize when the setting is on, by W-MZ7W (audit AU-20). Not yet checked on screen.*
